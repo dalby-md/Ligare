@@ -1,0 +1,67 @@
+services:
+  # Profile 1: Lightweight SQLite (ideal for Personal or small self-hosted teams)
+  # Run with: docker compose --profile sqlite up -d --build
+  okf-todo-sqlite:
+    profiles: ["sqlite"]
+    build: .
+    ports:
+      - "8080:8080"
+    environment:
+      Deployment__Mode: "MultiUser"               # "Personal" | "MultiUser"
+      Database__Provider: "Sqlite"
+      Database__ConnectionString: "Data Source=/app/data/okf-todo.db"
+      Database__AutoMigrateOnStartup: "true"
+      Auth__RegistrationMode: "InviteOnly"        # "SingleUser" | "InviteOnly" | "Open"
+      Auth__EnableLocalLogin: "true"
+      # Auth__Google__Enabled: "true"
+      # Auth__Google__ClientId: ""
+      # Auth__Google__ClientSecret: ""
+      # Auth__EntraId__Enabled: "true"
+      # Auth__EntraId__TenantId: ""
+      # Auth__EntraId__ClientId: ""
+      # Auth__EntraId__ClientSecret: ""
+    volumes:
+      - okf_sqlite_data:/app/data
+    restart: unless-stopped
+
+  # Profile 2: SQL Server (MSSQL) for multi-user / corporate deployments
+  # Run with: MSSQL_SA_PASSWORD='YourStrong!Passw0rd' docker compose --profile mssql up -d --build
+  mssql:
+    profiles: ["mssql"]
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD:-ChangeMe_Strong123!}"
+      MSSQL_PID: "Express"
+    volumes:
+      - okf_mssql_data:/var/opt/mssql
+    healthcheck:
+      test: ["/opt/mssql-tools18/bin/sqlcmd", "-S", "localhost", "-U", "sa", "-P", "${MSSQL_SA_PASSWORD:-ChangeMe_Strong123!}", "-C", "-Q", "SELECT 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  okf-todo-mssql:
+    profiles: ["mssql"]
+    build: .
+    depends_on:
+      mssql:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    environment:
+      Deployment__Mode: "MultiUser"
+      Database__Provider: "SqlServer"
+      Database__ConnectionString: "Server=mssql;Database=OkfTodo;User Id=sa;Password=${MSSQL_SA_PASSWORD:-ChangeMe_Strong123!};TrustServerCertificate=True;"
+      Database__AutoMigrateOnStartup: "true"
+      Auth__RegistrationMode: "InviteOnly"
+      Auth__EnableLocalLogin: "true"
+    volumes:
+      - okf_web_data:/app/data
+    restart: unless-stopped
+
+volumes:
+  okf_sqlite_data:
+  okf_mssql_data:
+  okf_web_data:

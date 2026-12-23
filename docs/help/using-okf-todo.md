@@ -47,38 +47,39 @@ Select a link to jump to that part of this guide. Keyboard users can Tab to a li
 
 ## Hotkey map
 
-Press **Shift+F1** or select the keyboard icon beside **Help** to open **Keyboard shortcuts**. Type an action or key, such as `list` or `F8`, to narrow the results. Press **Esc** to return to your work.
+Press **?** or select the keyboard icon beside **Help** to open **Keyboard shortcuts**. Type an action or key, such as `list` or `Ctrl+S`, to narrow the results. Press **Esc** to return to your work.
 
-If the shortcuts fail to load, press **Esc** and then **Shift+F1** to reload them from the offline guide.
+Single-key shortcuts work whenever you are not typing in a text field or editor; **Ctrl/Cmd+S** and **Alt** shortcuts work anywhere, including inside editors.
 
 ### Task actions
 
 | Action | Keys |
 | --- | --- |
-| New task | **F2** |
-| Star or unstar a task | **F4** |
-| Toggle selection mode | **F6** |
-| Open or close the task menu | **F7** |
-| Save changes or create a task | **F8** |
-| Complete, reopen or restore a task | **F9** |
+| New task | **C** or **Alt** + **N** |
+| Star or unstar a task | **S** or **Alt** + **S** |
+| Toggle selection mode | **X** or **Alt** + **X** |
+| Open or close the task menu | **.** or **Alt** + **M** |
+| Save changes or create a task | **Ctrl** + **S** / **Cmd** + **S** |
+| Complete, reopen or restore a task | **E** or **Alt** + **Enter** |
 
 ### Task search
 
 | Action | Keys |
 | --- | --- |
-| Focus search and select the text | **F3** |
+| Focus search and select the text | **/** or **Ctrl** + **Shift** + **F** |
 | Start searching from the queue | **Type** |
 | Open the first match | **↓** or **Enter** |
 | Jump to a task by number | **#123** then **Enter** |
 | Return to search from the first task | **↑** |
 | Clear search and focus the queue | **Esc** |
 
-### List navigation
+### List & workspace navigation
 
 | Action | Keys |
 | --- | --- |
-| Search lists | **F5** |
-| Return to the previous list | **Ctrl** + **Tab** |
+| Search lists | **G** or **Alt** + **L** |
+| Return to the previous list | **Alt** + **P** |
+| Focus workspace switcher | **Alt** + **W** |
 | Highlight a list | **↑** or **↓** |
 | Open the highlighted list | **Enter** |
 | Cancel the switch | **Esc** |
@@ -89,7 +90,7 @@ If the shortcuts fail to load, press **Esc** and then **Shift+F1** to reload the
 | --- | --- |
 | Previous or next task | **↑** or **↓** |
 | First or last visible task | **Home** or **End** |
-| Open a row's menu | **Shift** + **F10** or **Menu** |
+| Open a row's menu | **.** or **Alt** + **M** |
 | Choose a menu action | **↑** or **↓** then **Enter** |
 | Close a menu or exit selection mode | **Esc** |
 
@@ -107,23 +108,23 @@ If the shortcuts fail to load, press **Esc** and then **Shift+F1** to reload the
 
 | Action | Keys |
 | --- | --- |
-| Keyboard shortcuts | **Shift** + **F1** |
-| Open Help | **F1** |
+| Keyboard shortcuts | **?** |
+| Open Help | **Alt** + **H** |
 | Next control | **Tab** |
 | Previous control | **Shift** + **Tab** |
 | Close a dialog | **Esc** |
 
-The function keys work from the workspace and both body editors. When a task's menu is open, **F4**, **F6** and **F9** act on that task when the corresponding action is available. **F8** activates the visible **Save**, **Save changes** or **Create task** button. **Trash** covers every list, so switching lists and starring tasks are unavailable there.
+Browser-safe shortcuts avoid desktop function keys and browser tab shortcuts. Single-key shortcuts (**C**, **S**, **X**, **.**, **E**, **/**, **G**, **?**) work whenever focus is outside text inputs and editors; **Ctrl+S** / **Cmd+S** and **Alt** shortcuts work from anywhere in the workspace, including both body editors. When a task's menu is open, **S**/**Alt+S**, **X**/**Alt+X**, and **E**/**Alt+Enter** act on that task when available. **Ctrl+S** / **Cmd+S** activates the visible **Save**, **Save changes**, or **Create task** button. **Trash** covers every list, so switching lists and starring tasks are unavailable there.
 
-Except for **F8 Save**, function-key shortcuts do not run while an application dialog is open. Holding a key down does not repeat an action. **Ctrl+K** remains available to the editors and is not an OKF Todo shortcut.
+Except for **Ctrl+S** / **Cmd+S** Save, shortcuts do not run while an application dialog is open. Holding a key down does not repeat an action. **Ctrl+K** remains available to the editors and is not an OKF Todo shortcut.
 
-In an application dialog, Tab and Shift+Tab stay inside the topmost dialog. Escape cancels that dialog and returns focus to the control that opened it. A required restart after database replacement cannot be dismissed. In Timeline, **Go to comment box** moves keyboard focus directly to the comment box.
+In an application dialog, Tab and Shift+Tab stay inside the topmost dialog. Escape cancels that dialog and returns focus to the control that opened it. In Timeline, **Go to comment box** moves keyboard focus directly to the comment box.
 
 ## Start with one task
 
 Selecting **Create task** in the **New task** dialog saves the task immediately and moves focus into the body editor. The checklist, attachments, comments, relationships, **Complete**, and **Cancel task** controls become available as soon as the dialog closes; you do not need to press the main **Save** button a second time to finish creating the task.
 
-Use the main **Save** button (or **F8**) for changes you make after creation. By default, if you try to leave or transition a task that has unsaved changes, OKF Todo opens a warning dialog asking whether to **Save**, **Discard**, or **Cancel**:
+Use the main **Save** button (or **Ctrl+S** / **Cmd+S**) for changes you make after creation. By default, if you try to leave or transition a task that has unsaved changes, OKF Todo opens a warning dialog asking whether to **Save**, **Discard**, or **Cancel**:
 
 - **Save** keeps the changes and continues.
 - **Discard** abandons the changes and continues.
@@ -131,7 +132,7 @@ Use the main **Save** button (or **F8**) for changes you make after creation. By
 
 If you prefer OKF Todo to save edits without asking, open **Settings → General** and set **Unsaved changes** to **Save automatically**.
 
-If you keep editing while a save is in progress, **Unsaved changes** tells you that the newer edits still need saving. Press **F8** again to save them. Starring or unstarring a task also leaves your edits in place.
+If you keep editing while a save is in progress, **Unsaved changes** tells you that the newer edits still need saving. Press **Ctrl+S** / **Cmd+S** again to save them. Starring or unstarring a task also leaves your edits in place.
 
 If you edit the open task while another task is loading, OKF Todo keeps the task you're editing open. Select the other task again when you're ready to switch.
 
@@ -167,9 +168,9 @@ Use lists for durable areas of responsibility, projects, customers, or contexts�
 
 ### Switch lists
 
-Choose a list in the header or press **F5** to open **Switch lists**. Type part of a name in **Search lists** or use **↑** and **↓** to highlight a list. A check mark identifies the current list. Press **Enter** to switch and focus the task queue, or **Esc** to return without switching.
+Choose a list in the header or press **G** (**Alt+L**) to open **Switch lists**. Type part of a name in **Search lists** or use **↑** and **↓** to highlight a list. A check mark identifies the current list. Press **Enter** to switch and focus the task queue, or **Esc** to return without switching.
 
-Press **Ctrl+Tab** to return to the previous list. For example, switch from **Support** to **Internal improvements** with **F5**, then press **Ctrl+Tab** each time you want to move between them. If you haven't switched lists yet, **Ctrl+Tab** opens **Switch lists**. Both shortcuts work while you edit a task and follow your **Unsaved changes** preference.
+Press **Alt+P** to return to the previous list. For example, switch from **Support** to **Internal improvements** with **G** (**Alt+L**), then press **Alt+P** each time you want to move between them. If you haven't switched lists yet, **Alt+P** opens **Switch lists**. Both shortcuts work while you edit a task and follow your **Unsaved changes** preference.
 
 During this session, OKF Todo remembers each list's view, search, filters, selected task and scroll position. A list you haven't visited opens in **Active** with an empty search and no filters. If the previous task is no longer visible, the first visible result opens instead. After a restart, OKF Todo remembers which list you chose. **Trash** always covers every list, so leave **Trash** before switching lists.
 
@@ -249,13 +250,13 @@ Use **Search tasks** to match:
 
 When **All lists** is selected, search also matches list names.
 
-Start typing while the task queue has focus, or press **F3** to select the search text from anywhere in the workspace, including either body editor. If you press **F3** while a task is opening, the search box keeps keyboard focus. Press **↓** or **Enter** to open the first visible match. If there are no matches, you can keep typing.
+Start typing while the task queue has focus, or press **/** (**Ctrl+Shift+F**) to select the search text from anywhere in the workspace, including either body editor. If you press **Ctrl+Shift+F** while a task is opening, the search box keeps keyboard focus. Press **↓** or **Enter** to open the first visible match. If there are no matches, you can keep typing.
 
 Use **↓** and **↑** to browse the results. Press **↑** on the first task to return to **Search tasks**. The search text is selected so you can type a new query or press **↓** to return to the same results.
 
 Press **Esc** in the search box or the results to clear the search. The queue scrolls to the selected task so you can keep using the arrow keys. Other filters stay in place. If they hide the selected task, the queue itself gets focus.
 
-To open a task by number, press **F3**, type `#123` and press **Enter**. OKF Todo looks for that exact task across all lists and views, including **Trash**. When it finds the task, it clears the search, switches lists or views as needed and clears field filters only if they hide the task. **All lists** stays selected if you were already using it. Entering `123` without the `#` searches for text.
+To open a task by number, press **/** (**Ctrl+Shift+F**), type `#123` and press **Enter**. OKF Todo looks for that exact task across all lists and views, including **Trash**. When it finds the task, it clears the search, switches lists or views as needed and clears field filters only if they hide the task. **All lists** stays selected if you were already using it. Entering `123` without the `#` searches for text.
 
 ### Filter
 
@@ -331,7 +332,7 @@ Use the body for context that does not fit in fields: the problem statement, evi
 
 OKF Todo supports HTML and Markdown editing. Choose your preferred default under **Settings → General → Editor mode**. The mode selector below the editor lets you work with the active task in Markdown or WYSIWYG form.
 
-Changing the editor mode alone won't trigger an unsaved changes warning. If you edit the task while OKF Todo saves your preference, press **F8** to save those edits.
+Changing the editor mode alone won't trigger an unsaved changes warning. If you edit the task while OKF Todo saves your preference, press **Ctrl+S** / **Cmd+S** to save those edits.
 
 Drag the divider beside the task queue to give the editor more width, or drag the horizontal resize bar below the editor to change its height (minimum 200 pixels; OKF Todo remembers the chosen height).
 
@@ -374,15 +375,15 @@ Timeline filters also work when a task is read only. Reopen or restore the task 
 
 ## Star work that deserves attention
 
-Select the star on a task row, press **F4**, or open the task's `…` menu to add or remove a task from your focus set. Star state is independent of priority and lifecycle status, and starring does not add Timeline noise.
+Select the star on a task row, press **S** (**Alt+S**), or open the task's `…` menu to add or remove a task from your focus set. Star state is independent of priority and lifecycle status, and starring does not add Timeline noise.
 
 Completed and cancelled starred tasks remain available in the **Starred** view under Finished. A trashed task keeps its star state but cannot be starred or unstarred until restored.
 
-Every task row's `…` menu (and the task-details `…` menu shown on compact or stacked layouts) can be opened by clicking `…` or pressing **F7** while a task is selected. It offers all actions currently valid for that task, including **Save** (`F8`) when the open task has unsaved edits, **Complete** (`F9`), **Clear waiting**, **Reopen**, **Cancel task**, **Star task** / **Unstar task** (`F4`), **Move to list** (when multiple lists exist), **Select task** (`F6`), and **Move to Trash** (or **Restore**, **Select task** (`F6`), and **Delete permanently** in **Trash**). Use the arrow keys to move through the open menu and **F7** or **Escape** to close it.
+Every task row's `…` menu (and the task-details `…` menu shown on compact or stacked layouts) can be opened by clicking `…` or pressing **.** (**Alt+M**) while a task is selected. It offers all actions currently valid for that task, including **Save** (`Ctrl+S`) when the open task has unsaved edits, **Complete** (`E`), **Clear waiting**, **Reopen**, **Cancel task**, **Star task** / **Unstar task** (`S`), **Move to list** (when multiple lists exist), **Select task** (`X`), and **Move to Trash** (or **Restore**, **Select task** (`X`), and **Delete permanently** in **Trash**). Use the arrow keys to move through the open menu and **.** / **Alt+M** or **Escape** to close it.
 
 ## Work with several tasks at once
 
-Select **Select tasks** beside the result count or press **F6** to start with the current task selected. Press **F6** again to leave selection mode and return keyboard focus to the current task. If the task is outside the visible results, focus returns to **Select tasks**.
+Select **Select tasks** beside the result count or press **X** (**Alt+X**) to start with the current task selected. Press **X** (**Alt+X**) again to leave selection mode and return keyboard focus to the current task. If the task is outside the visible results, focus returns to **Select tasks**.
 
 Selection mode lets you do the following.
 

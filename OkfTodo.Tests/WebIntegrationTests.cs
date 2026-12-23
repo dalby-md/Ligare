@@ -1,0 +1,351 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text;
+using System.Text.Json;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using OkfTodo.Data.SqlServer;
+using Photino.Okf_Todo.Data;
+
+namespace OkfTodo.Tests;
+
+public sealed class WebIntegrationTests
+{
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+
+    [Fact]
+    public async Task HealthAndSecurityHeaders_Work()
+    {
+        await using var factory = CreateFactory("MultiUser", "Open");
+        using var client = factory.CreateClient();
+
+        var live = await client.GetAsync("/health/live");
+        Assert.Equal(HttpStatusCode.OK, live.StatusCode);
+        Assert.Equal("nosniff", live.Headers.GetValues("X-Content-Type-Options").Single());
+        Assert.Equal("SAMEORIGIN", live.Headers.GetValues("X-Frame-Options").Single());
+        Assert.True(live.Headers.Contains("Content-Security-Policy"));
+
+        var ready = await client.GetAsync("/health/ready");
+        Assert.Equal(HttpStatusCode.OK, ready.StatusCode);
+    }
+
+    [Fact]
+    public async Task PersonalMode_AllowsFirstUserAndBlocksSecondRegistration()
+    {
+        await using var factory = CreateFactory("Personal", "Open");
+        using var client = factory.CreateClient();
+
+        var first = await client.PostAsJsonAsync("/api/auth/register", new
+        {
+            email = "owner@example.com",
+            password = "Password123!",
+            displayName = "Owner"
+        });
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+
+        using var secondClient = factory.CreateClient();
+        var second = await secondClient.PostAsJsonAsync("/api/auth/register", new
+        {
+            email = "second@example.com",
+            password = "Password123!",
+            displayName = "Second"
+        });
+        Assert.Equal(HttpStatusCode.Forbidden, second.StatusCode);
+    }
+
+    [Fact]
+    public async Task InviteOnlyMode_EnforcesInvites_AndViewerRoleCannotMutate()
+    {
+        await using var factory = CreateFactory("MultiUser", "InviteOnly");
+        using var ownerClient = factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = true });
+
+        // First user bootstraps as SystemAdmin
+        var regOwner = await ownerClient.PostAsJsonAsync("/api/auth/register", new
+        {
+            email = "admin@example.com",
+            password = "Password123!",
+            displayName = "Admin"
+        });
+        Assert.Equal(HttpStatusCode.OK, regOwner.StatusCode);
+
+        // Uninvited user is rejected
+        using var intruderClient = factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = true });
+        var uninvited = await intruderClient.PostAsJsonAsync("/api/auth/register", new
+        {
+            email = "uninvited@example.com",
+            password = "Password123!",
+            displayName = "Intruder"
+        });
+        Assert.Equal(HttpStatusCode.Forbidden, uninvited.StatusCode);
+
+        // Owner creates a shared workspace and invites a Viewer
+        var wsRes = await ownerClient.PostAsJsonAsync("/api/workspaces", new { name = "Support Team" });
+        Assert.Equal(HttpStatusCode.OK, wsRes.StatusCode);
+        var wsJson = await wsRes.Content.ReadFromJsonAsync<JsonElement>();
+        var sharedWsId = wsJson.GetProperty("id").GetGuid();
+
+        var inviteRes = await ownerClient.PostAsJsonAsync($"/api/workspaces/{sharedWsId}/invites", new
+        {
+            email = "viewer@example.com",
+            role = "Viewer"
+        });
+        Assert.Equal(HttpStatusCode.OK, inviteRes.StatusCode);
+        var inviteJson = await inviteRes.Content.ReadFromJsonAsync<JsonElement>();
+        var inviteToken = inviteJson.GetProperty("token").GetString()!;
+
+        // Viewer registers using the invite token
+        using var viewerClient = factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = true });
+        var regViewer = await viewerClient.PostAsJsonAsync("/api/auth/register", new
+        {
+            email = "viewer@example.com",
+            password = "Password123!",
+            displayName = "Viewer User",
+            inviteToken
+        });
+        Assert.Equal(HttpStatusCode.OK, regViewer.StatusCode);
+
+        // Viewer selects shared workspace and attempts to create a task -> Forbidden
+        var meViewer = await (await viewerClient.GetAsync("/api/auth/me")).Content.ReadFromJsonAsync<JsonElement>();
+        var csrfViewer = meViewer.GetProperty("csrfToken").GetString()!;
+
+        var viewerCreate = await SendBridgeAsync(
+            viewerClient,
+            csrfViewer,
+            sharedWsId,
+            "task.create",
+            new { title = "Should fail", taskTypeCode = "TASK" });
+        Assert.False(viewerCreate.GetProperty("ok").GetBoolean());
+        Assert.Equal("Forbidden", viewerCreate.GetProperty("error").GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task MultiTenantIsolation_AndBridgeCrud_AndAttachments_AndExport_Work()
+    {
+        await using var factory = CreateFactory("MultiUser", "Open");
+        using var userA = factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = true });
+        using var userB = factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = true });
+
+        Assert.Equal(HttpStatusCode.OK, (await userA.PostAsJsonAsync("/api/auth/register", new
+        {
+            email = "alice@example.com",
+            password = "Password123!",
+            displayName = "Alice"
+        })).StatusCode);
+
+        Assert.Equal(HttpStatusCode.OK, (await userB.PostAsJsonAsync("/api/auth/register", new
+        {
+            email = "bob@example.com",
+            password = "Password123!",
+            displayName = "Bob"
+        })).StatusCode);
+
+        var meA = await (await userA.GetAsync("/api/auth/me")).Content.ReadFromJsonAsync<JsonElement>();
+        var wsA = meA.GetProperty("activeWorkspaceId").GetGuid();
+        var csrfA = meA.GetProperty("csrfToken").GetString()!;
+
+        var meB = await (await userB.GetAsync("/api/auth/me")).Content.ReadFromJsonAsync<JsonElement>();
+        var wsB = meB.GetProperty("activeWorkspaceId").GetGuid();
+        var csrfB = meB.GetProperty("csrfToken").GetString()!;
+
+        // Alice creates a task via /api/bridge
+        var lookupsA = await SendBridgeAsync(userA, csrfA, wsA, "task.lookups.get", new { });
+        Assert.True(lookupsA.GetProperty("ok").GetBoolean());
+        var taskTypeCode = lookupsA.GetProperty("payload").GetProperty("taskTypes")[0].GetProperty("code").GetString()!;
+
+        var listsA = await SendBridgeAsync(userA, csrfA, wsA, "taskList.list", new { });
+        Assert.True(listsA.GetProperty("ok").GetBoolean());
+        var listIdA = listsA.GetProperty("payload")[0].GetProperty("id").GetInt32();
+
+        var createdA = await SendBridgeAsync(userA, csrfA, wsA, "task.create", new
+        {
+            taskListId = listIdA,
+            title = "Alice Secret Task",
+            taskTypeCode
+        });
+        Assert.True(createdA.GetProperty("ok").GetBoolean(), createdA.ToString());
+        var taskIdA = createdA.GetProperty("payload").GetProperty("id").GetInt32();
+
+        // Alice uploads a multipart attachment
+        using var form = new MultipartFormDataContent();
+        var fileBytes = Encoding.UTF8.GetBytes("confidential-log-line");
+        form.Add(new ByteArrayContent(fileBytes), "file", "incident.log");
+        var uploadRes = await userA.PostAsync($"/api/tasks/{taskIdA}/attachments", form);
+        Assert.Equal(HttpStatusCode.OK, uploadRes.StatusCode);
+        var attachments = await uploadRes.Content.ReadFromJsonAsync<JsonElement>();
+        var attachmentId = attachments[0].GetProperty("id").GetInt32();
+
+        // Alice downloads her attachment
+        var dlA = await userA.GetAsync($"/api/attachments/{attachmentId}");
+        Assert.Equal(HttpStatusCode.OK, dlA.StatusCode);
+        Assert.Equal("confidential-log-line", await dlA.Content.ReadAsStringAsync());
+
+        // Bob CANNOT see Alice's task in his workspace
+        var bobList = await SendBridgeAsync(userB, csrfB, wsB, "task.list", new { view = "all" });
+        Assert.True(bobList.GetProperty("ok").GetBoolean());
+        Assert.Equal(0, bobList.GetProperty("payload").GetArrayLength());
+
+        // Bob CANNOT download Alice's attachment
+        var dlB = await userB.GetAsync($"/api/attachments/{attachmentId}");
+        Assert.Equal(HttpStatusCode.NotFound, dlB.StatusCode);
+
+        // Bob CANNOT spoof X-Workspace-Id to access Alice's workspace -> 403
+        using var spoofReq = new HttpRequestMessage(HttpMethod.Get, "/api/workspaces/export");
+        spoofReq.Headers.Add("X-Workspace-Id", wsA.ToString());
+        var spoofRes = await userB.SendAsync(spoofReq);
+        Assert.Equal(HttpStatusCode.Forbidden, spoofRes.StatusCode);
+
+        // Alice exports her workspace JSON
+        var exportA = await userA.GetAsync("/api/workspaces/export");
+        Assert.Equal(HttpStatusCode.OK, exportA.StatusCode);
+        var exportJson = await exportA.Content.ReadAsStringAsync();
+        Assert.Contains("Alice Secret Task", exportJson);
+
+        // Alice reads OKF knowledge index over HTTP
+        var okfRes = await userA.GetAsync("/api/okf/index.md");
+        Assert.Equal(HttpStatusCode.OK, okfRes.StatusCode);
+    }
+
+    [Fact]
+    public async Task PersonalAccessTokens_EnforceScopesAndRevocation()
+    {
+        await using var factory = CreateFactory("MultiUser", "Open");
+        using var userClient = factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = true });
+
+        Assert.Equal(HttpStatusCode.OK, (await userClient.PostAsJsonAsync("/api/auth/register", new
+        {
+            email = "dev@example.com",
+            password = "Password123!",
+            displayName = "Dev"
+        })).StatusCode);
+
+        // Create a read-only PAT
+        var roRes = await userClient.PostAsJsonAsync("/api/tokens", new
+        {
+            name = "CI Reader",
+            scopes = "read"
+        });
+        Assert.Equal(HttpStatusCode.OK, roRes.StatusCode);
+        var roJson = await roRes.Content.ReadFromJsonAsync<JsonElement>();
+        var roToken = roJson.GetProperty("rawToken").GetString()!;
+        var roTokenId = roJson.GetProperty("id").GetGuid();
+
+        using var patClient = factory.CreateClient();
+        patClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", roToken);
+
+        // Read command works via PAT (no CSRF needed for Bearer PAT)
+        var readRes = await SendBridgeAsync(patClient, csrfToken: null, workspaceId: null, "taskList.list", new { });
+        Assert.True(readRes.GetProperty("ok").GetBoolean());
+
+        // Write command is rejected for read-only PAT
+        var writeRes = await SendBridgeAsync(patClient, csrfToken: null, workspaceId: null, "taskList.create", new { name = "Blocked" });
+        Assert.False(writeRes.GetProperty("ok").GetBoolean());
+        Assert.Equal("Forbidden", writeRes.GetProperty("error").GetProperty("code").GetString());
+
+        // Revoke PAT -> subsequent call gets 401
+        var revokeRes = await userClient.DeleteAsync($"/api/tokens/{roTokenId}");
+        Assert.Equal(HttpStatusCode.OK, revokeRes.StatusCode);
+
+        using var reqAfterRevoke = new HttpRequestMessage(HttpMethod.Post, "/api/bridge")
+        {
+            Content = new StringContent(
+                JsonSerializer.Serialize(new { messageId = "m1", type = "taskList.list", payload = new { } }),
+                Encoding.UTF8,
+                "application/json")
+        };
+        var afterRevoke = await patClient.SendAsync(reqAfterRevoke);
+        Assert.Equal(HttpStatusCode.Unauthorized, afterRevoke.StatusCode);
+    }
+
+    [Fact]
+    public void SqlServerProvider_GeneratesValidTSqlWithoutSqliteCollation()
+    {
+        var factory = new SqlServerDesignTimeDbContextFactory();
+        using var db = factory.CreateDbContext([]);
+        var script = db.Database.GenerateCreateScript();
+
+        Assert.Contains("CREATE TABLE [Workspaces]", script);
+        Assert.Contains("CREATE TABLE [TaskItems]", script);
+        Assert.Contains("CREATE TABLE [AspNetUsers]", script);
+        Assert.Contains("CREATE TABLE [ApiTokens]", script);
+        Assert.Contains("uniqueidentifier", script, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("NOCASE", script, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task KeyboardHelpGuide_IsServedWithBrowserSafeShortcuts()
+    {
+        await using var factory = CreateFactory("Personal", "SingleUser");
+        using var client = factory.CreateClient();
+
+        var res = await client.GetAsync("/help/using-okf-todo.md");
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+
+        var md = await res.Content.ReadAsStringAsync();
+        Assert.Contains("## Hotkey map", md);
+        Assert.Contains("### Task actions", md);
+        Assert.Contains("### List & workspace navigation", md);
+        Assert.Contains("### Help and dialogs", md);
+        Assert.Contains("**?**", md);
+        Assert.Contains("**Ctrl** + **S**", md);
+        Assert.Contains("**Alt** + **W**", md);
+        Assert.DoesNotContain("**F1**", md);
+        Assert.DoesNotContain("**F8**", md);
+        Assert.DoesNotContain("Ctrl+Tab", md);
+    }
+
+    private static async Task<JsonElement> SendBridgeAsync(
+        HttpClient client,
+        string? csrfToken,
+        Guid? workspaceId,
+        string type,
+        object payload)
+    {
+        var body = JsonSerializer.Serialize(new
+        {
+            messageId = Guid.NewGuid().ToString("N"),
+            type,
+            payload
+        }, JsonOptions);
+
+        using var req = new HttpRequestMessage(HttpMethod.Post, "/api/bridge")
+        {
+            Content = new StringContent(body, Encoding.UTF8, "application/json")
+        };
+        if (!string.IsNullOrWhiteSpace(csrfToken))
+        {
+            req.Headers.Add("X-CSRF-TOKEN", csrfToken);
+        }
+        if (workspaceId is Guid wsId)
+        {
+            req.Headers.Add("X-Workspace-Id", wsId.ToString());
+        }
+
+        var res = await client.SendAsync(req);
+        res.EnsureSuccessStatusCode();
+        return await res.Content.ReadFromJsonAsync<JsonElement>();
+    }
+
+    private static WebApplicationFactory<Program> CreateFactory(string deploymentMode, string registrationMode)
+    {
+        var dbFile = Path.Combine(Path.GetTempPath(), $"okf-todo-test-{Guid.NewGuid():N}.db");
+        return new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        {
+            builder.UseEnvironment("Development");
+            builder.ConfigureAppConfiguration((_, config) =>
+            {
+                config.AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["Deployment:Mode"] = deploymentMode,
+                    ["Auth:RegistrationMode"] = registrationMode,
+                    ["Auth:EnableLocalLogin"] = "true",
+                    ["Database:Provider"] = "Sqlite",
+                    ["Database:ConnectionString"] = $"Data Source={dbFile}",
+                    ["Database:AutoMigrateOnStartup"] = "true"
+                });
+            });
+        });
+    }
+}

@@ -1,4 +1,7 @@
 <Solution>
-  <Project Path="Okf-Todo/Okf-Todo.csproj" />
-  <Project Path="Okf-Todo.Tests/Okf-Todo.Tests.csproj" />
+  <Project Path="OkfTodo.Core/OkfTodo.Core.csproj" />
+  <Project Path="OkfTodo.Data.Sqlite/OkfTodo.Data.Sqlite.csproj" />
+  <Project Path="OkfTodo.Data.SqlServer/OkfTodo.Data.SqlServer.csproj" />
+  <Project Path="OkfTodo.Web/OkfTodo.Web.csproj" />
+  <Project Path="OkfTodo.Tests/OkfTodo.Tests.csproj" />
 </Solution>

@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" href="/favicon.ico">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <title>Sign in — OKF Todo</title>
+  <style>
+    :root { color-scheme: light dark; --bg: #0f172a; --card: #1e293b; --text: #f8fafc; --muted: #94a3b8; --border: #334155; --accent: #3b82f6; --danger: #ef4444; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; display: grid; place-items: center; padding: 1.5rem; }
+    .card { width: 100%; max-width: 420px; background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 2rem; box-shadow: 0 20px 50px rgba(0,0,0,.35); }
+    .brand { display: flex; align-items: center; gap: .75rem; margin-bottom: 1.25rem; }
+    .brand img { width: 36px; height: 36px; border-radius: 8px; }
+    .brand h1 { font-size: 1.35rem; margin: 0; }
+    .subtitle { color: var(--muted); font-size: .9rem; margin: 0 0 1.25rem; }
+    .tabs { display: flex; gap: .5rem; margin-bottom: 1.25rem; }
+    .tabs button { flex: 1; padding: .55rem; border: 1px solid var(--border); background: transparent; color: var(--muted); border-radius: 8px; cursor: pointer; font-weight: 600; }
+    .tabs button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+    label { display: block; font-size: .85rem; color: var(--muted); margin: .75rem 0 .25rem; }
+    input { width: 100%; padding: .65rem .75rem; border-radius: 8px; border: 1px solid var(--border); background: #0f172a; color: var(--text); font-size: .95rem; }
+    .btn { width: 100%; margin-top: 1rem; padding: .7rem; border: none; border-radius: 8px; background: var(--accent); color: #fff; font-weight: 600; font-size: .95rem; cursor: pointer; }
+    .btn:disabled { opacity: .6; cursor: not-allowed; }
+    .btn-sso { background: transparent; border: 1px solid var(--border); color: var(--text); margin-top: .5rem; }
+    .btn-sso:hover { background: rgba(255,255,255,.06); }
+    .divider { text-align: center; color: var(--muted); font-size: .8rem; margin: 1.25rem 0 .5rem; }
+    .alert { padding: .65rem .8rem; border-radius: 8px; font-size: .85rem; margin-bottom: 1rem; background: rgba(239,68,68,.15); border: 1px solid rgba(239,68,68,.4); color: #fecaca; display: none; }
+    .info { padding: .65rem .8rem; border-radius: 8px; font-size: .85rem; margin-bottom: 1rem; background: rgba(59,130,246,.15); border: 1px solid rgba(59,130,246,.4); color: #bfdbfe; display: none; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="brand">
+      <img src="/icons/icon-512.png" alt="OKF Todo">
+      <div>
+        <h1>OKF Todo Web</h1>
+      </div>
+    </div>
+    <p id="subtitle" class="subtitle">Sign in to your workspace.</p>
+    <div id="infoBox" class="info"></div>
+    <div id="errorBox" class="alert"></div>
+
+    <div id="modeTabs" class="tabs">
+      <button type="button" id="tabLogin" class="active">Sign in</button>
+      <button type="button" id="tabRegister">Create account</button>
+    </div>
+
+    <form id="authForm">
+      <div id="nameGroup" class="hidden">
+        <label for="displayName">Display name</label>
+        <input id="displayName" type="text" autocomplete="name" placeholder="Your name">
+      </div>
+      <label for="email">Email</label>
+      <input id="email" type="email" required autocomplete="email" placeholder="you@example.com">
+      <label for="password">Password</label>
+      <input id="password" type="password" required minlength="8" autocomplete="current-password" placeholder="At least 8 characters">
+      <div id="inviteGroup" class="hidden">
+        <label for="inviteToken">Invite code</label>
+        <input id="inviteToken" type="text" placeholder="Paste invite token">
+      </div>
+      <button type="submit" id="submitBtn" class="btn">Sign in</button>
+    </form>
+
+    <div id="ssoSection" class="hidden">
+      <div class="divider">or continue with</div>
+      <button type="button" id="googleBtn" class="btn btn-sso hidden">Continue with Google</button>
+      <button type="button" id="entraBtn" class="btn btn-sso hidden">Continue with Microsoft Entra ID</button>
+    </div>
+  </main>
+
+  <script>
+    (async function () {
+      const params = new URLSearchParams(window.location.search);
+      const urlInvite = params.get('invite') || '';
+      const urlError = params.get('error') || '';
+      let mode = 'login';
+      let config = {};
+
+      const errorBox = document.getElementById('errorBox');
+      const infoBox = document.getElementById('infoBox');
+      const tabLogin = document.getElementById('tabLogin');
+      const tabRegister = document.getElementById('tabRegister');
+      const modeTabs = document.getElementById('modeTabs');
+      const nameGroup = document.getElementById('nameGroup');
+      const inviteGroup = document.getElementById('inviteGroup');
+      const inviteInput = document.getElementById('inviteToken');
+      const submitBtn = document.getElementById('submitBtn');
+      const authForm = document.getElementById('authForm');
+
+      function showError(msg) {
+        errorBox.textContent = msg;
+        errorBox.style.display = msg ? 'block' : 'none';
+      }
+      function showInfo(msg) {
+        infoBox.textContent = msg;
+        infoBox.style.display = msg ? 'block' : 'none';
+      }
+
+      if (urlInvite) {
+        inviteInput.value = urlInvite;
+      }
+
+      const errorMap = {
+        invite_required: 'This server is invite-only. Please use an invitation link or ask an admin to invite your email.',
+        registration_closed: 'New account registration is disabled on this server.',
+        external_failed: 'External sign-in was cancelled or failed.',
+        missing_claims: 'Your identity provider did not return an email address.'
+      };
+      if (urlError && errorMap[urlError]) {
+        showError(errorMap[urlError]);
+      }
+
+      function setMode(nextMode) {
+        mode = nextMode;
+        showError('');
+        tabLogin.classList.toggle('active', mode === 'login');
+        tabRegister.classList.toggle('active', mode === 'register');
+        nameGroup.classList.toggle('hidden', mode !== 'register');
+        const needsInvite = mode === 'register' && config.hasAnyUsers && config.registrationMode === 'InviteOnly';
+        inviteGroup.classList.toggle('hidden', !needsInvite && !urlInvite);
+        submitBtn.textContent = mode === 'register'
+          ? (!config.hasAnyUsers ? 'Create Admin Account' : 'Create account')
+          : 'Sign in';
+      }
+
+      tabLogin.addEventListener('click', () => setMode('login'));
+      tabRegister.addEventListener('click', () => setMode('register'));
+
+      try {
+        const res = await fetch('/api/auth/config');
+        config = await res.json();
+      } catch {
+        showError('Unable to reach server.');
+        return;
+      }
+
+      if (!config.hasAnyUsers) {
+        showInfo('First-run setup: create the initial System Admin account.');
+        setMode('register');
+      } else if (urlInvite) {
+        showInfo('You have an invitation. Create your account or sign in with SSO below.');
+        setMode('register');
+      } else if (config.registrationMode === 'SingleUser') {
+        modeTabs.classList.add('hidden');
+        setMode('login');
+      }
+
+      if (!config.enableLocalLogin) {
+        authForm.classList.add('hidden');
+        modeTabs.classList.add('hidden');
+      }
+
+      const ssoSection = document.getElementById('ssoSection');
+      const googleBtn = document.getElementById('googleBtn');
+      const entraBtn = document.getElementById('entraBtn');
+      if (config.googleEnabled || config.entraIdEnabled) {
+        ssoSection.classList.remove('hidden');
+      }
+      if (config.googleEnabled) {
+        googleBtn.classList.remove('hidden');
+        googleBtn.addEventListener('click', () => {
+          const tok = encodeURIComponent(inviteInput.value.trim());
+          window.location.href = `/api/auth/external/google${tok ? `?inviteToken=${tok}` : ''}`;
+        });
+      }
+      if (config.entraIdEnabled) {
+        entraBtn.classList.remove('hidden');
+        entraBtn.addEventListener('click', () => {
+          const tok = encodeURIComponent(inviteInput.value.trim());
+          window.location.href = `/api/auth/external/entraid${tok ? `?inviteToken=${tok}` : ''}`;
+        });
+      }
+
+      authForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        showError('');
+        submitBtn.disabled = true;
+        try {
+          const endpoint = mode === 'register' ? '/api/auth/register' : '/api/auth/login';
+          const body = mode === 'register'
+            ? {
+                email: document.getElementById('email').value,
+                password: document.getElementById('password').value,
+                displayName: document.getElementById('displayName').value,
+                inviteToken: inviteInput.value.trim() || null
+              }
+            : {
+                email: document.getElementById('email').value,
+                password: document.getElementById('password').value
+              };
+          const res = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify(body)
+          });
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            showError(err.message || (res.status === 401 ? 'Invalid email or password.' : 'Authentication failed.'));
+            return;
+          }
+          window.location.href = '/';
+        } finally {
+          submitBtn.disabled = false;
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

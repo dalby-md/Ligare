@@ -82,3 +82,9 @@ nunit-*.xml
 
 __pycache__/
 *.pyc
+
+# Runtime SQLite databases & local data directory
+*.db
+*.db-shm
+*.db-wal
+OkfTodo.Web/data/
