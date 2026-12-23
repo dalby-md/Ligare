@@ -77,8 +77,9 @@ dist/
 TestResult.xml
 nunit-*.xml
 
-# Playwright MCP browser logs
+# Playwright MCP browser logs & reports
 .playwright-mcp/
+playwright-report/
 
 __pycache__/
 *.pyc
