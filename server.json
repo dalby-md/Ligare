@@ -1,11 +1,11 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-  "name": "io.github.dalby-md/okf-todo",
-  "title": "OKF Todo",
+  "name": "io.github.dalby-md/ligare",
+  "title": "Ligare",
   "description": "Local desktop task manager. AI assistants propose tasks you approve before anything is saved.",
-  "websiteUrl": "https://dalby.md/projects/okf-todo",
+  "websiteUrl": "https://dalby.md/projects/ligare",
   "repository": {
-    "url": "https://github.com/dalby-md/OKF-Todo",
+    "url": "https://github.com/__UPSTREAM_LIGARE__",
     "source": "github"
   },
   "version": "1.0.5"

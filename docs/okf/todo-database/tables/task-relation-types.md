@@ -2,7 +2,7 @@
 type: SQLite Table
 title: TaskRelationTypes
 description: Defines forward and reverse labels for task relationships.
-resource: https://github.com/dalby-md/OKF-Todo/blob/main/Okf-Todo/Data/AppDbContext.cs
+resource: https://github.com/__UPSTREAM_LIGARE__/blob/main/Ligare/Data/AppDbContext.cs
 tags:
   - sqlite
   - todo
@@ -54,5 +54,5 @@ Structural facts are generated from the inspected SQLite database. Application b
 
 ## Sources
 
-- [Data model](https://github.com/dalby-md/OKF-Todo/blob/main/docs/DATA_MODEL.md)
-- `Okf-Todo/Data/AppDbContext.cs`
+- [Data model](https://github.com/__UPSTREAM_LIGARE__/blob/main/docs/DATA_MODEL.md)
+- `Ligare/Data/AppDbContext.cs`

@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="Ligare.Core/Ligare.Core.csproj" />
+  <Project Path="Ligare.Data.Sqlite/Ligare.Data.Sqlite.csproj" />
+  <Project Path="Ligare.Data.SqlServer/Ligare.Data.SqlServer.csproj" />
+  <Project Path="Ligare.Web/Ligare.Web.csproj" />
+  <Project Path="Ligare.Tests/Ligare.Tests.csproj" />
+</Solution>

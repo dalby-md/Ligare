@@ -1,6 +1,6 @@
 using Microsoft.Playwright;
 
-namespace OkfTodo.TestSupport;
+namespace Ligare.TestSupport;
 
 // Both suites observe only the visible app and its idle signal. A dialog waiting
 // for correction counts as idle, so inspect its error instead of waiting for closure.

@@ -3,7 +3,7 @@ using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
 using System.Text.Json;
 
-namespace OkfTodo.TestSupport;
+namespace Ligare.TestSupport;
 
 // Shared by the built and installed suites. Never launch an unknown binary to probe its options.
 internal sealed class DesktopTestSession : IDisposable
@@ -18,7 +18,7 @@ internal sealed class DesktopTestSession : IDisposable
 
     public DesktopTestSession(bool windowed = false)
     {
-        Root = Directory.CreateTempSubdirectory("Okf-Todo.Desktop-").FullName;
+        Root = Directory.CreateTempSubdirectory("Ligare.Desktop-").FullName;
         try
         {
             Directory.CreateDirectory(BackupDirectory);
@@ -175,20 +175,20 @@ internal sealed class DesktopTestSession : IDisposable
     internal static void RequireIsolationSupport(string executable)
     {
         var assembly = Path.ChangeExtension(executable, ".dll");
-        if (!string.Equals(Path.GetFileName(executable), "Okf-Todo.exe", StringComparison.OrdinalIgnoreCase)
+        if (!string.Equals(Path.GetFileName(executable), "Ligare.exe", StringComparison.OrdinalIgnoreCase)
             || !File.Exists(executable) || !File.Exists(assembly)
             || !HasIsolationMarker(assembly)
             || !MatchesProduct(executable, assembly))
         {
             throw new InvalidOperationException(
-                $"Cannot verify desktop test isolation for '{executable}'. Use a matching current OKF Todo build. No desktop process was started.");
+                $"Cannot verify desktop test isolation for '{executable}'. Use a matching current Ligare build. No desktop process was started.");
         }
     }
 
     private static bool MatchesProduct(string executable, string assembly)
     {
         var host = FileVersionInfo.GetVersionInfo(executable);
-        return host.OriginalFilename == "Okf-Todo.dll"
+        return host.OriginalFilename == "Ligare.dll"
             && !string.IsNullOrEmpty(host.ProductVersion)
             && host.ProductVersion == FileVersionInfo.GetVersionInfo(assembly).ProductVersion;
     }
@@ -201,7 +201,7 @@ internal sealed class DesktopTestSession : IDisposable
         if (!pe.HasMetadata) return false;
         var metadata = pe.GetMetadataReader();
         var definition = metadata.GetAssemblyDefinition();
-        if (metadata.GetString(definition.Name) != "Okf-Todo") return false;
+        if (metadata.GetString(definition.Name) != "Ligare") return false;
         foreach (var handle in definition.GetCustomAttributes())
         {
             var attribute = metadata.GetCustomAttribute(handle);
@@ -212,7 +212,7 @@ internal sealed class DesktopTestSession : IDisposable
             if (metadata.GetString(type.Namespace) != "System.Reflection"
                 || metadata.GetString(type.Name) != "AssemblyMetadataAttribute") continue;
             var value = metadata.GetBlobReader(attribute.Value);
-            if (value.ReadUInt16() == 1 && value.ReadSerializedString() == "OkfTodo.DesktopTestIsolation")
+            if (value.ReadUInt16() == 1 && value.ReadSerializedString() == "Ligare.DesktopTestIsolation")
                 return value.ReadSerializedString() == "1";
         }
         return false;

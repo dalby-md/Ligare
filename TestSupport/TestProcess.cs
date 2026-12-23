@@ -1,6 +1,6 @@
 using System.Diagnostics;
 
-namespace OkfTodo.TestSupport;
+namespace Ligare.TestSupport;
 
 internal static class TestProcess
 {

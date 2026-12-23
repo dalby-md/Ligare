@@ -2,7 +2,7 @@
 type: Application Command Interface
 title: Task Application Command Interface
 description: Defines the supported command path for agents that consume the OKF bundle and need to read or mutate tasks.
-resource: https://github.com/dalby-md/OKF-Todo/blob/main/Okf-Todo/Services/ApplicationCommandService.cs
+resource: https://github.com/__UPSTREAM_LIGARE__/blob/main/Ligare/Services/ApplicationCommandService.cs
 tags:
   - okf
   - todo
@@ -31,7 +31,7 @@ $request = @'
 {"messageId":"okf-1","type":"task.get","payload":{"id":42}}
 '@
 
-$request | dotnet run -c Release --no-build --project .\Okf-Todo\Okf-Todo.csproj -- --okf-command
+$request | dotnet run -c Release --no-build --project .\Ligare\Ligare.csproj -- --okf-command
 ```
 
 The adapter writes one JSON response envelope to standard output and diagnostic logs to standard error.
@@ -39,7 +39,7 @@ The adapter writes one JSON response envelope to standard output and diagnostic 
 By default, commands use the same personal database as the desktop application. For isolated automation or testing, pass an absolute database file path with `--okf-database-path`:
 
 ```powershell
-$request | dotnet run -c Release --no-build --project .\Okf-Todo\Okf-Todo.csproj -- `
+$request | dotnet run -c Release --no-build --project .\Ligare\Ligare.csproj -- `
   --okf-command `
   --okf-database-path C:\Temp\okf-command-test.db
 ```
@@ -265,7 +265,7 @@ Direct SQL is not equivalent to an application command. It bypasses filename nor
 
 ## Sources
 
-- [Okf-Todo/Program.cs](https://github.com/dalby-md/OKF-Todo/blob/main/Okf-Todo/Program.cs)
-- [Okf-Todo/Services/ApplicationCommandService.cs](https://github.com/dalby-md/OKF-Todo/blob/main/Okf-Todo/Services/ApplicationCommandService.cs)
-- [Okf-Todo/Services/OkfCommandRunner.cs](https://github.com/dalby-md/OKF-Todo/blob/main/Okf-Todo/Services/OkfCommandRunner.cs)
-- [Okf-Todo/Bridge/BridgeMessageHandler.cs](https://github.com/dalby-md/OKF-Todo/blob/main/Okf-Todo/Bridge/BridgeMessageHandler.cs)
+- [Ligare/Program.cs](https://github.com/__UPSTREAM_LIGARE__/blob/main/Ligare/Program.cs)
+- [Ligare/Services/ApplicationCommandService.cs](https://github.com/__UPSTREAM_LIGARE__/blob/main/Ligare/Services/ApplicationCommandService.cs)
+- [Ligare/Services/OkfCommandRunner.cs](https://github.com/__UPSTREAM_LIGARE__/blob/main/Ligare/Services/OkfCommandRunner.cs)
+- [Ligare/Bridge/BridgeMessageHandler.cs](https://github.com/__UPSTREAM_LIGARE__/blob/main/Ligare/Bridge/BridgeMessageHandler.cs)

@@ -1,6 +1,6 @@
 ---
 name: proofread
-description: Draft, rewrite and proofread prose in Søren's plain, concrete house style for dalby.md and OKF Todo. Use for Technical Briefs, project pages, website copy, end-user Help, README files, documentation, release notes, listing and Store text, and drafts for the promotion channels in DalbyWeb's docs/promotion-log.md. Not for code-only changes, and not for social-media posts outside those channels (LinkedIn, Medium, YouTube), and not for a reader test or reader analysis of a brief, or for asking how a reader would understand it (brief-reader-test). Checking a brief yourself for jargon or hype is proofread.
+description: Draft, rewrite and proofread prose in Søren's plain, concrete house style for dalby.md and Ligare. Use for Technical Briefs, project pages, website copy, end-user Help, README files, documentation, release notes, listing and Store text, and drafts for the promotion channels in DalbyWeb's docs/promotion-log.md. Not for code-only changes, and not for social-media posts outside those channels (LinkedIn, Medium, YouTube), and not for a reader test or reader analysis of a brief, or for asking how a reader would understand it (brief-reader-test). Checking a brief yourself for jargon or hype is proofread.
 ---
 
 # Proofread
@@ -71,6 +71,6 @@ Read the result as someone meeting the subject for the first time: what does it 
 ## Repository notes
 
 - **DalbyWeb** (the private repository behind dalby.md; these paths exist only there): Technical Briefs also follow `docs/TECHNICAL-BRIEFS-EDITORIAL-GUIDE.md`, which wins on structure, sources, disclosure and the reader. Keep public URLs stable unless a route change is requested, and after site changes follow `AGENTS.md` and run the checks in `docs/development.md`.
-- **OKF-Todo:** keep exact UI labels. Distinguish the assistant that interprets source material from the application that holds the tasks, and explain OKF as context and MCP as an optional action bridge. Follow `AGENTS.md` for the canonical Help files and their in-app synchronization.
+- **Ligare:** keep exact UI labels. Distinguish the assistant that interprets source material from the application that holds the tasks, and explain OKF as context and MCP as an optional action bridge. Follow `AGENTS.md` for the canonical Help files and their in-app synchronization.
 
-Master copy: the maintainer's private DalbyWeb repository. Edits made in OKF-Todo are welcome and are pulled back into the master before the next update.
+Master copy: the maintainer's private DalbyWeb repository. Edits made in Ligare are welcome and are pulled back into the master before the next update.

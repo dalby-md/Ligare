@@ -28,7 +28,7 @@ installed release or publication in an external store.
 - MCP applicability: all nine repairs affect desktop navigation, accessibility, visibility, copy, or the choice of columns for existing native-file/clipboard exports. Existing MCP task context, Timeline, relationship, and checklist reads already expose the underlying data. No new headless operation or changed domain query is introduced. Export presets are UI shortcuts over existing column recipes, not new content or generation contracts. The future follow-up capability explicitly requires service, command, MCP, migration, and OKF work described in its design.
 - Validation: service/MCP process tests, browser regressions against disposable databases, JavaScript syntax, and byte-identical normal Release Help output. Native Photino, clipboard destinations, and file dialogs have a separate [interactive check plan](testing/interactive-repository-check.md).
 
-Files changed: `Okf-Todo/wwwroot/js/app.js`, `Okf-Todo/wwwroot/css/app.css`, `Okf-Todo.Tests/TaskServiceTests.cs`, `Okf-Todo.Tests/Ui/NewTaskDialogUiTests.cs`, `Okf-Todo.Tests/Ui/AuditIssueUiTests.cs`, `docs/PRD.md`, `docs/IMPLEMENTATION_PLAN.md`, `docs/help/using-okf-todo.md`, `docs/testing/ui-tests.md`, and `docs/testing/interactive-repository-check.md`. Pre-existing signing-documentation edits are outside this repair pass.
+Files changed: `Ligare/wwwroot/js/app.js`, `Ligare/wwwroot/css/app.css`, `Ligare.Tests/TaskServiceTests.cs`, `Ligare.Tests/Ui/NewTaskDialogUiTests.cs`, `Ligare.Tests/Ui/AuditIssueUiTests.cs`, `docs/PRD.md`, `docs/IMPLEMENTATION_PLAN.md`, `docs/help/using-ligare.md`, `docs/testing/ui-tests.md`, and `docs/testing/interactive-repository-check.md`. Pre-existing signing-documentation edits are outside this repair pass.
 
 ### Original milestone sequence
 
@@ -59,7 +59,7 @@ Add:
 /docs/PRD.md
 /docs/DATA_MODEL.md
 /docs/IMPLEMENTATION_PLAN.md
-/docs/help/using-okf-todo.md
+/docs/help/using-ligare.md
 /docs/help/okf-layer.md
 /docs/help/mcp-server.md
 /AGENTS.md
@@ -74,7 +74,7 @@ Purpose:
 
 The three files under `docs/help` are canonical end-user guides and are copied
 unchanged into the desktop build and publish output. Every user-visible feature
-change must update `using-okf-todo.md` when it changes a workflow, label,
+change must update `using-ligare.md` when it changes a workflow, label,
 shortcut, setting, navigation rule, or other behavior covered by that guide.
 Changes to OKF or MCP behavior must update their respective guides. A build must
 verify that each changed canonical file exactly matches the corresponding
@@ -392,7 +392,7 @@ Scope:
 - Use SQLite's online backup API.
 - Validate the temporary backup before replacing the selected destination.
 - Restore a selected valid SQLite database from any source filename without changing that source.
-- Stage, migrate, and validate restore/reset databases before replacing the managed `okf-todo.db` at next startup.
+- Stage, migrate, and validate restore/reset databases before replacing the managed `ligare.db` at next startup.
 - Create a dated safety backup before restore or reset.
 - Require the `RESET DATABASE` typed confirmation before a complete database reset, accepting uppercase or lowercase.
 - Offer built-in sample data when the database has no tasks and make selective removal easy.
@@ -440,22 +440,22 @@ Acceptance criteria:
 With the app closed, create the representative 50-task sample set with:
 
 ```cmd
-dotnet run --project .\Okf-Todo\Okf-Todo.csproj -- --seed-sample-tasks
+dotnet run --project .\Ligare\Ligare.csproj -- --seed-sample-tasks
 ```
 
 The command appends the curated dataset without changing existing tasks, wraps the operation in one transaction, tags every generated task with `sample-data`, and refuses to run again while tasks using that tag exist. It exits after seeding without opening the Photino window. Ten worked cases provide the richest histories; the remaining tasks preserve realistic breadth and queue density.
 
 ## Milestone 15 — Installed MCP and OKF contract tests
 
-Status: implemented (`Okf-Todo.InstalledContractTests`, including `InstalledDesktopSmokeCases`, `McpTaskBusinessCases`, `OkfCommandBusinessCases`, `OkfSqliteKnowledgeCases`, `Adr0003CrossLayerAndParityCases`, and opt-in `InstalledDesktopShowcaseCases`). See the [installed test guide](../Okf-Todo.InstalledContractTests/README.md). Running source tests does not validate an installed release.
+Status: implemented (`Ligare.InstalledContractTests`, including `InstalledDesktopSmokeCases`, `McpTaskBusinessCases`, `OkfCommandBusinessCases`, `OkfSqliteKnowledgeCases`, `Adr0003CrossLayerAndParityCases`, and opt-in `InstalledDesktopShowcaseCases`). See the [installed test guide](../Ligare.InstalledContractTests/README.md). Running source tests does not validate an installed release.
 
 Scope:
 
 - Add a separate Windows xUnit project with no project references to application code.
-- Resolve an installed OKF Todo directory from `OKF_TODO_INSTALL_DIR`, falling back to `%LOCALAPPDATA%\Programs\Okf-Todo`.
+- Resolve an installed Ligare directory from `LIGARE_INSTALL_DIR`, falling back to `%LOCALAPPDATA%\Programs\Ligare`.
 - Require the unified installed executable's MCP mode.
 - Verify that MCP initialization publishes the read-approve-write-verify server instructions and clearly identifies source material as untrusted data.
-- Exercise the installed `Okf-Todo.exe --mcp` mode over stdio using the official .NET MCP client.
+- Exercise the installed `Ligare.exe --mcp` mode over stdio using the official .NET MCP client.
 - Exercise the installed executable's OKF command adapter over stdio as documented by the installed OKF bundle.
 - Implement add, read, list, and change-task business cases through both MCP and OKF command paths.
 - Add clearly separated OKF-guided direct SQLite capability tests for task and attachment insertion and task updates.
@@ -621,7 +621,7 @@ Acceptance criteria:
 - Installing a higher four-part package version performs an MSIX update while
   preserving the isolated external database.
 - Removing the package preserves prototype data unless removal is explicitly
-  requested and never removes the normal OKF Todo database.
+  requested and never removes the normal Ligare database.
 
 ## Milestone 21 — Microsoft Store production package
 
@@ -634,8 +634,8 @@ Scope:
 - Build an unsigned Store `.msix` with the immutable Partner Center identity for
   Store ID `9PP5FM2933BR`; rely on Microsoft signing after certification instead
   of requiring a purchased certificate.
-- Show **OKF Todo** in the Start menu and expose stable execution alias
-  `okf-todo.exe` for command, OKF, and MCP use.
+- Show **Ligare** in the Start menu and expose stable execution alias
+  `ligare.exe` for command, OKF, and MCP use.
 - Bundle an MCP client configuration using the stable execution alias rather
   than a version-specific WindowsApps path.
 - Preserve the external local-first database across install, upgrade, repair,
@@ -656,5 +656,5 @@ Acceptance criteria:
 - Package construction fails if any SQLite database, journal, WAL, or signature-
   matching database file enters the payload.
 - Store install lifecycle operations never replace or delete
-  `%LOCALAPPDATA%\Okf-Todo\okf-todo.db`.
+  `%LOCALAPPDATA%\Ligare\ligare.db`.
 - The Windows App Certification Kit is run before the first public submission.

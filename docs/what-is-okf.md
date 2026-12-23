@@ -1,13 +1,13 @@
 # What is OKF?
 
-OKF stands for **Open Knowledge Format**. In OKF Todo, it is a set of linked
+OKF stands for **Open Knowledge Format**. In Ligare, it is a set of linked
 Markdown files that explains the application and its data to an AI assistant.
 
 Think of OKF as a guidebook and map. The SQLite database contains your actual
 tasks. The OKF files explain what that data means, how it is connected, which
 rules must be followed, and where the assistant can find more detail.
 
-You do not need to read the database schema or write SQL to use OKF. OKF Todo
+You do not need to read the database schema or write SQL to use OKF. Ligare
 finds the relevant paths and prepares a prompt that you can copy into your AI
 assistant.
 
@@ -17,7 +17,7 @@ An assistant may be able to open a SQLite database, but database access alone
 does not explain the product. It may see tables, columns, IDs, and stored values
 without knowing:
 
-- what each task field means to a person using OKF Todo;
+- what each task field means to a person using Ligare;
 - which lookup codes are valid and which values are only display names;
 - how tasks, lists, tags, relationships, comments, checklists, and attachments
   fit together;
@@ -32,11 +32,11 @@ request.
 
 ## What is installed
 
-The OKF Todo installation includes an OKF context bundle. Its entry file is
+The Ligare installation includes an OKF context bundle. Its entry file is
 `todo-database/index.md`. From there, an assistant can navigate to descriptions
 of:
 
-- the OKF Todo SQLite database;
+- the Ligare SQLite database;
 - the physical tables and their columns;
 - keys, relationships, and delete behavior;
 - integrity and lifecycle rules;
@@ -52,7 +52,7 @@ application reports the correct one.
 Open **Help → OKF layer → Copy prompt** in the running application to get the
 exact OKF entry-file and active database paths for your installation, then
 follow the **draft, review, save, verify** workflow described in
-[AI Assistants and OKF Todo](ai-assistants.md) and the
+[AI Assistants and Ligare](ai-assistants.md) and the
 [OKF layer guide](help/okf-layer.md) (or use the [MCP server](help/mcp-server.md)
 for structured tool-based access).
 
@@ -66,7 +66,7 @@ according to its privacy settings.
 
 ## Next steps
 
-- Read [AI Assistants and OKF Todo](ai-assistants.md) to compare MCP, direct
+- Read [AI Assistants and Ligare](ai-assistants.md) to compare MCP, direct
   SQLite, CLI commands, and chat-only workflows.
 - Follow the [OKF layer guide](help/okf-layer.md) for the ready-to-use prompt
   and direct SQLite guidance, or the [MCP server guide](help/mcp-server.md) for

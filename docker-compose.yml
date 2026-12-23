@@ -1,7 +1,7 @@
 services:
   # Profile 1: Lightweight SQLite (ideal for Personal or small self-hosted teams)
   # Run with: docker compose --profile sqlite up -d --build
-  okf-todo-sqlite:
+  ligare-sqlite:
     profiles: ["sqlite"]
     build: .
     ports:
@@ -9,7 +9,7 @@ services:
     environment:
       Deployment__Mode: "MultiUser"               # "Personal" | "MultiUser"
       Database__Provider: "Sqlite"
-      Database__ConnectionString: "Data Source=/app/data/okf-todo.db"
+      Database__ConnectionString: "Data Source=/app/data/ligare.db"
       Database__AutoMigrateOnStartup: "true"
       Auth__RegistrationMode: "InviteOnly"        # "SingleUser" | "InviteOnly" | "Open"
       Auth__EnableLocalLogin: "true"
@@ -42,7 +42,7 @@ services:
       retries: 10
     restart: unless-stopped
 
-  okf-todo-mssql:
+  ligare-mssql:
     profiles: ["mssql"]
     build: .
     depends_on:
@@ -53,7 +53,7 @@ services:
     environment:
       Deployment__Mode: "MultiUser"
       Database__Provider: "SqlServer"
-      Database__ConnectionString: "Server=mssql;Database=OkfTodo;User Id=sa;Password=${MSSQL_SA_PASSWORD:-ChangeMe_Strong123!};TrustServerCertificate=True;"
+      Database__ConnectionString: "Server=mssql;Database=Ligare;User Id=sa;Password=${MSSQL_SA_PASSWORD:-ChangeMe_Strong123!};TrustServerCertificate=True;"
       Database__AutoMigrateOnStartup: "true"
       Auth__RegistrationMode: "InviteOnly"
       Auth__EnableLocalLogin: "true"

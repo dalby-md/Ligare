@@ -11,18 +11,18 @@ on:
     paths:
       - "docs/okf/**"
       - "docs/DATA_MODEL.md"
-      - "Okf-Todo/Data/**"
-      - "Okf-Todo/Migrations/**"
-      - "Okf-Todo/Okf-Todo.csproj"
+      - "Ligare/Data/**"
+      - "Ligare/Migrations/**"
+      - "Ligare/Ligare.csproj"
       - ".agents/skills/compile-okf-context/scripts/**"
       - ".github/workflows/okf-bundle.yml"
   pull_request:
     paths:
       - "docs/okf/**"
       - "docs/DATA_MODEL.md"
-      - "Okf-Todo/Data/**"
-      - "Okf-Todo/Migrations/**"
-      - "Okf-Todo/Okf-Todo.csproj"
+      - "Ligare/Data/**"
+      - "Ligare/Migrations/**"
+      - "Ligare/Ligare.csproj"
       - ".agents/skills/compile-okf-context/scripts/**"
       - ".github/workflows/okf-bundle.yml"
   workflow_dispatch:
@@ -66,12 +66,12 @@ jobs:
           grep -q "Validation failed with 1 error(s)." "$RUNNER_TEMP/broken.txt"
           rm -rf "$copy"
 
-      - name: Build Okf-Todo and verify OKF bundle matches live EF Core SQLite schema
+      - name: Build Ligare and verify OKF bundle matches live EF Core SQLite schema
         run: |
-          dotnet build ./Okf-Todo/Okf-Todo.csproj -c Release
+          dotnet build ./Ligare/Ligare.csproj -c Release
           live_db="$RUNNER_TEMP/okf-live-schema.db"
           printf '%s\n' '{"messageId":"ci-schema","type":"task.lookups.get","payload":{}}' \
-            | dotnet ./Okf-Todo/bin/Release/net10.0/Okf-Todo.dll --okf-command --okf-database-path "$live_db" > /dev/null
+            | dotnet ./Ligare/bin/Release/net10.0/Ligare.dll --okf-command --okf-database-path "$live_db" > /dev/null
           python -B .agents/skills/compile-okf-context/scripts/check_okf_schema_drift.py \
             --database "$live_db" \
             --bundle docs/okf/todo-database

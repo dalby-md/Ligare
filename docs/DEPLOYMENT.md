@@ -1,6 +1,6 @@
-# Deploying OKF Todo Web
+# Deploying Ligare
 
-OKF Todo Web is an ASP.NET Core 10 multi-user web server fork of [dalby-md/OKF-Todo](https://github.com/dalby-md/OKF-Todo) supporting **SQL Server (MSSQL)** and **SQLite**, pluggable **Local / Google / Microsoft Entra ID** authentication, **Personal** and **MultiUser** deployment modes, **PWA** installation, and a remote **Streamable HTTP MCP** server (`/mcp`).
+**Ligare** is an ASP.NET Core 10 multi-user web server forked from [__UPSTREAM_LIGARE__](https://github.com/__UPSTREAM_LIGARE__) supporting **SQL Server (MSSQL)** and **SQLite**, pluggable **Local / Google / Microsoft Entra ID** authentication, **Personal** and **MultiUser** deployment modes, **PWA** installation, and a remote **Streamable HTTP MCP** server (`/mcp`).
 
 ## Quick Start (Docker)
 
@@ -19,13 +19,54 @@ MSSQL_SA_PASSWORD='YourStrong!Passw0rd' docker compose --profile mssql up -d --b
 
 ```bash
 # SQLite (default)
-dotnet run --project OkfTodo.Web/OkfTodo.Web.csproj
+dotnet run --project Ligare.Web/Ligare.Web.csproj
 
 # SQL Server (MSSQL)
 Database__Provider=SqlServer \
-Database__ConnectionString="Server=localhost;Database=OkfTodo;User Id=sa;Password=...;TrustServerCertificate=True;" \
-dotnet run --project OkfTodo.Web/OkfTodo.Web.csproj
+Database__ConnectionString="Server=localhost;Database=Ligare;User Id=sa;Password=...;TrustServerCertificate=True;" \
+dotnet run --project Ligare.Web/Ligare.Web.csproj
 ```
+
+## External Sign-In Providers (Google & Microsoft Entra ID)
+
+Both **Google OAuth** and **Microsoft Entra ID** are configured with boolean `"Enabled": true | false` flags in `appsettings.json` (or `user-secrets` / environment variables).
+
+- **Setup info on `/login.html` (User Settings):** Controlled by a database-backed System Admin toggle in **Settings → General → External sign-in** (`Show info` by default). When enabled and a provider is not yet configured, `/login.html` shows a collapsible setup guide with your host's redirect URI and configuration commands; switch it to **Hide** to hide unconfigured providers from `/login.html`.
+
+### Enabling Google OAuth
+
+1. Open Google Cloud Console → **APIs & Services → Credentials → Create Credentials → OAuth client ID → Web application**.
+2. Add the **Authorized redirect URI**:
+   - Local development: `http://localhost:5000/signin-google`
+   - Production: `https://<your-domain>/signin-google`
+3. Configure credentials using `dotnet user-secrets` (local dev) or environment variables (Docker/production):
+   ```bash
+   dotnet user-secrets init --project Ligare.Web
+   dotnet user-secrets set "Auth:Google:Enabled" "true" --project Ligare.Web
+   dotnet user-secrets set "Auth:Google:ClientId" "YOUR_GOOGLE_CLIENT_ID" --project Ligare.Web
+   dotnet user-secrets set "Auth:Google:ClientSecret" "YOUR_GOOGLE_CLIENT_SECRET" --project Ligare.Web
+   ```
+   Environment variable equivalents:
+   - `Auth__Google__Enabled=true`
+   - `Auth__Google__ClientId=...`
+   - `Auth__Google__ClientSecret=...`
+4. Restart Ligare. The **Continue with Google** button will appear on `/login.html`.
+
+### Enabling Microsoft Entra ID (OIDC)
+
+1. Register a Web application in Microsoft Entra ID (**App registrations → New registration**).
+2. Add the **Redirect URI**:
+   - Local development: `http://localhost:5000/signin-oidc`
+   - Production: `https://<your-domain>/signin-oidc`
+3. Configure credentials:
+   ```bash
+   dotnet user-secrets init --project Ligare.Web
+   dotnet user-secrets set "Auth:EntraId:Enabled" "true" --project Ligare.Web
+   dotnet user-secrets set "Auth:EntraId:TenantId" "YOUR_TENANT_ID" --project Ligare.Web
+   dotnet user-secrets set "Auth:EntraId:ClientId" "YOUR_CLIENT_ID" --project Ligare.Web
+   dotnet user-secrets set "Auth:EntraId:ClientSecret" "YOUR_CLIENT_SECRET" --project Ligare.Web
+   ```
+4. Set `Auth__EntraId__AutoProvisionTenantUsers=true` to allow tenant users to sign in without a separate invite, or `false` to require an invite token when `Auth__RegistrationMode=InviteOnly`.
 
 ## Configuration Reference
 
@@ -44,7 +85,7 @@ dotnet run --project OkfTodo.Web/OkfTodo.Web.csproj
 
 ## Connecting Remote AI Assistants (MCP)
 
-1. Sign in to OKF Todo Web and click **MCP Tokens** in the top bar.
+1. Sign in to Ligare and click **MCP Tokens** in the top bar.
 2. Create a Personal Access Token (`read,write` or `read`).
 3. Configure your MCP client to connect to the Streamable HTTP endpoint:
    - **URL:** `https://<your-host>/mcp`
@@ -54,6 +95,6 @@ dotnet run --project OkfTodo.Web/OkfTodo.Web.csproj
 ## Windows Server / IIS + Existing MSSQL
 
 1. Install the **.NET 10 ASP.NET Core Hosting Bundle**.
-2. Publish: `dotnet publish OkfTodo.Web/OkfTodo.Web.csproj -c Release -o C:\inetpub\okf-todo-web`.
-3. Point an IIS site (No Managed Code app pool) to `C:\inetpub\okf-todo-web` with HTTPS binding.
+2. Publish: `dotnet publish Ligare.Web/Ligare.Web.csproj -c Release -o C:\inetpub\ligare`.
+3. Point an IIS site (No Managed Code app pool) to `C:\inetpub\ligare` with HTTPS binding.
 4. Configure `Database__Provider=SqlServer` and `Database__ConnectionString` in `appsettings.Production.json` or IIS environment variables.

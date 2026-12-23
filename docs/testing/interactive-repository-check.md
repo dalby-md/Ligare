@@ -4,15 +4,15 @@ Automated Playwright and CDP `DesktopSmoke` / `DesktopShowcase` suites verify UI
 
 ## 1. Launch an isolated desktop workspace
 
-Run from the repository root in PowerShell. Passing both `--database-path` and `--preferences-path` isolates task data, preferences, and the single-instance mutex so your personal OKF Todo window and settings are untouched:
+Run from the repository root in PowerShell. Passing both `--database-path` and `--preferences-path` isolates task data, preferences, and the single-instance mutex so your personal Ligare window and settings are untouched:
 
 ```powershell
-dotnet build .\Okf-Todo\Okf-Todo.csproj -c Release
+dotnet build .\Ligare\Ligare.csproj -c Release
 $checkDir = Join-Path $PWD ('artifacts\manual-check-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
 New-Item -ItemType Directory -Path $checkDir -Force | Out-Null
-$checkDb = Join-Path $checkDir 'okf-todo-check.db'
+$checkDb = Join-Path $checkDir 'ligare-check.db'
 $checkPrefs = Join-Path $checkDir 'app-preferences.json'
-dotnet run --project .\Okf-Todo\Okf-Todo.csproj -c Release --no-build -- --database-path $checkDb --preferences-path $checkPrefs
+dotnet run --project .\Ligare\Ligare.csproj -c Release --no-build -- --database-path $checkDb --preferences-path $checkPrefs
 ```
 
 ## 2. Native OS boundaries to check

@@ -1,6 +1,6 @@
-# OKF Todo in pictures
+# Ligare in pictures
 
-Take a quick tour of OKF Todo, from organizing daily work to writing notes and protecting your data. These screenshots use fictional sample tasks. Select any image to open it at full size.
+Take a quick tour of Ligare, from organizing daily work to writing notes and protecting your data. These screenshots use fictional sample tasks. Select any image to open it at full size.
 
 - [Your task workspace](#your-task-workspace)
 - [Focus on what needs action](#focus-on-what-needs-action)
@@ -38,11 +38,11 @@ Track checklist progress, attach supporting files, and follow comments and chang
 
 Choose a light or dark theme to suit your workspace.
 
-[![OKF Todo task workspace in dark mode](images/screenshots/05-work-in-dark-mode.png)](images/screenshots/05-work-in-dark-mode.png)
+[![Ligare task workspace in dark mode](images/screenshots/05-work-in-dark-mode.png)](images/screenshots/05-work-in-dark-mode.png)
 
 ## Protect your local work
 
-Create database backups and restore from a file. Before restoration, OKF Todo creates a safety backup of your current data.
+Create database backups and restore from a file. Before restoration, Ligare creates a safety backup of your current data.
 
 [![Data settings with database backup and restore options](images/screenshots/06-protect-your-local-work.png)](images/screenshots/06-protect-your-local-work.png)
 
@@ -52,4 +52,4 @@ Write task notes with Markdown source and a live preview side by side. Use headi
 
 [![Markdown editor showing source alongside a live preview with headings, lists, and a code snippet](images/screenshots/07-write-with-markdown.png)](images/screenshots/07-write-with-markdown.png)
 
-[Read the user guide](help/using-okf-todo.md) · [Back to the main README](../README.md)
+[Read the user guide](help/using-ligare.md) · [Back to the main README](../README.md)

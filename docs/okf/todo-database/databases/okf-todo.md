@@ -1,8 +1,8 @@
 ---
 type: SQLite Database
-title: OKF Todo SQLite Database
+title: Ligare SQLite Database
 description: Describes the local SQLite database and its ownership boundary.
-resource: https://github.com/dalby-md/OKF-Todo/blob/main/Okf-Todo/Data/DatabasePathProvider.cs
+resource: https://github.com/__UPSTREAM_LIGARE__/blob/main/Ligare/Data/DatabasePathProvider.cs
 tags:
   - sqlite
   - todo
@@ -11,7 +11,7 @@ generated:
   at: "2026-12-21T00:00:00Z"
 ---
 
-# OKF Todo SQLite Database
+# Ligare SQLite Database
 
 ## Purpose
 
@@ -19,9 +19,9 @@ The application owns one local SQLite database under the operating system's per-
 
 The path is resolved by `DatabasePathProvider` using these platform rules:
 
-- Windows: `%LOCALAPPDATA%\Okf-Todo\okf-todo.db`.
-- macOS: `~/Library/Application Support/Okf-Todo/okf-todo.db`.
-- Linux: `$XDG_DATA_HOME/Okf-Todo/okf-todo.db` when `XDG_DATA_HOME` is an absolute path; otherwise `~/.local/share/Okf-Todo/okf-todo.db`.
+- Windows: `%LOCALAPPDATA%\Ligare\ligare.db`.
+- macOS: `~/Library/Application Support/Ligare/ligare.db`.
+- Linux: `$XDG_DATA_HOME/Ligare/ligare.db` when `XDG_DATA_HOME` is an absolute path; otherwise `~/.local/share/Ligare/ligare.db`.
 
 ## Contents
 

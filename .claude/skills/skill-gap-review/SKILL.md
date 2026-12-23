@@ -7,7 +7,7 @@ description: At the end of a run of a workflow skill, compare what actually happ
 
 A skill is only as good as its last real run. This review catches what a run had to work around, while it is fresh, so the next run does not hit the same problem.
 
-It is mastered in DalbyWeb and copied to OKF-Todo with `tools\publish-shared-skills.ps1`.
+It is mastered in DalbyWeb and copied to Ligare with `tools\publish-shared-skills.ps1`.
 
 ## Rules
 
@@ -46,7 +46,7 @@ Then ask one question: whether to make the changes.
 
 ## 3. Edit, after his yes
 
-1. Edit the skill's source in `.agents/skills/<name>/SKILL.md` of its repository (DalbyWeb or OKF-Todo). Keep each fix next to the step it belongs to; do not collect fixes in a "Lessons" section.
+1. Edit the skill's source in `.agents/skills/<name>/SKILL.md` of its repository (DalbyWeb or Ligare). Keep each fix next to the step it belongs to; do not collect fixes in a "Lessons" section.
 2. Run `.\tools\sync-claude-skills.ps1`, then `.\tools\sync-claude-skills.ps1 -Check`, in that repository.
 3. For a shared skill listed in DalbyWeb's `tools/shared-skills.txt`, also run `.\tools\publish-shared-skills.ps1` in DalbyWeb.
 4. Tell Søren which files changed in which repository. He commits and pushes.

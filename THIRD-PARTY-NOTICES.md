@@ -1,38 +1,38 @@
 # Third-Party Notices
 
-OKF Todo bundles and depends on open-source software components that retain their own copyrights and licenses.
+Ligare bundles and depends on open-source software components that retain their own copyrights and licenses.
 
 ---
 
-## Bundled Frontend Components (`Okf-Todo/wwwroot`)
+## Bundled Frontend Components (`Ligare/wwwroot`)
 
 ### TinyMCE 6.8.6
 
-- Location: `Okf-Todo/wwwroot/tinymce/`
+- Location: `Ligare/wwwroot/tinymce/`
 - Copyright (c) 2022 Ephox Corporation DBA Tiny Technologies, Inc.
-- License: MIT (see also `Okf-Todo/wwwroot/tinymce/license.txt` and `notices.txt`)
+- License: MIT (see also `Ligare/wwwroot/tinymce/license.txt` and `notices.txt`)
 
 ### jQuery 3.7.1
 
-- Location: `Okf-Todo/wwwroot/js/jquery.min.js`
+- Location: `Ligare/wwwroot/js/jquery.min.js`
 - Copyright OpenJS Foundation and other contributors, https://openjsf.org/
 - License: MIT
 
 ### Select2 4.0.13
 
-- Location: `Okf-Todo/wwwroot/js/select2.min.js`, `Okf-Todo/wwwroot/css/select2.min.css`
+- Location: `Ligare/wwwroot/js/select2.min.js`, `Ligare/wwwroot/css/select2.min.css`
 - Copyright (c) 2012-2017 Kevin Brown, Igor Vaynberg, and Select2 contributors
 - License: MIT
 
 ### CodeMirror 5.65.16
 
-- Location: `Okf-Todo/wwwroot/codemirror/`
+- Location: `Ligare/wwwroot/codemirror/`
 - Copyright (C) 2017 by Marijn Haverbeke <marijn@haverbeke.nl> and others
 - License: MIT
 
 ### TOAST UI Editor 2.5.4
 
-- Location: `Okf-Todo/wwwroot/toastui/`
+- Location: `Ligare/wwwroot/toastui/`
 - Copyright (c) NHN Corp. <dl_javascript@nhn.com>
 - License: MIT
 - Bundled third-party modules inside `toastui-editor.js`:
@@ -44,9 +44,9 @@ OKF Todo bundles and depends on open-source software components that retain thei
 
 ### DOMPurify 3.5.1
 
-- Location: `Okf-Todo/wwwroot/js/purify.min.js`
+- Location: `Ligare/wwwroot/js/purify.min.js`
 - Copyright 2025 Dr.-Ing. Mario Heiderich, Cure53
-- License: Dual-licensed under Apache License 2.0 or Mozilla Public License 2.0; distributed in OKF Todo under Apache License 2.0.
+- License: Dual-licensed under Apache License 2.0 or Mozilla Public License 2.0; distributed in Ligare under Apache License 2.0.
 
 ---
 

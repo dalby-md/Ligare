@@ -1,6 +1,6 @@
 ---
 name: Feature request
-about: Suggest an improvement to the OKF Todo desktop app, OKF layer, or MCP server
+about: Suggest an improvement to the Ligare desktop app, OKF layer, or MCP server
 labels: enhancement, needs-triage
 ---
 

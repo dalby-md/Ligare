@@ -2,7 +2,7 @@
 type: Database Relationships
 title: Database Relationships
 description: Summarizes the foreign-key graph and delete behavior.
-resource: https://github.com/dalby-md/OKF-Todo/blob/main/Okf-Todo/Data/AppDbContext.cs
+resource: https://github.com/__UPSTREAM_LIGARE__/blob/main/Ligare/Data/AppDbContext.cs
 tags:
   - sqlite
   - todo

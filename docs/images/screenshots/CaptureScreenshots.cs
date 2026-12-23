@@ -197,8 +197,8 @@ public sealed partial class NewTaskDialogUiTests
         page.Locator("#help-content").EvaluateAsync(@"(content, paths) => {
             const code = content.querySelector('.help-copy-block pre code');
             const lines = code.textContent.split('\n');
-            const entry = lines.findIndex(line => line.startsWith('Use the OKF Todo context starting at:'));
-            const database = lines.findIndex(line => line.startsWith('Use this OKF Todo SQLite database:'));
+            const entry = lines.findIndex(line => line.startsWith('Use the Ligare context starting at:'));
+            const database = lines.findIndex(line => line.startsWith('Use this Ligare SQLite database:'));
             if (entry < 0 || database < 0) throw new Error('The OKF prompt layout has changed.');
             const realEntry = lines[entry + 1].trim();
             const realDatabase = lines[database + 1].trim();
@@ -211,13 +211,13 @@ public sealed partial class NewTaskDialogUiTests
             }
         }", new
         {
-            entry = @"C:\Users\you\AppData\Local\Programs\Okf-Todo\okf\todo-database\index.md",
-            database = @"C:\Users\you\AppData\Local\Okf-Todo\okf-todo.db"
+            entry = @"C:\Users\you\AppData\Local\Programs\Ligare\okf\todo-database\index.md",
+            database = @"C:\Users\you\AppData\Local\Ligare\ligare.db"
         });
 
-    // Pictures for the OKF Todo project page on dalby.md. Not part of capture.ps1;
+    // Pictures for the Ligare project page on dalby.md. Not part of capture.ps1;
     // run it on its own (see README.md) and copy the two files to DalbyWeb's
-    // wwwroot/images/okf-todo/ as task-workspace.png and ready-to-use-prompt-light.png.
+    // wwwroot/images/ligare/ as task-workspace.png and ready-to-use-prompt-light.png.
     [Fact]
     public async Task CaptureDalbyProjectPageImages()
     {

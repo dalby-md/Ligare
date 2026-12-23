@@ -2,7 +2,7 @@
 type: Database Integrity Rules
 title: Database Integrity Rules
 description: Summarizes database-enforced and service-level integrity rules.
-resource: https://github.com/dalby-md/OKF-Todo/blob/main/docs/DATA_MODEL.md
+resource: https://github.com/__UPSTREAM_LIGARE__/blob/main/docs/DATA_MODEL.md
 tags:
   - sqlite
   - todo

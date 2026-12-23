@@ -1,6 +1,6 @@
 # From Excel notes to a task plan
 
-OKF Todo is a free, open-source desktop task manager for development and support work. Use an AI assistant to read existing material, propose a plan, and save the tasks you approve. Continue the work in OKF Todo with checklists, waiting information, and a Timeline of comments and changes.
+Ligare is a free, open-source desktop task manager for development and support work. Use an AI assistant to read existing material, propose a plan, and save the tasks you approve. Continue the work in Ligare with checklists, waiting information, and a Timeline of comments and changes.
 
 **[Install on Windows](../README.md#available-for-windows-macos-and-linux)** · **[Download the example workbook](../demonstratio-kit/work-notes.xlsx)** · **[Follow the demonstration guide](../demonstratio-kit/README.md)**
 
@@ -45,21 +45,21 @@ Both tasks live in **Default list** with **Active** status and **Normal** priori
 
 ## How to try the workflow
 
-You need OKF Todo and an AI assistant that can read your chosen source format and use local tools (MCP, CLI commands, or SQLite).
+You need Ligare and an AI assistant that can read your chosen source format and use local tools (MCP, CLI commands, or SQLite).
 
 1. Follow the [demo setup](../demonstratio-kit/README.md#1-open-a-separate-demonstration-database) to open an isolated demonstration database, and select **Skip** if offered sample tasks.
 2. Open **Help → OKF layer → Copy prompt** (or connect MCP via **Help → MCP server → Copy configuration** pointing at the same demo database). Confirm the shown database path is your demo database, then paste the prompt into a fresh assistant session.
 3. Attach `work-notes.xlsx` and ask for a proposal without saving. Review grouping, checklist items, waiting state, and assumptions.
-4. Explicitly approve the final proposal, ask the assistant to save it and read back the stored tasks, and then continue working with the tasks in OKF Todo.
+4. Explicitly approve the final proposal, ask the assistant to save it and read back the stored tasks, and then continue working with the tasks in Ligare.
 
 For an independent trial, give the assistant only `work-notes.xlsx` and the Help prompt; keep this worked summary and `expected-outcome.md` out of its context.
 
 ## What the application and assistant each do
 
-The assistant reads and interprets your source material; OKF Todo stores your tasks locally and supplies the [OKF context](what-is-okf.md) plus structured MCP and CLI operations ([AI assistants](ai-assistants.md)).
+The assistant reads and interprets your source material; Ligare stores your tasks locally and supplies the [OKF context](what-is-okf.md) plus structured MCP and CLI operations ([AI assistants](ai-assistants.md)).
 
-OKF Todo has no built-in AI model and does not monitor your inbox or import spreadsheets on its own. Your SQLite database stays on your computer, while an external AI assistant may send pasted material or tool outputs to its model provider according to its privacy settings—use fictional or redacted data when testing.
+Ligare has no built-in AI model and does not monitor your inbox or import spreadsheets on its own. Your SQLite database stays on your computer, while an external AI assistant may send pasted material or tool outputs to its model provider according to its privacy settings—use fictional or redacted data when testing.
 
 ## Share feedback
 
-If you try the workflow, [open a GitHub issue](https://github.com/dalby-md/OKF-Todo/issues) noting which assistant and input format you used, whether related notes were grouped usefully, and whether missing facts were left open. Never attach your personal task database or private customer material.
+If you try the workflow, [open a GitHub issue](https://github.com/__UPSTREAM_LIGARE__/issues) noting which assistant and input format you used, whether related notes were grouped usefully, and whether missing facts were left open. Never attach your personal task database or private customer material.
