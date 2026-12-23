@@ -9,11 +9,11 @@ This guide follows the way you normally work: choose a workspace and list, captu
 You only need these steps to begin using Ligare:
 
 1. Sign in (or create the initial System Admin account on first launch). In **MultiUser** mode, use the workspace bar at the top to switch or create shared workspaces and invite teammates.
-2. Choose a list in the **List** switcher and press **C** (or **Alt+N**) to create a new task.
+2. Choose a list in the **List** switcher and press **Alt+N** to create a new task.
 3. Enter a clear title and select **Create task** (**Ctrl+S** / **Cmd+S**). The task opens in the task details area.
 4. Add priority, deadline, tags, checklist items, or a description, then save with **Ctrl+S** / **Cmd+S**.
-5. Find work again by choosing a view such as **Active**, **Ready**, or **Waiting**, or press **/** (**Ctrl+Shift+F**) to search.
-6. Press **E** (or **Alt+Enter**) to complete a task. Completed tasks remain searchable in the **Completed** view.
+5. Find work again by choosing a view such as **Active**, **Ready**, or **Waiting**, or press **Ctrl+Shift+F** to search.
+6. Press **Alt+Enter** to complete a task. Completed tasks remain searchable in the **Completed** view.
 7. Press **?** at any time to open the searchable **Keyboard shortcuts** guide.
 
 That is enough to start using Ligare. The rest of this page covers shortcuts, lists, views, task details, attachments, relationships, Trash, and preferences.
@@ -46,24 +46,24 @@ Select a link to jump to that part of this guide. Keyboard users can Tab to a li
 
 Press **?** or select the keyboard icon beside **Help** to open **Keyboard shortcuts**. Type an action or key, such as `list` or `Ctrl+S`, to narrow the results. Press **Esc** to return to your work.
 
-Single-key shortcuts work whenever you are not typing in a text field or editor; **Ctrl/Cmd+S** and **Alt** shortcuts work anywhere, including inside editors.
+**Ctrl/Cmd+S**, **Ctrl+Shift+F**, and **Alt** shortcuts work anywhere in the workspace, including inside editors. Press **?** outside text fields to open **Keyboard shortcuts**.
 
 ### Task actions
 
 | Action | Keys |
 | --- | --- |
-| New task | **C** or **Alt** + **N** |
-| Star or unstar a task | **S** or **Alt** + **S** |
-| Toggle selection mode | **X** or **Alt** + **X** |
-| Open or close the task menu | **.** or **Alt** + **M** |
+| New task | **Alt** + **N** |
+| Star or unstar a task | **Alt** + **S** |
+| Toggle selection mode | **Alt** + **X** |
+| Open or close the task menu | **Alt** + **M** |
 | Save changes or create a task | **Ctrl** + **S** / **Cmd** + **S** |
-| Complete, reopen or restore a task | **E** or **Alt** + **Enter** |
+| Complete, reopen or restore a task | **Alt** + **Enter** |
 
 ### Task search
 
 | Action | Keys |
 | --- | --- |
-| Focus search and select the text | **/** or **Ctrl** + **Shift** + **F** |
+| Focus search and select the text | **Ctrl** + **Shift** + **F** or **Alt** + **/** |
 | Start searching from the queue | **Type** |
 | Open the first match | **↓** or **Enter** |
 | Jump to a task by number | **#123** then **Enter** |
@@ -87,7 +87,7 @@ Single-key shortcuts work whenever you are not typing in a text field or editor;
 | --- | --- |
 | Previous or next task | **↑** or **↓** |
 | First or last visible task | **Home** or **End** |
-| Open a row's menu | **.** or **Alt** + **M** |
+| Open a row's menu | **Alt** + **M** |
 | Choose a menu action | **↑** or **↓** then **Enter** |
 | Close a menu or exit selection mode | **Esc** |
 
@@ -111,7 +111,7 @@ Single-key shortcuts work whenever you are not typing in a text field or editor;
 | Previous control | **Shift** + **Tab** |
 | Close a dialog | **Esc** |
 
-Browser-safe shortcuts avoid desktop function keys and browser tab shortcuts. Single-key shortcuts (**C**, **S**, **X**, **.**, **E**, **/**, **?**) work whenever focus is outside text inputs and editors; **Ctrl+S** / **Cmd+S** and **Alt** shortcuts work from anywhere in the workspace, including both body editors. When a task's menu is open, **S**/**Alt+S**, **X**/**Alt+X**, and **E**/**Alt+Enter** act on that task when available. **Ctrl+S** / **Cmd+S** activates the visible **Save**, **Save changes**, or **Create task** button. **Trash** covers every list, so switching lists and starring tasks are unavailable there.
+Browser-safe shortcuts avoid desktop function keys and browser tab shortcuts. **Ctrl+S** / **Cmd+S**, **Ctrl+Shift+F**, and **Alt** shortcuts work from anywhere in the workspace, including both body editors, and **?** opens **Keyboard shortcuts** when focus is outside text inputs and editors. When a task's menu is open, **Alt+S**, **Alt+X**, and **Alt+Enter** act on that task when available. **Ctrl+S** / **Cmd+S** activates the visible **Save**, **Save changes**, or **Create task** button. **Trash** covers every list, so switching lists and starring tasks are unavailable there.
 
 Except for **Ctrl+S** / **Cmd+S** Save, shortcuts do not run while an application dialog is open. Holding a key down does not repeat an action. **Ctrl+K** remains available to the editors and is not an Ligare shortcut.
 
@@ -247,13 +247,13 @@ Use **Search tasks** to match:
 
 When **All lists** is selected, search also matches list names.
 
-Start typing while the task queue has focus, or press **/** (**Ctrl+Shift+F**) to select the search text from anywhere in the workspace, including either body editor. If you press **Ctrl+Shift+F** while a task is opening, the search box keeps keyboard focus. Press **↓** or **Enter** to open the first visible match. If there are no matches, you can keep typing.
+Start typing while the task queue has focus, or press **Ctrl+Shift+F** (or **Alt+/**) to select the search text from anywhere in the workspace, including either body editor. If you press **Ctrl+Shift+F** while a task is opening, the search box keeps keyboard focus. Press **↓** or **Enter** to open the first visible match. If there are no matches, you can keep typing.
 
 Use **↓** and **↑** to browse the results. Press **↑** on the first task to return to **Search tasks**. The search text is selected so you can type a new query or press **↓** to return to the same results.
 
 Press **Esc** in the search box or the results to clear the search. The queue scrolls to the selected task so you can keep using the arrow keys. Other filters stay in place. If they hide the selected task, the queue itself gets focus.
 
-To open a task by number, press **/** (**Ctrl+Shift+F**), type `#123` and press **Enter**. Ligare looks for that exact task across all lists and views, including **Trash**. When it finds the task, it clears the search, switches lists or views as needed and clears field filters only if they hide the task. **All lists** stays selected if you were already using it. Entering `123` without the `#` searches for text.
+To open a task by number, press **Ctrl+Shift+F**, type `#123` and press **Enter**. Ligare looks for that exact task across all lists and views, including **Trash**. When it finds the task, it clears the search, switches lists or views as needed and clears field filters only if they hide the task. **All lists** stays selected if you were already using it. Entering `123` without the `#` searches for text.
 
 ### Filter
 
@@ -372,15 +372,15 @@ Timeline filters also work when a task is read only. Reopen or restore the task 
 
 ## Star work that deserves attention
 
-Select the star on a task row, press **S** (**Alt+S**), or open the task's `…` menu to add or remove a task from your focus set. Star state is independent of priority and lifecycle status, and starring does not add Timeline noise.
+Select the star on a task row, press **Alt+S**, or open the task's `…` menu to add or remove a task from your focus set. Star state is independent of priority and lifecycle status, and starring does not add Timeline noise.
 
 Completed and cancelled starred tasks remain available in the **Starred** view under Finished. A trashed task keeps its star state but cannot be starred or unstarred until restored.
 
-Every task row's `…` menu (and the task-details `…` menu shown on compact or stacked layouts) can be opened by clicking `…` or pressing **.** (**Alt+M**) while a task is selected. It offers all actions currently valid for that task, including **Save** (`Ctrl+S`) when the open task has unsaved edits, **Complete** (`E`), **Clear waiting**, **Reopen**, **Cancel task**, **Star task** / **Unstar task** (`S`), **Move to list** (when multiple lists exist), **Select task** (`X`), and **Move to Trash** (or **Restore**, **Select task** (`X`), and **Delete permanently** in **Trash**). Use the arrow keys to move through the open menu and **.** / **Alt+M** or **Escape** to close it.
+Every task row's `…` menu (and the task-details `…` menu shown on compact or stacked layouts) can be opened by clicking `…` or pressing **Alt+M** while a task is selected. It offers all actions currently valid for that task, including **Save** (`Ctrl+S`) when the open task has unsaved edits, **Complete** (`Alt+Enter`), **Clear waiting**, **Reopen**, **Cancel task**, **Star task** / **Unstar task** (`Alt+S`), **Move to list** (when multiple lists exist), **Select task** (`Alt+X`), and **Move to Trash** (or **Restore**, **Select task** (`Alt+X`), and **Delete permanently** in **Trash**). Use the arrow keys to move through the open menu and **Alt+M** or **Escape** to close it.
 
 ## Work with several tasks at once
 
-Select **Select tasks** beside the result count or press **X** (**Alt+X**) to start with the current task selected. Press **X** (**Alt+X**) again to leave selection mode and return keyboard focus to the current task. If the task is outside the visible results, focus returns to **Select tasks**.
+Select **Select tasks** beside the result count or press **Alt+X** to start with the current task selected. Press **Alt+X** again to leave selection mode and return keyboard focus to the current task. If the task is outside the visible results, focus returns to **Select tasks**.
 
 Selection mode lets you do the following.
 

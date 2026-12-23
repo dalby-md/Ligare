@@ -6,7 +6,7 @@ It runs as an **ASP.NET Core 10** web application with:
 - **Multi-database support:** **SQLite** out of the box, **PostgreSQL**, and **SQL Server (MSSQL)** with separate EF Core migration assemblies.
 - **Flexible deployment & authentication:** `Personal` (single-owner) or `MultiUser` (shared workspaces + RBAC roles `Owner` / `Editor` / `Viewer`), with Local Identity, **Google OAuth**, and **Microsoft Entra ID (OIDC)**.
 - **Built-in OAuth setup guidance:** `appsettings.json` keeps simple `Enabled` (`true` / `false`) flags for Google and Entra ID, while **Settings → General → External sign-in** lets System Admins toggle whether setup instructions appear on `/login.html` (on by default).
-- **Browser-safe keyboard navigation & searchable help:** Single-key shortcuts outside inputs (`C`, `S`, `X`, `.`, `E`, `/`, `?`) plus editor-safe `Ctrl/Cmd+S` and `Alt+<key>` shortcuts, paired with a searchable **Keyboard shortcuts** modal (`?`).
+- **Browser-safe keyboard navigation & searchable help:** Editor-safe `Ctrl/Cmd+S`, `Ctrl+Shift+F`, and `Alt+<key>` shortcuts everywhere, paired with a searchable **Keyboard shortcuts** modal (`?`).
 - **Remote AI / MCP integration:** Scoped Personal Access Tokens (`Bearer`) and a Streamable HTTP MCP endpoint (`/mcp`) with OKF resources (`okf://todo/index.md` and `GET /api/okf/index.md`).
 - **PWA & live updates:** Installable Progressive Web App with SignalR workspace updates and JSON export.
 

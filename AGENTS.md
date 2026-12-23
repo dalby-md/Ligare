@@ -12,6 +12,6 @@
 ## Key Conventions
 
 - **Auth providers & ShowInfo:** `Auth:Google:Enabled` and `Auth:EntraId:Enabled` are booleans in config; whether unconfigured OAuth setup info appears on `/login.html` (`showExternalAuthInfo`, default `true`) is stored in `UserPreferences` and toggled by System Admins in **Settings → General** (`PUT /api/auth/settings`).
-- **Browser-safe hotkeys:** Never bind desktop F-keys (`F1`–`F9`) or `Ctrl+Tab`. Keep single-key shortcuts outside inputs and `Ctrl/Cmd+S` + `Alt+<key>` shortcuts working everywhere, and keep `docs/help/using-ligare.md` (`## Hotkey map`) in sync with `Ligare.Web/wwwroot/js/app.js`.
+- **Browser-safe hotkeys:** Never bind desktop F-keys (`F1`–`F9`) or `Ctrl+Tab`. Prefer modifier shortcuts (`Ctrl/Cmd+S`, `Ctrl+Shift+F`, `Alt+<key>`) that work everywhere, keeping `?` as the only single-key shortcut outside inputs, and keep `docs/help/using-ligare.md` (`## Hotkey map`) in sync with `Ligare.Web/wwwroot/js/app.js`.
 - **In-app modals:** Never use native `window.prompt()` or `window.alert()` in web UI code; use `.modal-overlay` dialogs.
 - **Verification:** Run `dotnet test Ligare.slnx` and confirm 0 warnings, 0 errors, and all tests passing before finishing any change.

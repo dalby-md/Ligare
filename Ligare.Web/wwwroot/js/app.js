@@ -1304,11 +1304,11 @@
               <span>Settings</span>
             </button>
             <span class="app-action-divider" aria-hidden="true"></span>
-            <button id="new-task-button" type="button" aria-keyshortcuts="c Alt+n" title="New task (C / Alt+N)">
+            <button id="new-task-button" type="button" aria-keyshortcuts="Alt+n" title="New task (Alt+N)">
               <span class="fluent-icon" aria-hidden="true">&#xE710;</span>
               <span>New task</span>
             </button>
-            <button id="complete-button" class="secondary-button" type="button" aria-keyshortcuts="e Alt+Enter" title="Complete task (E / Alt+Enter)" disabled>Complete</button>
+            <button id="complete-button" class="secondary-button" type="button" aria-keyshortcuts="Alt+Enter" title="Complete task (Alt+Enter)" disabled>Complete</button>
             <button id="cancel-button" class="secondary-button danger-button" type="button" disabled>Cancel task</button>
             <span id="save-shortcut-tooltip" class="save-shortcut-tooltip" title="Save task (Ctrl+S)">
               <button id="save-button" type="button" data-save-shortcut aria-label="Save task (Ctrl+S)" aria-keyshortcuts="Control+s Meta+s" disabled>Save</button>
@@ -1340,7 +1340,7 @@
                   <span class="fluent-icon" aria-hidden="true">&#xEDE1;</span>
                   <span>Export</span>
                 </button>
-                <button id="task-select-mode-button" class="secondary-button task-select-mode-button" type="button" aria-describedby="task-selection-coachmark" aria-keyshortcuts="x Alt+X" title="Select tasks (X or Alt+X)" hidden>
+                <button id="task-select-mode-button" class="secondary-button task-select-mode-button" type="button" aria-describedby="task-selection-coachmark" aria-keyshortcuts="Alt+X" title="Select tasks (Alt+X)" hidden>
                   <span class="fluent-icon task-select-mode-icon" aria-hidden="true">&#xE73A;</span>
                   <span class="task-select-mode-label">Select tasks</span>
                 </button>
@@ -1381,8 +1381,8 @@
               <label class="task-search-field" for="task-search">
                 <span class="sr-only">Search tasks</span>
                 <span class="task-search-icon fluent-icon" aria-hidden="true">&#xE721;</span>
-                <input id="task-search" class="task-search" type="search" placeholder="Search tasks" autocomplete="off" aria-keyshortcuts="/ Control+Shift+f" title="Press / to search, ↓ to open the first match, or #123 + Enter to jump to a task across lists and views.">
-                <kbd aria-hidden="true">/</kbd>
+                <input id="task-search" class="task-search" type="search" placeholder="Search tasks" autocomplete="off" aria-keyshortcuts="Control+Shift+f Alt+/" title="Press Ctrl+Shift+F to search, ↓ to open the first match, or #123 + Enter to jump to a task across lists and views.">
+                <kbd aria-hidden="true">Ctrl+Shift+F</kbd>
               </label>
             </div>
 
@@ -1488,7 +1488,7 @@
                 disabled>
               <p id="task-status-label" class="eyebrow" role="status" aria-live="polite">No task selected</p>
               <span id="task-id-label" class="task-id-reference task-detail-id" aria-label="Task ID" title="Task ID" hidden></span>
-              <button id="task-detail-context-menu-button" class="task-detail-context-menu-button" type="button" aria-label="More task actions" aria-keyshortcuts=". Alt+M" title="More task actions (. or Alt+M)" aria-haspopup="menu" aria-controls="task-action-menu" aria-expanded="false" disabled hidden>
+              <button id="task-detail-context-menu-button" class="task-detail-context-menu-button" type="button" aria-label="More task actions" aria-keyshortcuts="Alt+M" title="More task actions (Alt+M)" aria-haspopup="menu" aria-controls="task-action-menu" aria-expanded="false" disabled hidden>
                 <span aria-hidden="true">&hellip;</span>
               </button>
             </div>
@@ -1730,7 +1730,7 @@
               </label>
               <button id="shortcuts-close" type="button" aria-label="Close keyboard shortcuts" title="Close (Esc)">Esc</button>
             </header>
-            <p class="shortcuts-note">Single-key shortcuts work outside text fields and editors. <kbd>Ctrl</kbd>+<kbd>S</kbd> / <kbd>Cmd</kbd>+<kbd>S</kbd> and <kbd>Alt</kbd> shortcuts work anywhere, including editors.</p>
+            <p class="shortcuts-note"><kbd>Ctrl</kbd>+<kbd>S</kbd> / <kbd>Cmd</kbd>+<kbd>S</kbd>, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd>, and <kbd>Alt</kbd> shortcuts work anywhere, including editors. Press <kbd>?</kbd> outside text fields to open this guide.</p>
             <div id="shortcuts-body" tabindex="0" role="region" aria-label="Shortcut groups">
               <div id="shortcuts-groups"></div>
               <p id="shortcuts-status" role="status" hidden></p>
@@ -2591,10 +2591,10 @@ dotnet user-secrets set "Auth:EntraId:ClientSecret" "YOUR_CLIENT_SECRET" --proje
             <span>Save</span>
             <kbd class="task-action-shortcut" aria-hidden="true">Ctrl+S</kbd>
           </button>
-          <button class="task-action-menu-item" type="button" data-task-action="complete" role="menuitem" aria-keyshortcuts="e Alt+Enter" hidden>
+          <button class="task-action-menu-item" type="button" data-task-action="complete" role="menuitem" aria-keyshortcuts="Alt+Enter" hidden>
             <span class="fluent-icon" aria-hidden="true">&#xE73E;</span>
             <span>Complete</span>
-            <kbd class="task-action-shortcut" aria-hidden="true">E</kbd>
+            <kbd class="task-action-shortcut" aria-hidden="true">Alt+Enter</kbd>
           </button>
           <button class="task-action-menu-item" type="button" data-task-action="clear-waiting" role="menuitem" hidden>
             <span class="fluent-icon" aria-hidden="true">&#xE823;</span>
@@ -2609,10 +2609,10 @@ dotnet user-secrets set "Auth:EntraId:ClientSecret" "YOUR_CLIENT_SECRET" --proje
             <span>Cancel task</span>
           </button>
           <div class="task-action-menu-divider" data-task-menu-divider="organize" role="separator" hidden></div>
-          <button class="task-action-menu-item" type="button" data-task-action="toggle-star" role="menuitem" aria-keyshortcuts="s Alt+S" hidden>
+          <button class="task-action-menu-item" type="button" data-task-action="toggle-star" role="menuitem" aria-keyshortcuts="Alt+S" hidden>
             <span class="fluent-icon" aria-hidden="true">&#xE734;</span>
             <span class="task-action-label">Star task</span>
-            <kbd class="task-action-shortcut" aria-hidden="true">S</kbd>
+            <kbd class="task-action-shortcut" aria-hidden="true">Alt+S</kbd>
           </button>
           <button class="task-action-menu-item" type="button" data-task-action="move-list" role="menuitem" hidden>
             <span class="fluent-icon" aria-hidden="true">&#xE8FD;</span>
@@ -2622,10 +2622,10 @@ dotnet user-secrets set "Auth:EntraId:ClientSecret" "YOUR_CLIENT_SECRET" --proje
             <span class="fluent-icon" aria-hidden="true">&#xE777;</span>
             <span>Restore</span>
           </button>
-          <button class="task-action-menu-item" type="button" data-task-action="select" role="menuitem" aria-keyshortcuts="x Alt+X" hidden>
+          <button class="task-action-menu-item" type="button" data-task-action="select" role="menuitem" aria-keyshortcuts="Alt+X" hidden>
             <span class="fluent-icon" aria-hidden="true">&#xE73A;</span>
             <span class="task-action-label">Select task</span>
-            <kbd class="task-action-shortcut" aria-hidden="true">X</kbd>
+            <kbd class="task-action-shortcut" aria-hidden="true">Alt+X</kbd>
           </button>
           <div class="task-action-menu-divider" data-task-menu-divider="danger" role="separator" hidden></div>
           <button class="task-action-menu-item is-danger" type="button" data-task-action="trash" role="menuitem" hidden>
@@ -6111,7 +6111,7 @@ dotnet user-secrets set "Auth:EntraId:ClientSecret" "YOUR_CLIENT_SECRET" --proje
       : ''
     const starGlyph = task.isStarred ? '&#xE735;' : '&#xE734;'
     const starLabel = task.isStarred ? 'Unstar task' : 'Star task'
-    const starTitle = selectedClass ? `${starLabel} (S or Alt+S)` : starLabel
+    const starTitle = selectedClass ? `${starLabel} (Alt+S)` : starLabel
     const passiveStarClass = task.deletedAt && task.isStarred ? ' has-passive-star' : ''
     const starControl = task.deletedAt
       ? (task.isStarred
@@ -6122,7 +6122,7 @@ dotnet user-secrets set "Auth:EntraId:ClientSecret" "YOUR_CLIENT_SECRET" --proje
           `
           : '')
       : `
-        <button class="task-row-star task-row-star-button${task.isStarred ? ' is-starred' : ''}" type="button" data-task-id="${task.id}" aria-label="${starLabel}" title="${starTitle}"${selectedClass ? ' aria-keyshortcuts="s Alt+S"' : ''} aria-pressed="${String(!!task.isStarred)}">
+        <button class="task-row-star task-row-star-button${task.isStarred ? ' is-starred' : ''}" type="button" data-task-id="${task.id}" aria-label="${starLabel}" title="${starTitle}"${selectedClass ? ' aria-keyshortcuts="Alt+S"' : ''} aria-pressed="${String(!!task.isStarred)}">
           <span class="fluent-icon" aria-hidden="true">${starGlyph}</span>
         </button>
       `
@@ -6149,7 +6149,7 @@ dotnet user-secrets set "Auth:EntraId:ClientSecret" "YOUR_CLIENT_SECRET" --proje
           </span>
         </button>
         ${starControl}
-        <button class="task-row-more" type="button" data-task-id="${task.id}" aria-label="More actions for ${encodeAttribute(task.title)}" title="${selectedClass ? 'More actions (. or Alt+M)' : 'More actions'}"${selectedClass ? ' aria-keyshortcuts=". Alt+M"' : ''} aria-haspopup="menu" aria-controls="task-action-menu" aria-expanded="false">
+        <button class="task-row-more" type="button" data-task-id="${task.id}" aria-label="More actions for ${encodeAttribute(task.title)}" title="${selectedClass ? 'More actions (Alt+M)' : 'More actions'}"${selectedClass ? ' aria-keyshortcuts="Alt+M"' : ''} aria-haspopup="menu" aria-controls="task-action-menu" aria-expanded="false">
           <span aria-hidden="true">&hellip;</span>
         </button>
       </div>
@@ -6298,7 +6298,7 @@ dotnet user-secrets set "Auth:EntraId:ClientSecret" "YOUR_CLIENT_SECRET" --proje
       .toggleClass('is-selection-count', isTaskSelectionMode)
     $('#task-select-mode-button')
       .attr('aria-pressed', String(isTaskSelectionMode))
-      .attr('title', isTaskSelectionMode ? 'Done selecting (X or Alt+X)' : 'Select tasks (X or Alt+X)')
+      .attr('title', isTaskSelectionMode ? 'Done selecting (Alt+X)' : 'Select tasks (Alt+X)')
       .prop('hidden', !hasRenderedTasks)
       .find('.task-select-mode-label')
       .text(isTaskSelectionMode ? 'Done selecting' : 'Select tasks')
@@ -9314,22 +9314,10 @@ dotnet user-secrets set "Auth:EntraId:ClientSecret" "YOUR_CLIENT_SECRET" --proje
       }
     }
 
-    // Single-key shortcuts (Linear / GitHub style) when not typing in an input or editor
+    // Single-key shortcuts without modifier equivalents (outside inputs/editors)
     if (!event.ctrlKey && !event.metaKey && !event.altKey && !isEditableTarget(event.target)) {
       if (event.key === '?') {
         return 'shortcuts'
-      }
-      if (!event.shiftKey) {
-        switch (lowerKey) {
-          case '/': return 'search'
-          case '.': return 'task-menu'
-        }
-      }
-      switch (lowerKey) {
-        case 'c': return 'new-task'
-        case 's': return 'star'
-        case 'x': return 'select-tasks'
-        case 'e': return 'complete'
       }
     }
 
