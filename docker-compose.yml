@@ -61,7 +61,45 @@ services:
       - okf_web_data:/app/data
     restart: unless-stopped
 
+  # Profile 3: PostgreSQL for lightweight multi-user / Linux & Docker deployments
+  # Run with: POSTGRES_PASSWORD='YourStrong!Passw0rd' docker compose --profile postgres up -d --build
+  postgres:
+    profiles: ["postgres"]
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: "ligare"
+      POSTGRES_USER: "ligare"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-ChangeMe_Strong123!}"
+    volumes:
+      - okf_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ligare -d ligare"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  ligare-postgres:
+    profiles: ["postgres"]
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    environment:
+      Deployment__Mode: "MultiUser"
+      Database__Provider: "Postgres"
+      Database__ConnectionString: "Host=postgres;Port=5432;Database=ligare;Username=ligare;Password=${POSTGRES_PASSWORD:-ChangeMe_Strong123!};"
+      Database__AutoMigrateOnStartup: "true"
+      Auth__RegistrationMode: "InviteOnly"
+      Auth__EnableLocalLogin: "true"
+    volumes:
+      - okf_web_data:/app/data
+    restart: unless-stopped
+
 volumes:
   okf_sqlite_data:
   okf_mssql_data:
+  okf_postgres_data:
   okf_web_data:

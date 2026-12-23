@@ -1,7 +1,22 @@
 html,
-body,
-#app {
+body {
   height: 100%;
+  overflow: clip;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+}
+
+#okf-web-shell-bar {
+  flex: 0 0 auto;
+}
+
+#app {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: clip;
 }
 
 #task-form[hidden],
@@ -101,7 +116,7 @@ body {
   min-width: 320px;
   min-height: 100%;
   margin: 0;
-  overflow: hidden;
+  overflow: clip;
   font-size: 0.875rem;
 }
 
@@ -146,7 +161,7 @@ textarea {
 }
 
 body.has-blocking-modal {
-  overflow: hidden;
+  overflow: clip;
 }
 
 select {
@@ -231,7 +246,7 @@ textarea.is-invalid {
   grid-template-columns: minmax(220px, var(--task-list-width)) 6px minmax(0, 1fr);
   height: 100%;
   min-height: 0;
-  overflow: hidden;
+  overflow: clip;
 }
 
 .task-sidebar {
@@ -750,6 +765,7 @@ h2 {
 }
 
 .task-editor-panel {
+  position: relative;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   gap: 10px;
@@ -3329,7 +3345,7 @@ body.is-resizing-editor * {
     minmax(0, 1fr);
   min-width: 0;
   min-height: 0;
-  overflow: hidden;
+  overflow: clip;
 }
 
 .task-view-rail {

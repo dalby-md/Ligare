@@ -5,7 +5,7 @@
 ## Architecture
 
 - `Ligare.Core` — Domain entities (`TaskItem`, `TaskList`, `Workspace`, `WorkspaceMember`, `WorkspaceInvite`, `ApiToken`, etc.), `AppDbContext` (EF Core `IdentityDbContext` with global `WorkspaceId` query filters), services, options (`AppOptions.cs`), and 40 MCP tools.
-- `Ligare.Data.Sqlite` & `Ligare.Data.SqlServer` — Provider-specific EF Core configuration and migrations. Always keep both providers in sync via `./tools/add-migration.sh <Name>`.
+- `Ligare.Data.Sqlite`, `Ligare.Data.Postgres` & `Ligare.Data.SqlServer` — Provider-specific EF Core configuration and migrations. Always keep all three providers in sync via `./tools/add-migration.sh <Name>`.
 - `Ligare.Web` — ASP.NET Core 10 host (`Program.cs`), Minimal API endpoints (`AuthEndpoints`, `BridgeEndpoints`, `WorkspaceAndTokenEndpoints`), SignalR `WorkspaceHub`, Streamable HTTP MCP endpoint (`/mcp`), and static SPA (`wwwroot/`).
 - `Ligare.Tests` — Integration tests using `WebApplicationFactory<Program>`.
 

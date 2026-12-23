@@ -74,7 +74,7 @@ Single-key shortcuts work whenever you are not typing in a text field or editor;
 
 | Action | Keys |
 | --- | --- |
-| Search lists | **G** or **Alt** + **L** |
+| Search lists | **Alt** + **L** |
 | Return to the previous list | **Alt** + **P** |
 | Focus workspace switcher | **Alt** + **W** |
 | Highlight a list | **↑** or **↓** |
@@ -111,7 +111,7 @@ Single-key shortcuts work whenever you are not typing in a text field or editor;
 | Previous control | **Shift** + **Tab** |
 | Close a dialog | **Esc** |
 
-Browser-safe shortcuts avoid desktop function keys and browser tab shortcuts. Single-key shortcuts (**C**, **S**, **X**, **.**, **E**, **/**, **G**, **?**) work whenever focus is outside text inputs and editors; **Ctrl+S** / **Cmd+S** and **Alt** shortcuts work from anywhere in the workspace, including both body editors. When a task's menu is open, **S**/**Alt+S**, **X**/**Alt+X**, and **E**/**Alt+Enter** act on that task when available. **Ctrl+S** / **Cmd+S** activates the visible **Save**, **Save changes**, or **Create task** button. **Trash** covers every list, so switching lists and starring tasks are unavailable there.
+Browser-safe shortcuts avoid desktop function keys and browser tab shortcuts. Single-key shortcuts (**C**, **S**, **X**, **.**, **E**, **/**, **?**) work whenever focus is outside text inputs and editors; **Ctrl+S** / **Cmd+S** and **Alt** shortcuts work from anywhere in the workspace, including both body editors. When a task's menu is open, **S**/**Alt+S**, **X**/**Alt+X**, and **E**/**Alt+Enter** act on that task when available. **Ctrl+S** / **Cmd+S** activates the visible **Save**, **Save changes**, or **Create task** button. **Trash** covers every list, so switching lists and starring tasks are unavailable there.
 
 Except for **Ctrl+S** / **Cmd+S** Save, shortcuts do not run while an application dialog is open. Holding a key down does not repeat an action. **Ctrl+K** remains available to the editors and is not an Ligare shortcut.
 
@@ -165,9 +165,9 @@ Use lists for durable areas of responsibility, projects, customers, or contexts�
 
 ### Switch lists
 
-Choose a list in the header or press **G** (**Alt+L**) to open **Switch lists**. Type part of a name in **Search lists** or use **↑** and **↓** to highlight a list. A check mark identifies the current list. Press **Enter** to switch and focus the task queue, or **Esc** to return without switching.
+Choose a list in the header or press **Alt+L** to open **Switch lists**. Type part of a name in **Search lists** or use **↑** and **↓** to highlight a list. A check mark identifies the current list. Press **Enter** to switch and focus the task queue, or **Esc** to return without switching.
 
-Press **Alt+P** to return to the previous list. For example, switch from **Support** to **Internal improvements** with **G** (**Alt+L**), then press **Alt+P** each time you want to move between them. If you haven't switched lists yet, **Alt+P** opens **Switch lists**. Both shortcuts work while you edit a task and follow your **Unsaved changes** preference.
+Press **Alt+P** to return to the previous list. For example, switch from **Support** to **Internal improvements** with **Alt+L**, then press **Alt+P** each time you want to move between them. If you haven't switched lists yet, **Alt+P** opens **Switch lists**. Both shortcuts work while you edit a task and follow your **Unsaved changes** preference.
 
 During this session, Ligare remembers each list's view, search, filters, selected task and scroll position. A list you haven't visited opens in **Active** with an empty search and no filters. If the previous task is no longer visible, the first visible result opens instead. After a restart, Ligare remembers which list you chose. **Trash** always covers every list, so leave **Trash** before switching lists.
 

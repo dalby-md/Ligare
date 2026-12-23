@@ -294,6 +294,36 @@ public sealed partial class WorkspaceService(AppDbContext dbContext)
         await dbContext.SaveChangesAsync(cancellationToken);
     }
 
+    public async Task<int> EnsureDefaultListsForAllWorkspacesAsync(CancellationToken cancellationToken = default)
+    {
+        var workspaceIdsWithoutLists = await dbContext.Workspaces
+            .AsNoTracking()
+            .Where(w => !dbContext.TaskLists.IgnoreQueryFilters().Any(l => l.WorkspaceId == w.Id))
+            .Select(w => w.Id)
+            .ToListAsync(cancellationToken);
+
+        if (workspaceIdsWithoutLists.Count == 0)
+        {
+            return 0;
+        }
+
+        var now = DateTime.UtcNow;
+        foreach (var workspaceId in workspaceIdsWithoutLists)
+        {
+            dbContext.TaskLists.Add(new TaskList
+            {
+                WorkspaceId = workspaceId,
+                Name = TaskListService.DefaultListName,
+                SortOrder = 10,
+                CreatedAt = now,
+                UpdatedAt = now
+            });
+        }
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return workspaceIdsWithoutLists.Count;
+    }
+
     private async Task EnsureDefaultTaskListForWorkspaceAsync(Guid workspaceId, CancellationToken cancellationToken)
     {
         var hasList = await dbContext.TaskLists
@@ -305,8 +335,8 @@ public sealed partial class WorkspaceService(AppDbContext dbContext)
             dbContext.TaskLists.Add(new TaskList
             {
                 WorkspaceId = workspaceId,
-                Name = "General",
-                SortOrder = 1,
+                Name = TaskListService.DefaultListName,
+                SortOrder = 10,
                 CreatedAt = now,
                 UpdatedAt = now
             });

@@ -1,6 +1,6 @@
 # Deploying Ligare
 
-**Ligare** is an ASP.NET Core 10 multi-user web server forked from [__UPSTREAM_LIGARE__](https://github.com/__UPSTREAM_LIGARE__) supporting **SQL Server (MSSQL)** and **SQLite**, pluggable **Local / Google / Microsoft Entra ID** authentication, **Personal** and **MultiUser** deployment modes, **PWA** installation, and a remote **Streamable HTTP MCP** server (`/mcp`).
+**Ligare** is an ASP.NET Core 10 multi-user web server forked from [__UPSTREAM_LIGARE__](https://github.com/__UPSTREAM_LIGARE__) supporting **SQLite**, **PostgreSQL**, and **SQL Server (MSSQL)**, pluggable **Local / Google / Microsoft Entra ID** authentication, **Personal** and **MultiUser** deployment modes, **PWA** installation, and a remote **Streamable HTTP MCP** server (`/mcp`).
 
 ## Quick Start (Docker)
 
@@ -10,7 +10,12 @@ docker compose --profile sqlite up -d --build
 ```
 Open `http://localhost:8080` and create the initial System Admin account.
 
-### Option B — SQL Server (MSSQL)
+### Option B — PostgreSQL
+```bash
+POSTGRES_PASSWORD='YourStrong!Passw0rd' docker compose --profile postgres up -d --build
+```
+
+### Option C — SQL Server (MSSQL)
 ```bash
 MSSQL_SA_PASSWORD='YourStrong!Passw0rd' docker compose --profile mssql up -d --build
 ```
@@ -19,6 +24,11 @@ MSSQL_SA_PASSWORD='YourStrong!Passw0rd' docker compose --profile mssql up -d --b
 
 ```bash
 # SQLite (default)
+dotnet run --project Ligare.Web/Ligare.Web.csproj
+
+# PostgreSQL
+Database__Provider=Postgres \
+Database__ConnectionString="Host=localhost;Port=5432;Database=ligare;Username=ligare;Password=...;" \
 dotnet run --project Ligare.Web/Ligare.Web.csproj
 
 # SQL Server (MSSQL)
@@ -73,8 +83,8 @@ Both **Google OAuth** and **Microsoft Entra ID** are configured with boolean `"E
 | Key | Values | Description |
 | :--- | :--- | :--- |
 | `Deployment__Mode` | `Personal` \| `MultiUser` | `Personal` enforces single-owner mode and hides workspace/team UI. |
-| `Database__Provider` | `Sqlite` \| `SqlServer` | Selects the EF Core database provider and migration assembly. |
-| `Database__ConnectionString` | Connection string | SQLite file path or MSSQL connection string. |
+| `Database__Provider` | `Sqlite` \| `Postgres` \| `SqlServer` | Selects the EF Core database provider and migration assembly. |
+| `Database__ConnectionString` | Connection string | SQLite file path, PostgreSQL connection string, or MSSQL connection string. |
 | `Database__AutoMigrateOnStartup` | `true` \| `false` | Set `false` for DBA-managed MSSQL deployments using `dotnet ef migrations bundle`. |
 | `Attachments__Storage` | `Database` \| `FileSystem` | Stores attachments in DB blobs (default) or on disk under `Attachments__FileSystemRoot`. |
 | `Auth__RegistrationMode` | `SingleUser` \| `InviteOnly` \| `Open` | Controls who can register after the initial admin account is created. |

@@ -3,10 +3,10 @@
 **Ligare** *(Latin: "to bind, connect")* is a keyboard-first, self-hosted, multi-user task workspace server — powered by the **Operational Knowledge Framework (OKF)** and forked from [__UPSTREAM_LIGARE__](https://github.com/__UPSTREAM_LIGARE__).
 
 It runs as an **ASP.NET Core 10** web application with:
-- **Dual database support:** **SQLite** out of the box and **SQL Server (MSSQL)** with separate EF Core migration assemblies.
+- **Multi-database support:** **SQLite** out of the box, **PostgreSQL**, and **SQL Server (MSSQL)** with separate EF Core migration assemblies.
 - **Flexible deployment & authentication:** `Personal` (single-owner) or `MultiUser` (shared workspaces + RBAC roles `Owner` / `Editor` / `Viewer`), with Local Identity, **Google OAuth**, and **Microsoft Entra ID (OIDC)**.
 - **Built-in OAuth setup guidance:** `appsettings.json` keeps simple `Enabled` (`true` / `false`) flags for Google and Entra ID, while **Settings → General → External sign-in** lets System Admins toggle whether setup instructions appear on `/login.html` (on by default).
-- **Browser-safe keyboard navigation & searchable help:** Single-key shortcuts outside inputs (`C`, `S`, `X`, `.`, `E`, `/`, `G`, `?`) plus editor-safe `Ctrl/Cmd+S` and `Alt+<key>` shortcuts, paired with a searchable **Keyboard shortcuts** modal (`?`).
+- **Browser-safe keyboard navigation & searchable help:** Single-key shortcuts outside inputs (`C`, `S`, `X`, `.`, `E`, `/`, `?`) plus editor-safe `Ctrl/Cmd+S` and `Alt+<key>` shortcuts, paired with a searchable **Keyboard shortcuts** modal (`?`).
 - **Remote AI / MCP integration:** Scoped Personal Access Tokens (`Bearer`) and a Streamable HTTP MCP endpoint (`/mcp`) with OKF resources (`okf://todo/index.md` and `GET /api/okf/index.md`).
 - **PWA & live updates:** Installable Progressive Web App with SignalR workspace updates and JSON export.
 
@@ -29,6 +29,9 @@ Open `http://localhost:5000`, create the initial System Admin account, and press
 ```bash
 # SQLite profile
 docker compose --profile sqlite up -d --build
+
+# PostgreSQL profile
+POSTGRES_PASSWORD='YourStrong!Passw0rd' docker compose --profile postgres up -d --build
 
 # SQL Server (MSSQL) profile
 MSSQL_SA_PASSWORD='YourStrong!Passw0rd' docker compose --profile mssql up -d --build
@@ -65,6 +68,7 @@ See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for full Google OAuth, Microsoft En
 | `Ligare.Web` | ASP.NET Core 10 web server, static SPA (`wwwroot`), auth endpoints, SignalR hub, `/mcp` endpoint |
 | `Ligare.Core` | Shared domain entities, EF Core `AppDbContext`, multi-tenant services, and 40 MCP tools |
 | `Ligare.Data.Sqlite` | SQLite EF Core provider extensions & migrations |
+| `Ligare.Data.Postgres` | PostgreSQL (Npgsql) EF Core provider extensions & migrations |
 | `Ligare.Data.SqlServer` | SQL Server (MSSQL) EF Core provider extensions & migrations |
 | `Ligare.Tests` | End-to-end ASP.NET Core integration tests (`WebApplicationFactory`) |
 | `docs/` | Deployment, data model, workstation setup, AI assistant guides, and in-app help |

@@ -20,4 +20,9 @@ dotnet tool run dotnet-ef migrations add "$MIGRATION_NAME" \
   --startup-project "$ROOT_DIR/Ligare.Data.SqlServer/Ligare.Data.SqlServer.csproj" \
   --output-dir Migrations
 
-echo "Generated SQLite and SQL Server migrations for '$MIGRATION_NAME'."
+dotnet tool run dotnet-ef migrations add "$MIGRATION_NAME" \
+  --project "$ROOT_DIR/Ligare.Data.Postgres/Ligare.Data.Postgres.csproj" \
+  --startup-project "$ROOT_DIR/Ligare.Data.Postgres/Ligare.Data.Postgres.csproj" \
+  --output-dir Migrations
+
+echo "Generated SQLite, SQL Server, and PostgreSQL migrations for '$MIGRATION_NAME'."

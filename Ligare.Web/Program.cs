@@ -12,6 +12,7 @@ using ModelContextProtocol.AspNetCore;
 using Ligare.Core.Options;
 using Ligare.Data.Sqlite;
 using Ligare.Data.SqlServer;
+using Ligare.Data.Postgres;
 using Ligare.Web.Endpoints;
 using Ligare.Web.Hubs;
 using Ligare.Web.Mcp;
@@ -35,13 +36,17 @@ var authOptions = builder.Configuration.GetSection(AuthOptions.SectionName).Get<
 builder.Services.AddScoped<HttpCurrentUserContext>();
 builder.Services.AddScoped<ICurrentUserContext>(sp => sp.GetRequiredService<HttpCurrentUserContext>());
 
-// EF Core Dual Provider (MSSQL or SQLite) — resolved lazily from IOptions so overrides apply cleanly
+// EF Core Multi-Provider (SQLite, SQL Server, or PostgreSQL) — resolved lazily from IOptions so overrides apply cleanly
 builder.Services.AddDbContext<AppDbContext>((sp, options) =>
 {
     var dbOpts = sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<DatabaseOptions>>().Value;
     if (dbOpts.IsSqlServer)
     {
         options.UseLigareSqlServer(dbOpts.ConnectionString);
+    }
+    else if (dbOpts.IsPostgres)
+    {
+        options.UseLigarePostgres(dbOpts.ConnectionString);
     }
     else
     {
@@ -273,6 +278,7 @@ if (startupDbOptions.AutoMigrateOnStartup)
     var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     await dbContext.Database.MigrateAsync();
     await scope.ServiceProvider.GetRequiredService<LookupSeedService>().SeedAsync();
+    await scope.ServiceProvider.GetRequiredService<WorkspaceService>().EnsureDefaultListsForAllWorkspacesAsync();
 }
 
 app.UseForwardedHeaders();

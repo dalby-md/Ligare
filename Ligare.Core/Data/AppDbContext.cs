@@ -71,6 +71,9 @@ public sealed class AppDbContext : IdentityDbContext<AppUser, IdentityRole<Guid>
     public bool IsSqliteProvider =>
         string.Equals(Database.ProviderName, "Microsoft.EntityFrameworkCore.Sqlite", StringComparison.OrdinalIgnoreCase);
 
+    public bool IsPostgresProvider =>
+        Database.ProviderName?.Contains("Npgsql", StringComparison.OrdinalIgnoreCase) == true;
+
     public static bool ContainsCaseInsensitive(string? value, string search) =>
         SqliteConnectionSetupInterceptor.EvaluateCaseInsensitiveContains(value, search);
 

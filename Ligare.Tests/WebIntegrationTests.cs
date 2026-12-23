@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Ligare.Data.SqlServer;
 using Ligare.Core.Data;
 
@@ -309,13 +310,18 @@ public sealed class WebIntegrationTests
             Assert.True(initialCfg.GetProperty("showExternalAuthInfo").GetBoolean());
             Assert.False(initialCfg.GetProperty("googleEnabled").GetBoolean());
             Assert.False(initialCfg.GetProperty("entraIdEnabled").GetBoolean());
+            Assert.Equal("Sqlite", initialCfg.GetProperty("databaseProvider").GetString());
 
             var loginHtml = await adminClient.GetStringAsync("/login.html");
             Assert.Contains("googleInfo", loginHtml);
             Assert.Contains("entraInfo", loginHtml);
+            Assert.Contains("dbInfo", loginHtml);
+            Assert.Contains("Database:Provider", loginHtml);
             Assert.Contains("Ligare", loginHtml);
             Assert.Contains("confirmPassword", loginHtml);
             Assert.Contains("data-toggle-password", loginHtml);
+            Assert.Contains("authCard.classList.add('split')", loginHtml);
+            Assert.Contains("First-run setup — Ligare", loginHtml);
 
             // First user is System Admin and can toggle showExternalAuthInfo off
             var adminReg = await adminClient.PostAsJsonAsync("/api/auth/register", new
@@ -361,6 +367,62 @@ public sealed class WebIntegrationTests
             Assert.False(cfg.GetProperty("entraIdEnabled").GetBoolean());
             Assert.True(cfg.GetProperty("entraIdMissingCredentials").GetBoolean());
         }
+    }
+
+    [Fact]
+    public void PostgresProvider_OptionsAndMigrations_AreConfiguredCleanly()
+    {
+        var opts = new Ligare.Core.Options.DatabaseOptions { Provider = "PostgreSQL" };
+        Assert.True(opts.IsPostgres);
+        Assert.Equal("Postgres", opts.NormalizedProvider);
+
+        var factory = new Ligare.Data.Postgres.PostgresDesignTimeDbContextFactory();
+        using var db = factory.CreateDbContext([]);
+        Assert.True(db.IsPostgresProvider);
+        Assert.False(db.IsSqliteProvider);
+        Assert.NotEmpty(db.Database.GetMigrations());
+    }
+
+    [Fact]
+    public async Task WorkspaceStartup_EnsuresDefaultListWhenWorkspaceHasNoLists()
+    {
+        await using var factory = CreateFactory("MultiUser", "Open");
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = true });
+
+        var reg = await client.PostAsJsonAsync("/api/auth/register", new
+        {
+            email = "listcheck@example.com",
+            password = "Password123!",
+            displayName = "List Checker"
+        });
+        reg.EnsureSuccessStatusCode();
+
+        using var scope = factory.Services.CreateScope();
+        var currentUser = scope.ServiceProvider.GetRequiredService<Ligare.Web.Security.HttpCurrentUserContext>();
+        currentUser.BypassTenantFilter = true;
+
+        var db = scope.ServiceProvider.GetRequiredService<Ligare.Core.Data.AppDbContext>();
+        var workspaceService = scope.ServiceProvider.GetRequiredService<Ligare.Core.Services.WorkspaceService>();
+
+        var workspace = await db.Workspaces.FirstAsync();
+        var initialLists = await db.TaskLists.IgnoreQueryFilters().Where(l => l.WorkspaceId == workspace.Id).ToListAsync();
+        Assert.Single(initialLists);
+        Assert.Equal(Ligare.Core.Services.TaskListService.DefaultListName, initialLists[0].Name);
+
+        // Simulate a workspace that has no lists before startup
+        db.TaskLists.RemoveRange(initialLists);
+        await db.SaveChangesAsync();
+        Assert.Empty(await db.TaskLists.IgnoreQueryFilters().Where(l => l.WorkspaceId == workspace.Id).ToListAsync());
+
+        var added = await workspaceService.EnsureDefaultListsForAllWorkspacesAsync();
+        Assert.Equal(1, added);
+
+        var restored = await db.TaskLists.IgnoreQueryFilters().Where(l => l.WorkspaceId == workspace.Id).ToListAsync();
+        Assert.Single(restored);
+        Assert.Equal(Ligare.Core.Services.TaskListService.DefaultListName, restored[0].Name);
+
+        // Second call is a no-op
+        Assert.Equal(0, await workspaceService.EnsureDefaultListsForAllWorkspacesAsync());
     }
 
     private static async Task<JsonElement> SendBridgeAsync(

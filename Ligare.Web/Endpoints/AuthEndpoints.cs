@@ -26,6 +26,7 @@ public static class AuthEndpoints
         group.MapGet("/config", async (
             AppDbContext dbContext,
             IOptions<DeploymentOptions> deployment,
+            IOptions<DatabaseOptions> database,
             IOptions<AuthOptions> auth,
             CancellationToken ct) =>
         {
@@ -39,6 +40,7 @@ public static class AuthEndpoints
             {
                 deploymentMode = deployment.Value.Mode,
                 isPersonalMode = deployment.Value.IsPersonalMode,
+                databaseProvider = database.Value.NormalizedProvider,
                 registrationMode = effectiveRegMode,
                 hasAnyUsers,
                 enableLocalLogin = auth.Value.EnableLocalLogin,

@@ -442,6 +442,18 @@ public sealed class TaskService(
                     || task.Tags.Any(taskTag => taskTag.TaskTag != null
                         && AppDbContext.ContainsCaseInsensitive(taskTag.TaskTag.Value, search)));
             }
+            else if (dbContext.IsPostgresProvider)
+            {
+                var searchLower = search.ToLowerInvariant();
+                query = query.Where(task =>
+                    task.Title.ToLower().Contains(searchLower)
+                    || (task.Body != null && task.Body.ToLower().Contains(searchLower))
+                    || (task.SourceReference != null && task.SourceReference.ToLower().Contains(searchLower))
+                    || (task.Owner != null && task.Owner.ToLower().Contains(searchLower))
+                    || (task.Responsible != null && task.Responsible.ToLower().Contains(searchLower))
+                    || task.Tags.Any(taskTag => taskTag.TaskTag != null
+                        && taskTag.TaskTag.Value.ToLower().Contains(searchLower)));
+            }
             else
             {
                 query = query.Where(task =>

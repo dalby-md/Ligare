@@ -19,6 +19,7 @@
     <ProjectReference Include="..\Ligare.Core\Ligare.Core.csproj" />
     <ProjectReference Include="..\Ligare.Data.Sqlite\Ligare.Data.Sqlite.csproj" />
     <ProjectReference Include="..\Ligare.Data.SqlServer\Ligare.Data.SqlServer.csproj" />
+    <ProjectReference Include="..\Ligare.Data.Postgres\Ligare.Data.Postgres.csproj" />
     <ProjectReference Include="..\Ligare.Web\Ligare.Web.csproj" />
   </ItemGroup>
 

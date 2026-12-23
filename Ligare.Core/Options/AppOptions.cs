@@ -17,6 +17,7 @@ public static class DatabaseProviders
 {
     public const string Sqlite = "Sqlite";
     public const string SqlServer = "SqlServer";
+    public const string Postgres = "Postgres";
 }
 
 public static class AttachmentStorageModes
@@ -51,8 +52,18 @@ public sealed class DatabaseOptions
         string.Equals(Provider, DatabaseProviders.SqlServer, StringComparison.OrdinalIgnoreCase)
         || string.Equals(Provider, "MSSQL", StringComparison.OrdinalIgnoreCase);
 
+    public bool IsPostgres =>
+        string.Equals(Provider, DatabaseProviders.Postgres, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(Provider, "PostgreSQL", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(Provider, "Npgsql", StringComparison.OrdinalIgnoreCase);
+
     public bool IsSqlite =>
         string.Equals(Provider, DatabaseProviders.Sqlite, StringComparison.OrdinalIgnoreCase);
+
+    public string NormalizedProvider =>
+        IsSqlServer ? DatabaseProviders.SqlServer
+        : IsPostgres ? DatabaseProviders.Postgres
+        : DatabaseProviders.Sqlite;
 }
 
 public sealed class AttachmentOptions

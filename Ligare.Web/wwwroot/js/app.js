@@ -1284,7 +1284,7 @@
               </span>
             </label>
             <button type="button" id="list-picker-button" aria-label="Switch lists" aria-haspopup="dialog"
-              aria-keyshortcuts="g Alt+l Alt+p" title="Switch lists (G / Alt+L) · Previous list (Alt+P)">G</button>
+              aria-keyshortcuts="Alt+l Alt+p" title="Switch lists (Alt+L) · Previous list (Alt+P)">Alt+L</button>
             <span class="task-list-switcher-divider" aria-hidden="true"></span>
             <button id="manage-task-lists-button" class="secondary-button manage-task-lists-button" type="button" aria-label="Manage lists" title="Manage lists">
               <span class="fluent-icon" aria-hidden="true">&#xE713;</span>
@@ -2878,6 +2878,7 @@ dotnet user-secrets set "Auth:EntraId:ClientSecret" "YOUR_CLIENT_SECRET" --proje
     $('#list-picker-overlay').prop('hidden', false)
     positionListPicker()
     renderListPicker()
+    $('#list-picker-query').trigger('focus')
   }
 
   function closeListPicker() {
@@ -9321,13 +9322,14 @@ dotnet user-secrets set "Auth:EntraId:ClientSecret" "YOUR_CLIENT_SECRET" --proje
       if (!event.shiftKey) {
         switch (lowerKey) {
           case '/': return 'search'
-          case 'c': return 'new-task'
-          case 's': return 'star'
-          case 'g': return 'switch-list'
-          case 'x': return 'select-tasks'
           case '.': return 'task-menu'
-          case 'e': return 'complete'
         }
+      }
+      switch (lowerKey) {
+        case 'c': return 'new-task'
+        case 's': return 'star'
+        case 'x': return 'select-tasks'
+        case 'e': return 'complete'
       }
     }
 
@@ -10061,6 +10063,10 @@ dotnet user-secrets set "Auth:EntraId:ClientSecret" "YOUR_CLIENT_SECRET" --proje
       if (event.key === 'End') {
         event.preventDefault()
         selectVisibleTaskByIndex(Infinity)
+        return
+      }
+
+      if (resolveWebShortcutAction(event)) {
         return
       }
 

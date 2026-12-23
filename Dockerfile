@@ -5,6 +5,7 @@ COPY Ligare.slnx ./
 COPY Ligare.Core/Ligare.Core.csproj Ligare.Core/
 COPY Ligare.Data.Sqlite/Ligare.Data.Sqlite.csproj Ligare.Data.Sqlite/
 COPY Ligare.Data.SqlServer/Ligare.Data.SqlServer.csproj Ligare.Data.SqlServer/
+COPY Ligare.Data.Postgres/Ligare.Data.Postgres.csproj Ligare.Data.Postgres/
 COPY Ligare.Web/Ligare.Web.csproj Ligare.Web/
 RUN dotnet restore Ligare.Web/Ligare.Web.csproj
 
