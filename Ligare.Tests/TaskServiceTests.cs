@@ -978,7 +978,6 @@ public sealed class TaskServiceTests
         var base64Data = Convert.ToBase64String([0x89, 0x50, 0x4e, 0x47]);
 
         var image = await database.Images.CreateAsync(new ImageCreateRequest(
-            IssueId: null,
             TaskId: created.Id,
             Filename: "screenshot.png",
             MimeType: "image/png",
@@ -1017,7 +1016,6 @@ public sealed class TaskServiceTests
 
         var unsupported = await Assert.ThrowsAsync<BridgeException>(() =>
             database.Images.CreateAsync(new ImageCreateRequest(
-                IssueId: null,
                 TaskId: created.Id,
                 Filename: "file.bmp",
                 MimeType: "image/bmp",
@@ -1028,7 +1026,6 @@ public sealed class TaskServiceTests
 
         var tooLarge = await Assert.ThrowsAsync<BridgeException>(() =>
             database.Images.CreateAsync(new ImageCreateRequest(
-                IssueId: null,
                 TaskId: created.Id,
                 Filename: "large.png",
                 MimeType: "image/png",
@@ -1039,7 +1036,6 @@ public sealed class TaskServiceTests
 
         var missingTask = await Assert.ThrowsAsync<BridgeException>(() =>
             database.Images.CreateAsync(new ImageCreateRequest(
-                IssueId: null,
                 TaskId: 999,
                 Filename: "missing.png",
                 MimeType: "image/png",
@@ -1047,6 +1043,28 @@ public sealed class TaskServiceTests
                 Width: null,
                 Height: null), CancellationToken.None));
         Assert.Equal("NotFound", missingTask.Code);
+    }
+
+    [Fact]
+    public async Task Workspace_CannotReadLegacyIssueImagesOrUploadWithoutATask()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        var legacy = new Ligare.Core.Data.ImageAsset
+        {
+            Issue = new Ligare.Core.Data.Issue { Title = "Legacy" },
+            MimeType = "image/png",
+            ImageData = [1, 2, 3]
+        };
+        database.DbContext.Images.Add(legacy);
+        await database.DbContext.SaveChangesAsync();
+
+        var read = await Assert.ThrowsAsync<BridgeException>(() => database.Images.GetAsync(legacy.Id, CancellationToken.None));
+        Assert.Equal("NotFound", read.Code);
+        var raw = await Assert.ThrowsAsync<BridgeException>(() => database.Images.GetRawAsync(legacy.Id, CancellationToken.None));
+        Assert.Equal("NotFound", raw.Code);
+        var upload = await Assert.ThrowsAsync<BridgeException>(() => database.Images.CreateAsync(
+            new ImageCreateRequest(null, "legacy.png", "image/png", "AQID", null, null), CancellationToken.None));
+        Assert.Equal("ValidationFailed", upload.Code);
     }
 
     private static TaskSaveRequest CreateRequest(string title)

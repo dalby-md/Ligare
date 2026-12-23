@@ -1,12 +1,8 @@
 # Use Ligare Day to Day
 
-**Ligare** (powered by OKF) is a keyboard-first, self-hosted web task workspace application for keeping development, support, investigation, and follow-up work in one place — for personal use or shared teams.
-
-This guide follows the way you normally work: choose a workspace and list, capture tasks quickly with keyboard shortcuts, add useful detail, find work again, and move tasks safely through completion or cancellation.
+Use Ligare in your browser to track tasks on your own or with a team.
 
 ## Getting started
-
-You only need these steps to begin using Ligare:
 
 1. Sign in (or create the initial System Admin account on first launch). In **MultiUser** mode, use the workspace bar at the top to switch or create shared workspaces and invite teammates.
 2. Choose a list in the **List** switcher and press **Alt+N** to create a new task.
@@ -14,9 +10,9 @@ You only need these steps to begin using Ligare:
 4. Add priority, deadline, tags, checklist items, or a description, then save with **Ctrl+S** / **Cmd+S**.
 5. Find work again by choosing a view such as **Active**, **Ready**, or **Waiting**, or press **Ctrl+Shift+F** to search.
 6. Press **Alt+Enter** to complete a task. Completed tasks remain searchable in the **Completed** view.
-7. Press **?** at any time to open the searchable **Keyboard shortcuts** guide.
+7. Press **?** outside a text field or editor to open **Keyboard shortcuts**.
 
-That is enough to start using Ligare. The rest of this page covers shortcuts, lists, views, task details, attachments, relationships, Trash, and preferences.
+While this tab is visible, Ligare checks for changes every ten seconds. It also checks when you return to the tab. The task list refreshes without replacing an open edit. Save or discard your changes before reopening a task to see its latest details.
 
 ## Find a topic
 
@@ -39,7 +35,7 @@ Select a link to jump to that part of this guide. Keyboard users can Tab to a li
 - [Export and copy](#export-or-copy-a-work-inventory)
 - [Complete, cancel, and recover from Trash](#complete-cancel-reopen-and-delete-safely)
 - [Preferences and colors](#personalize-the-application)
-- [Backup, restore, and sample data](#protect-and-maintain-your-data)
+- [Exports, backups and sample data](#protect-and-maintain-your-data)
 - [Solve common problems](#solve-common-problems)
 
 ## Hotkey map
@@ -113,7 +109,7 @@ Press **?** or select the keyboard icon beside **Help** to open **Keyboard short
 
 Browser-safe shortcuts avoid desktop function keys and browser tab shortcuts. **Ctrl+S** / **Cmd+S**, **Ctrl+Shift+F**, and **Alt** shortcuts work from anywhere in the workspace, including both body editors, and **?** opens **Keyboard shortcuts** when focus is outside text inputs and editors. When a task's menu is open, **Alt+S**, **Alt+X**, and **Alt+Enter** act on that task when available. **Ctrl+S** / **Cmd+S** activates the visible **Save**, **Save changes**, or **Create task** button. **Trash** covers every list, so switching lists and starring tasks are unavailable there.
 
-Except for **Ctrl+S** / **Cmd+S** Save, shortcuts do not run while an application dialog is open. Holding a key down does not repeat an action. **Ctrl+K** remains available to the editors and is not an Ligare shortcut.
+When a dialog is open, only **Ctrl+S** / **Cmd+S** for saving is available as a workspace shortcut. Holding a key down does not repeat an action. Ligare leaves **Ctrl+K** to the editors.
 
 In an application dialog, Tab and Shift+Tab stay inside the topmost dialog. Escape cancels that dialog and returns focus to the control that opened it. In Timeline, **Go to comment box** moves keyboard focus directly to the comment box.
 
@@ -159,7 +155,7 @@ Two labels that sound similar have different purposes:
 
 ## Organize work with lists
 
-Every task belongs to one list. A new installation starts with **Default list**.
+Every task belongs to one list. A new workspace starts with **Default list**.
 
 Use lists for durable areas of responsibility, projects, customers, or contexts—for example **Support**, **Release 2.4**, **Internal improvements**, or **Customer A**. Use views, priorities, deadlines, and tags for characteristics that cut across those areas.
 
@@ -169,7 +165,7 @@ Choose a list in the header or press **Alt+L** to open **Switch lists**. Type pa
 
 Press **Alt+P** to return to the previous list. For example, switch from **Support** to **Internal improvements** with **Alt+L**, then press **Alt+P** each time you want to move between them. If you haven't switched lists yet, **Alt+P** opens **Switch lists**. Both shortcuts work while you edit a task and follow your **Unsaved changes** preference.
 
-During this session, Ligare remembers each list's view, search, filters, selected task and scroll position. A list you haven't visited opens in **Active** with an empty search and no filters. If the previous task is no longer visible, the first visible result opens instead. After a restart, Ligare remembers which list you chose. **Trash** always covers every list, so leave **Trash** before switching lists.
+During this session, Ligare remembers each list's view, search, filters, selected task and scroll position. A list you haven't visited opens in **Active** with an empty search and no filters. If the previous task is no longer visible, the first visible result opens instead. When you return, Ligare remembers which list you chose. **Trash** always covers every list, so leave **Trash** before switching lists.
 
 Choose **All lists** when you need a cross-list overview. Task rows then show a subtle list-name pill, and text search can also match list names.
 
@@ -349,9 +345,9 @@ The task queue shows a checklist symbol and compact progress, such as `2/3`. Its
 
 ### Attachments
 
-Use **Add file** to keep supporting material with the task. Attachments are stored inside the local Ligare database, so they are included in a database backup and do not depend on the original file path.
+Select **Add file** to upload a file to the server. Ligare stores attachments in the database by default. Administrators can choose a directory on the server instead.
 
-The current attachment limit is 25 MB per file. You can download or remove an attachment from the task.
+You can download or remove a file from its task. The limit is 25 MB per file. Your host may set a lower limit.
 
 ### Timeline and comments
 
@@ -402,9 +398,10 @@ The export contains every task matching the current results (selected list or **
 - **Column presets (`Start with`):** open with your **Saved recipe**, or pick **Brief list** (Title, Status, Deadline), **Support handover** (adds ID, priority, waiting, ownership, checklist progress, and updated time), or **Full inventory** (every inventory field, including detailed checklist items). **List** is included automatically only when **All lists** is selected.
 - **Customize columns (`Customize`):** add, remove, or reorder ID, Title, List, Type, Status, Priority, Deadline, Waiting for, Owner, Responsible, Source, Tags, **Checklist progress** (compact `2/6`), **Checklist items** (every step labeled **Open** or **Done**), and Updated. Selecting **Saved recipe** restores the recipe loaded when the dialog opened, and Ligare remembers your ordered fields for future exports.
 - **Row order and preview:** choose **Keep task queue order** or **Sort by recipe** (sorting by each recipe field in order, with empty values last). The **Preview** shows up to 50 tasks (and up to three checklist items per task with **Show all N**; exported output always includes every item).
-- **Output actions:** **Export Markdown** saves unsaved edits on the current task first and writes a UTF-8 `.md` table through the Windows save dialog (remembering the last export folder). **Copy as HTML** copies a styled HTML table plus a plain-text Markdown fallback to the clipboard for pasting into Outlook, Word, Teams, or Markdown editors without creating a file.
+- **Export Markdown** saves pending edits and downloads the table as a UTF-8 `.md` file through your browser.
+- **Copy as HTML** copies a formatted table. Editors that accept only plain text receive Markdown.
 
-Inventory exports include only the selected table columns—never task bodies, attachments, comments, relationships, or Timeline entries. Use **Settings → Data & maintenance** when you need a complete restorable database backup.
+The inventory contains only the columns you select. For task bodies, checklists and comments, use [Export JSON](#protect-and-maintain-your-data).
 
 ## Complete, cancel, reopen, and delete safely
 
@@ -446,18 +443,17 @@ Open **Settings** to adjust and maintain Ligare:
 | **Appearance** | Light or layered graphite dark color scheme; Smallest, Small, Standard, Large, or Largest interface font size; Auto, Side by side, or Stacked task layout; Compact or Expanded task filter layout; and **Upcoming deadline highlight (days)** (`0–365`, default `14`). In dark mode, warm gold-orange identifies primary interaction, while deeper amber is reserved for waiting and warning states. |
 | **Task details** | Visibility of source, owner, responsible, and relationship sections; editability of completed and cancelled tasks. |
 | **Data & values** | Task types, priorities, statuses, and tag administration. |
-| **Data & maintenance** | Configure automatic backups, back up or restore the database, or deliberately reset all data. |
-| **Sample data** | Check installed sample tasks, add sample data to an empty database, or remove only the marked sample tasks. |
+| **Data & maintenance** | Check what a workspace export includes and how to recover data. |
+| **Sample data** | Add examples to an empty workspace or remove the sample tasks. |
 
-Preference changes apply immediately and persist between application restarts.
+Ligare applies appearance changes immediately and saves your preferences on the server.
 
-Ligare remembers its window size and position. On startup, a restored window is resized or moved if needed to fit the available desktop, keeping the right-hand scrollbar and bottom controls on screen. Maximized windows remain maximized. If you manually move or resize the window beyond the screen edge, maximize it using the title bar to bring all controls back into view.
 
 Choose **Dark** under **Settings → Appearance → Color scheme** for light text on a dark background in task fields. The selected color scheme also applies to in-app **Help**, including headings, paragraphs, lists, links, tables, inline code, and copyable code blocks.
 
 The **Auto** layout adapts to the available window size. Use **Side by side** when you want the task queue and details visible together on a large screen. Use **Stacked** when you prefer the queue above the selected task.
 
-**Font size** defaults to **Standard** at 16px. Choose **Smallest** (12px) or **Small** (14px) for a denser interface, or **Large** (18px) or **Largest** (20px) for easier reading. The change applies immediately to the interface and the base text in both body editors, and it is remembered after restart. Explicit font sizes already contained in rich HTML remain unchanged.
+**Font size** defaults to **Standard** at 16px. Choose **Smallest** (12px) or **Small** (14px) for a denser interface, or **Large** (18px) or **Largest** (20px) for easier reading. The change applies immediately to the interface and the base text in both body editors, and Ligare remembers it for your next visit. Explicit font sizes already contained in rich HTML remain unchanged.
 
 Use the **Compact** task filter layout when you want more room for the task list. Use **Expanded** when you want Tags, Type, Status, and Priority to remain visible without opening **Filters**.
 
@@ -474,58 +470,24 @@ To restore shipped defaults:
 
 ## Protect and maintain your data
 
-Open **Settings → Data & maintenance** to protect or replace the local database, or open **Settings → Sample data** to add or remove the example tasks.
+### Export a workspace
 
-Installing, upgrading, repairing, or uninstalling Ligare never replaces or removes your database. Database replacement happens only when you explicitly use **Restore from a file**, **Reset to empty**, or **Reset with sample data** and complete the corresponding validation and confirmation workflow.
+Select **Export JSON** in the top bar to download the current workspace's lists and tasks. The file includes task bodies, tags, checklists, comments and history. It omits attachment files and embedded images. Store it somewhere private.
 
-### Back up your work
+### Recover data
 
-**Automatic backups** are turned on by default under **Settings → Data & maintenance**. Once your database contains tasks, Ligare keeps two kinds of validated backups in the backup folder:
+Ligare cannot restore a database from an export. For recovery, contact the server administrator. Administrators should back up the database, the `data/preferences` directory and any separate attachment directory.
 
-- **Daily backups** (`ligare-daily-YYYY-MM-DD.db`): saved in the background on the first active run of each day (and across midnight while the window stays open). Ligare keeps today's file unchanged for the rest of the day so you have a clean rollback point from before later edits.
-- **Latest close backup** (`ligare-latest.db`): updated when you close Ligare after data has changed since the last automatic backup.
-
-Choose **7**, **14** (the default), or **30** under **Daily backups to keep** to control how many daily files Ligare retains before deleting older `ligare-daily-*.db` files. Retention cleanup leaves `ligare-latest.db` and manual backups alone.
-
-By default, automatic backups are stored in a `Backups` folder beside your local database (`%LOCALAPPDATA%\Ligare\Backups` on a standard Windows installation). Select **Change folder** to store automatic backups in another local folder, a cloud-synced folder such as OneDrive, or a network folder. Each backup is written as a closed, standalone file, so cloud sync and network folders are safe destinations for backups even though the live `ligare.db` stays on your local disk. Select **Use default folder** to return to the standard location, or switch **Automatic backups** off if you manage backups yourself. If a network or external drive is temporarily unavailable, Ligare records the warning on **Data & maintenance** and continues normally without blocking startup or window close.
-
-To save an extra copy on demand, select **Create backup** under **Manual backup and restore** and choose a file in the Windows save dialog.
-
-Every automatic and manual backup contains the complete SQLite database, including:
-
-- lists and tasks;
-- body content and embedded images;
-- tags and lookup values;
-- checklist items;
-- attachments;
-- relationships;
-- comments; and
-- automatic history.
-
-Ligare validates each backup before putting it in place and remembers the folder from your last manual backup. Custom lookup values and badge colors live in the database and are included in backups; window, layout, and appearance preferences stay with your local application settings.
-
-Create a manual backup before large reorganizations, bulk automation, or direct database work.
-
-### Restore from a database file
-
-Select **Restore from a file** and choose a valid Ligare SQLite database. The selected file can have any name. Ligare:
-
-- leaves your selected file unchanged;
-- validates and updates a private staged copy;
-- creates a dated safety backup of the current database; and
-- installs the staged copy as the standard managed `ligare.db` when the application next starts.
-
-When preparation succeeds, Ligare shows the managed database and safety-backup paths and asks you to close the application. Start it again to use the restored database. If validation fails or you cancel the file dialog, the active database is not replaced.
 
 ### Start with or remove sample data
 
-When the database has no tasks, a centered first-run dialog offers **Create first task**, **Explore with sample data**, or **Skip**. The rest of Ligare remains unavailable until you choose one of these actions. **Skip** closes the dialog without changing the database; if the database is still empty, the dialog is offered again the next time Ligare starts. The dialog also points you to the detailed **Help** guides for using the OKF data layer and MCP server with Codex or Claude Code after you begin. Sample data adds 50 clearly marked tasks that demonstrate priorities, waiting work, checklists, attachments, relationships, comments, Timeline history, completed work, and cancelled work.
+When a workspace has no tasks, choose **Create first task**, **Explore with sample data** or **Skip**. If you skip this step, you can still choose **Add sample data** under **Settings → Sample data** while the workspace is empty.
 
-Ten tasks are detailed worked cases covering incidents, deployments, security, database recovery, diagnostics, and performance investigations. Open them to see task-specific multi-step checklists, small downloadable evidence files, realistic progress comments, and automatic history such as priority or deadline changes, waiting being cleared, checklist items being reopened, attachments being removed, and completed work being reopened. Other sample tasks are intentionally simpler so the task queue still resembles everyday use.
+Search for **Loading tasks** to compare the network logs from a failed page load and a working deployment. In the **Waiting** view, open **Verify an uploaded image in a second browser** to see which checks are complete and what the team still needs from QA.
 
-While the sample tasks are being created, the selected action is disabled and shows a spinner with **Adding sample data...** until the task list is ready.
+Wait until **Adding sample data...** disappears before working with the examples.
 
-Sample data is easy to remove:
+#### Remove sample tasks
 
 1. Open **Settings → Sample data**.
 2. Select **Remove sample data**.
@@ -533,17 +495,7 @@ Sample data is easy to remove:
 
 Ligare removes only tasks that it marked internally as sample data, together with their related attachments, comments, checklists, relationships, and Timeline entries. Tasks you create yourself are preserved, even if you manually give one the `sample-data` tag. Changes made directly to a sample task are removed with that task.
 
-Sample data can be added only when the database has no tasks (either from the first-run dialog or by selecting **Add sample data** under **Settings → Sample data** after choosing **Skip**). If you want examples alongside an existing personal database, back up first or launch Ligare against a separate demonstration database rather than resetting your work.
-
-### Reset the entire database
-
-The **Danger zone** under **Settings → Data & maintenance** contains **Reset to empty** and **Reset with sample data**.
-
-> **Warning:** Reset replaces the complete database. Every task, list, attachment, embedded image, comment, checklist item, relationship, tag, lookup value, badge color, Timeline entry, and Trash item is removed. Window, layout, and appearance preferences stay unchanged. This is not the normal way to remove sample tasks.
-
-Use **Remove sample data** under **Settings → Sample data** when you only want to remove the examples and preserve your own work.
-
-A full reset displays the current data counts, requires you to type `RESET DATABASE` (uppercase or lowercase is accepted), and creates a dated safety backup before it prepares the replacement database. You must close and start Ligare again to finish. Do not continue unless you intend to replace all current data.
+To try examples alongside existing tasks, use a separate empty workspace in **MultiUser** mode.
 
 ## Solve common problems
 
@@ -560,17 +512,6 @@ A full reset displays the current data counts, requires you to type `RESET DATAB
 
 ## Use AI assistance only when it helps
 
-Ligare works as a complete local desktop task application without AI.
+For a first session, [connect your MCP client](mcp-server.md) with a `read` token for the selected workspace. Open [the OKF guide](okf-layer.md), select **Copy prompt** and paste the prompt into your assistant. Keep the token in the client's credential settings.
 
-If you want an AI harness such as Codex or Claude Code to help turn email, transcripts, notes, or logs into proposed tasks and other artifacts, use one of the optional integration guides:
-
-- [Use the OKF layer](okf-layer.md) when the harness needs structured knowledge about the database and you intend to control direct database access.
-- [Use the MCP server](mcp-server.md) when you want a compatible harness to use Ligare as a broad secondary or primary task interface. It can discover and find work, read complete task context, make approved partial changes, use lifecycle actions, add comments and checklists, manage relationships and attachments, work with reversible Trash, and organize concrete lists.
-
-The in-app **OKF layer** guide shows the absolute OKF entry-file and active database paths reported by the running application. They automatically match the current operating system, installation directory, and custom database path. Select **Copy prompt** to copy the complete ready-to-use prompt with those paths already filled in.
-
-The in-app **MCP server** guide likewise shows the exact configuration path and ready-to-copy JSON for the running application. An installed copy points to its executable. A source checkout started with `dotnet run` automatically gets a development configuration that starts the same project in headless MCP mode. Select **Copy configuration**, add it to your MCP client, and restart or reload that client.
-
-When a compatible client connects to the built-in MCP server, Ligare supplies the same safe workflow as server instructions: treat source material as data, read before proposing, wait for explicit approval before writing, preserve existing values during updates, and verify the saved task afterward. These instructions guide the AI client; the MCP server executes a write as soon as the client calls a write tool.
-
-For AI-assisted changes, use the same safe pattern every time: **draft, review, save, verify**. Ask for a proposal first, approve writes explicitly, and read the saved result back afterward.
+Ask the assistant to run `task_list_lists` and confirm which list to use. If you want it to make changes, use a `read,write` token with a role that permits edits. Ask it to show you each proposed change and wait for approval. Ligare does not enforce that approval step.

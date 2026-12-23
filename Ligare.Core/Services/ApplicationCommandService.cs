@@ -10,15 +10,11 @@ public sealed class ApplicationCommandService(IServiceProvider scopedServices, W
 
     private static readonly HashSet<string> ReadOnlyCommands = new(StringComparer.Ordinal)
     {
-        "issue.get",
         "image.get",
         "editor.preference.get",
         "editor.preference.save",
         "layout.preference.get",
         "layout.preference.save",
-        "help.runtimeContext.get",
-        "application.externalLink.open",
-        "database.autoBackup.get",
         "database.status.get",
         "task.export.markdown",
         "task.export.html",
@@ -53,10 +49,6 @@ public sealed class ApplicationCommandService(IServiceProvider scopedServices, W
 
         object result = command.Type switch
         {
-            "issue.get" => await scopedServices.GetRequiredService<IssueService>()
-                .GetOrCreateAsync(GetPayload<IssueGetRequest>(command).Id, cancellationToken),
-            "issue.save" => await scopedServices.GetRequiredService<IssueService>()
-                .SaveAsync(GetPayload<IssueSaveRequest>(command), cancellationToken),
             "image.create" => await scopedServices.GetRequiredService<ImageService>()
                 .CreateAsync(GetPayload<ImageCreateRequest>(command), cancellationToken),
             "image.get" => await scopedServices.GetRequiredService<ImageService>()
@@ -69,30 +61,12 @@ public sealed class ApplicationCommandService(IServiceProvider scopedServices, W
                 .GetLayoutPreferenceAsync(cancellationToken),
             "layout.preference.save" => await scopedServices.GetRequiredService<AppPreferenceService>()
                 .SaveLayoutPreferenceAsync(GetPayload<LayoutPreferenceSaveRequest>(command), cancellationToken),
-            "help.runtimeContext.get" => scopedServices.GetRequiredService<HelpRuntimeContextService>()
-                .GetContext(),
-            "application.externalLink.open" => scopedServices.GetRequiredService<ExternalLinkService>()
-                .Open(GetPayload<ExternalLinkOpenRequest>(command)),
-            "database.backup.create" => await scopedServices.GetRequiredService<DatabaseBackupService>()
-                .CreateAsync(cancellationToken),
-            "database.autoBackup.get" => await scopedServices.GetRequiredService<AutomaticBackupService>()
-                .GetStatusAsync(cancellationToken),
-            "database.autoBackup.save" => await scopedServices.GetRequiredService<AutomaticBackupService>()
-                .UpdateSettingsAsync(GetPayload<AutomaticBackupSettingsSaveRequest>(command), cancellationToken),
-            "database.autoBackup.chooseDirectory" => await scopedServices.GetRequiredService<AutomaticBackupService>()
-                .ChooseDirectoryAsync(cancellationToken),
             "database.status.get" => await scopedServices.GetRequiredService<SampleDataService>()
                 .GetStatusAsync(cancellationToken),
             "database.sample.create" => await scopedServices.GetRequiredService<SampleDataService>()
                 .CreateAsync(cancellationToken),
             "database.sample.remove" => await scopedServices.GetRequiredService<SampleDataService>()
                 .RemoveAsync(cancellationToken),
-            "database.restore.prepare" => await scopedServices.GetRequiredService<DatabaseMaintenanceService>()
-                .PrepareRestoreAsync(cancellationToken),
-            "database.reset.prepare" => await scopedServices.GetRequiredService<DatabaseMaintenanceService>()
-                .PrepareResetAsync(GetPayload<DatabaseResetRequest>(command), cancellationToken),
-            "application.close" => scopedServices.GetRequiredService<ApplicationLifetimeService>()
-                .RequestClose(),
             "task.export.markdown" => await scopedServices.GetRequiredService<TaskMarkdownExportService>()
                 .ExportAsync(GetPayload<TaskMarkdownExportRequest>(command), cancellationToken),
             "task.export.html" => await scopedServices.GetRequiredService<TaskMarkdownExportService>()

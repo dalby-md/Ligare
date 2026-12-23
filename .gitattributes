@@ -3,15 +3,13 @@
 # independent of machine settings where it matters.
 * text=auto
 
-# Windows-only scripts and installer files always use CRLF.
+# Keep PowerShell and Windows command files compatible with Windows editors.
 *.ps1 text eol=crlf
 *.psd1 text eol=crlf
 *.cmd text eol=crlf
 *.bat text eol=crlf
-*.iss text eol=crlf
 
 # Scripts that may run on Linux or macOS always use LF.
-*.sh text eol=lf
 *.py text eol=lf
 .githooks/* text eol=lf
 
@@ -20,14 +18,14 @@
 *.jpg binary
 *.ico binary
 *.xlsx binary
-*.msix binary
 *.exe binary
 
 # GitHub language statistics. Bundled third-party libraries are not counted,
 # so the repository shows its own languages (C#, then the app's JS and CSS).
-Okf-Todo/wwwroot/tinymce/** linguist-vendored
-Okf-Todo/wwwroot/toastui/** linguist-vendored
-Okf-Todo/wwwroot/codemirror/** linguist-vendored
-Okf-Todo/wwwroot/js/jquery.min.js linguist-vendored
-Okf-Todo/wwwroot/js/select2.min.js linguist-vendored
-Okf-Todo/wwwroot/css/select2.min.css linguist-vendored
+Ligare.Web/wwwroot/tinymce/** linguist-vendored
+Ligare.Web/wwwroot/toastui/** linguist-vendored
+Ligare.Web/wwwroot/codemirror/** linguist-vendored
+Ligare.Web/wwwroot/js/jquery.min.js linguist-vendored
+Ligare.Web/wwwroot/js/select2.min.js linguist-vendored
+Ligare.Web/wwwroot/css/select2.min.css linguist-vendored
+Ligare.Web/wwwroot/js/purify.min.js linguist-vendored

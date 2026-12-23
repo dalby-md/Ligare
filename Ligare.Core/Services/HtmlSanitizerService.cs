@@ -74,14 +74,20 @@ public sealed class HtmlSanitizerService
 
         sanitizer.FilterUrl += (_, args) =>
         {
-            if (args.Tag is not null
-                && string.Equals(args.Tag.TagName, "IMG", StringComparison.OrdinalIgnoreCase)
-                && (args.SanitizedUrl is null
-                    || !(args.SanitizedUrl.StartsWith("app://", StringComparison.OrdinalIgnoreCase)
-                        || IsWebImage(args.SanitizedUrl))))
+            if (args.SanitizedUrl is not { } url)
             {
-                args.SanitizedUrl = null;
+                return;
             }
+
+            var isImage = string.Equals(args.Tag?.TagName, "IMG", StringComparison.OrdinalIgnoreCase);
+            const string legacyPrefix = "app://image/";
+            if (isImage && url.StartsWith(legacyPrefix, StringComparison.OrdinalIgnoreCase))
+            {
+                url = "/api/images/" + url[legacyPrefix.Length..];
+            }
+
+            args.SanitizedUrl = isImage ? (IsWebImage(url) ? url : null)
+                : url.StartsWith("app:", StringComparison.OrdinalIgnoreCase) ? null : url;
         };
 
         return sanitizer;

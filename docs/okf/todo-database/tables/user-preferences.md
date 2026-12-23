@@ -1,21 +1,21 @@
 ---
 type: SQLite Table
 title: UserPreferences
-description: Stores user preferences, including workspace UI settings.
+description: Stores account settings, including the administrator preference for showing external sign-in guidance.
 resource: https://github.com/dalby-md/Ligare/blob/main/Ligare.Core/Data/AppDbContext.cs
 tags:
   - sqlite
   - todo
 generated:
   by: "process:compile-okf-context"
-  at: "2026-12-23T18:36:20Z"
+  at: "2026-12-23T21:47:36Z"
 ---
 
 # UserPreferences
 
 ## Purpose
 
-Stores user preferences, including workspace UI settings.
+Stores account settings, including the administrator preference for showing external sign-in guidance.
 
 ## Schema
 

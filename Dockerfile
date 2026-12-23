@@ -1,7 +1,7 @@
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
-COPY Ligare.slnx ./
+COPY Ligare.slnx Directory.Build.props ./
 COPY Ligare.Core/Ligare.Core.csproj Ligare.Core/
 COPY Ligare.Data.Sqlite/Ligare.Data.Sqlite.csproj Ligare.Data.Sqlite/
 COPY Ligare.Data.SqlServer/Ligare.Data.SqlServer.csproj Ligare.Data.SqlServer/
@@ -15,9 +15,10 @@ RUN dotnet publish Ligare.Web/Ligare.Web.csproj -c Release -o /app/publish --no-
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
 
-# Create non-root user and writable data directory
-RUN useradd -m -u 10001 ligare && mkdir -p /app/data && chown -R ligare:ligare /app
-COPY --from=build --chown=ligare:ligare /app/publish ./
+# The health check uses curl. Keep application files read-only for the service user.
+RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
+RUN useradd -m -u 10001 ligare && mkdir -p /app/data && chown ligare:ligare /app/data
+COPY --from=build /app/publish ./
 
 USER ligare
 ENV ASPNETCORE_URLS=http://+:8080

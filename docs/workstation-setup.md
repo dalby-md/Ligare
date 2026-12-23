@@ -4,7 +4,8 @@
 
 - **.NET 10 SDK** (`dotnet --version` >= `10.0`)
 - **Git**
-- Optional: **Docker** (for SQL Server / container testing) and **dotnet-ef** (`dotnet tool install --global dotnet-ef`) for generating database migrations.
+- **PowerShell** to generate EF Core migrations. The script restores the repository's [pinned `dotnet-ef` tool](../.config/dotnet-tools.json).
+- **Docker** is optional for testing with containers, including SQL Server and PostgreSQL.
 
 ## Run Locally
 
@@ -24,13 +25,23 @@ The [test guide](testing/ui-tests.md) covers Node.js, Microsoft Edge and interac
 dotnet test Ligare.slnx
 ```
 
-## Adding EF Core Migrations (Dual SQLite + SQL Server)
+## Adding EF Core migrations
 
-Whenever you change entities in `Ligare.Core`, generate matching migrations for both `Ligare.Data.Sqlite` and `Ligare.Data.SqlServer`:
+When the EF Core model changes the database schema, run [the migration script](../tools/add-migration.ps1) from the repository root in PowerShell. Choose a name that describes the change.
 
-```bash
-./tools/add-migration.sh YourMigrationName
+```powershell
+.\tools\add-migration.ps1 -Name AddTaskPriority
 ```
+
+The script restores the local tools and provider projects, then generates a migration and updates the model snapshot in each directory.
+
+| Database | Migration directory |
+| --- | --- |
+| SQLite | `Ligare.Data.Sqlite/Migrations` |
+| SQL Server | `Ligare.Data.SqlServer/Migrations` |
+| PostgreSQL | `Ligare.Data.Postgres/Migrations` |
+
+Review all three migrations and snapshots together. The script does not apply migrations to a database. If a command fails, the script stops and leaves any files already generated for review. Resolve partial changes before retrying.
 
 ## Configuring OAuth Locally (without committing secrets)
 
@@ -43,4 +54,4 @@ dotnet user-secrets set "Auth:Google:ClientId" "YOUR_CLIENT_ID" --project Ligare
 dotnet user-secrets set "Auth:Google:ClientSecret" "YOUR_CLIENT_SECRET" --project Ligare.Web
 ```
 
-See [DEPLOYMENT.md](DEPLOYMENT.md) for Google OAuth, Microsoft Entra ID, and SQL Server configuration details.
+See [DEPLOYMENT.md](DEPLOYMENT.md) for Google OAuth, Microsoft Entra ID, SQLite, SQL Server and PostgreSQL settings.

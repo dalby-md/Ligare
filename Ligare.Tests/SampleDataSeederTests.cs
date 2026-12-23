@@ -1,3 +1,4 @@
+using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Ligare.Core.Data;
@@ -68,6 +69,29 @@ public sealed class SampleDataSeederTests
             log.TaskLogType!.Code == TaskLogTypeCodes.PriorityChanged);
         Assert.Contains(deploymentCase.LogEntries, log =>
             log.TaskLogType!.Code == TaskLogTypeCodes.WaitingForCleared);
+
+        var pageLoadCase = await dbContext.TaskItems
+            .AsNoTracking()
+            .Include(task => task.Attachments)
+            .Include(task => task.WaitingTargets)
+            .SingleAsync(task => task.SourceReference == "Release #1721");
+        var failedLoad = Assert.Single(pageLoadCase.Attachments, file => file.FileName == "failed-page-load.log");
+        var workingLoad = Assert.Single(pageLoadCase.Attachments, file => file.FileName == "working-page-load.log");
+        Assert.Contains("GET /js/app.js 404", Encoding.UTF8.GetString(failedLoad.ContentBlob));
+        Assert.Contains("GET /js/app.js 200", Encoding.UTF8.GetString(workingLoad.ContentBlob));
+        Assert.NotNull(Assert.Single(pageLoadCase.WaitingTargets).ResolvedAt);
+
+        var browserCase = await dbContext.TaskItems
+            .AsNoTracking()
+            .Include(task => task.ChecklistItems)
+            .Include(task => task.WaitingTargets)
+            .SingleAsync(task => task.SourceReference == "Report #527");
+        Assert.Equal(2, browserCase.ChecklistItems.Count(item => item.IsCompleted));
+        Assert.Contains(browserCase.ChecklistItems, item =>
+            !item.IsCompleted && item.Text.Contains("Firefox", StringComparison.Ordinal));
+        var pendingCheck = Assert.Single(browserCase.WaitingTargets);
+        Assert.Null(pendingCheck.ResolvedAt);
+        Assert.Contains("Firefox", pendingCheck.Label);
 
         var orderingCase = await dbContext.TaskItems
             .AsNoTracking()

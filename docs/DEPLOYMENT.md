@@ -13,6 +13,12 @@ Run one instance of Ligare. The host must be able to start the ASP.NET Core appl
 
 Docker, external sign-in, PostgreSQL and SQL Server are optional.
 
+### Backups and recovery
+
+Schedule backups of the selected SQLite, SQL Server or PostgreSQL database and test a restore before upgrading. Preserve `data/preferences` under the application root even when the database runs elsewhere. If `Attachments__Storage=FileSystem`, include `Attachments__FileSystemRoot` (default `data/attachments`) in the same backup and restore it alongside the database. Keep these directories out of any deployment cleanup.
+
+**Export JSON** downloads selected workspace data. It omits attachment files and embedded images and cannot restore a database.
+
 ### Self-contained IIS example
 
 For a 32-bit Windows host, publish on your development machine from the repository root.
@@ -25,6 +31,10 @@ Deploy the contents of `Ligare.Web/bin/Release/net10.0/win-x86/publish/` to the 
 
 ## Quick Start (Docker)
 
+Choose one profile. SQLite needs no database credentials. For PostgreSQL, set `POSTGRES_PASSWORD`. For SQL Server, set `MSSQL_SA_PASSWORD`. Supply the value in your shell environment or in an untracked `.env` file beside `docker-compose.yml`.
+
+Use a unique password for a new database. For an existing volume, supply the database's current password before restarting Compose. Changing an environment variable alone does not reset a stored password. If you previously used the example credentials, change the password in the database and update the environment to match.
+
 ### Option A — SQLite (Personal or Small Team)
 ```bash
 docker compose --profile sqlite up -d --build
@@ -33,12 +43,12 @@ Open `http://localhost:8080` and create the initial System Admin account.
 
 ### Option B — PostgreSQL
 ```bash
-POSTGRES_PASSWORD='YourStrong!Passw0rd' docker compose --profile postgres up -d --build
+docker compose --profile postgres up -d --build
 ```
 
 ### Option C — SQL Server (MSSQL)
 ```bash
-MSSQL_SA_PASSWORD='YourStrong!Passw0rd' docker compose --profile mssql up -d --build
+docker compose --profile mssql up -d --build
 ```
 
 ## Running Locally from Source (.NET 10 SDK)
@@ -107,8 +117,8 @@ For local user secrets, start the app in the Development environment with `ASPNE
 | :--- | :--- | :--- |
 | `Deployment__Mode` | `Personal` \| `MultiUser` | `Personal` enforces single-owner mode and hides workspace/team UI. |
 | `Database__Provider` | `Sqlite` \| `Postgres` \| `SqlServer` | Selects the EF Core database provider and migration assembly. |
-| `Database__ConnectionString` | Connection string | SQLite file path, PostgreSQL connection string, or MSSQL connection string. |
-| `Database__AutoMigrateOnStartup` | `true` \| `false` | Set `false` for DBA-managed MSSQL deployments using `dotnet ef migrations bundle`. |
+| `Database__ConnectionString` | Connection string | SQLite file path, PostgreSQL connection string, or SQL Server connection string. |
+| `Database__AutoMigrateOnStartup` | `true` \| `false` | Defaults to `true`. Set `false` if you apply migrations separately. Use the migrations for the configured provider (SQLite, SQL Server or PostgreSQL). |
 | `Attachments__Storage` | `Database` \| `FileSystem` | Stores attachments in DB blobs (default) or on disk under `Attachments__FileSystemRoot`. |
 | `Auth__RegistrationMode` | `SingleUser` \| `InviteOnly` \| `Open` | Controls who can register after the initial admin account is created. |
 | `Auth__EnableLocalLogin` | `true` \| `false` | Enables email/password sign-in. |
@@ -122,10 +132,10 @@ For local user secrets, start the app in the Development environment with `ASPNE
 2. Create a Personal Access Token (`read,write` or `read`).
 3. Configure your MCP client to connect to the Streamable HTTP endpoint:
    - **URL:** `https://<your-host>/mcp`
-   - **Header:** `Authorization: Bearer <your-okf_pat-token>`
+   - **Header:** `Authorization: Bearer <your-token>`
 4. OKF schema & lifecycle docs are exposed as MCP Resources (`okf://todo/index.md`) and at `GET /api/okf/index.md`.
 
-## Windows Server / IIS + Existing MSSQL
+## Windows Server / IIS + Existing SQL Server
 
 1. Install the **.NET 10 ASP.NET Core Hosting Bundle**.
 2. Publish: `dotnet publish Ligare.Web/Ligare.Web.csproj -c Release -o C:\inetpub\ligare`.

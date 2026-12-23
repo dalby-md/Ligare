@@ -1,21 +1,21 @@
 ---
 type: SQLite Table
 title: AspNetUsers
-description: Stores Identity accounts, sign-in state and the last selected workspace.
+description: Stores Identity accounts, sign-in state and the last login time.
 resource: https://github.com/dalby-md/Ligare/blob/main/Ligare.Core/Data/AppDbContext.cs
 tags:
   - sqlite
   - todo
 generated:
   by: "process:compile-okf-context"
-  at: "2026-12-23T18:36:20Z"
+  at: "2026-12-23T21:47:36Z"
 ---
 
 # AspNetUsers
 
 ## Purpose
 
-Stores Identity accounts, sign-in state and the last selected workspace.
+Stores Identity accounts, sign-in state and the last login time.
 
 ## Schema
 

@@ -2698,32 +2698,6 @@ body.is-resizing-editor * {
   grid-auto-columns: minmax(72px, auto);
 }
 
-.preferences-retention-control {
-  grid-auto-columns: minmax(58px, auto);
-}
-
-.auto-backup-folder-row {
-  align-items: flex-start;
-}
-
-.auto-backup-directory-path {
-  font-family: "Cascadia Code", Consolas, monospace;
-  font-size: 0.74rem;
-  overflow-wrap: anywhere;
-  word-break: break-word;
-}
-
-.auto-backup-folder-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 8px;
-}
-
-.auto-backup-folder-actions button[hidden] {
-  display: none;
-}
-
 .preference-status.is-warning {
   color: #9a3412;
   font-weight: 500;
@@ -2866,12 +2840,6 @@ body.is-resizing-editor * {
   display: none;
 }
 
-.database-subsection-heading:first-of-type {
-  margin-top: 4px;
-  padding-top: 12px;
-  border-top: 0;
-}
-
 .database-summary {
   margin: 8px 0 2px;
   padding: 10px 12px;
@@ -2886,26 +2854,6 @@ body.is-resizing-editor * {
   display: none;
 }
 
-.database-danger-zone {
-  margin-top: 28px;
-  padding: 0 16px 16px;
-  border: 1px solid #e5bbb4;
-  border-radius: 8px;
-  background: #fff8f6;
-}
-
-.database-danger-zone .database-subsection-heading {
-  margin-top: 0;
-  padding-top: 16px;
-  border-top: 0;
-}
-
-.database-danger-zone .database-subsection-heading h4,
-.database-danger-note {
-  color: #823329;
-}
-
-.database-danger-actions,
 .first-run-actions {
   display: flex;
   flex-wrap: wrap;
@@ -2914,9 +2862,6 @@ body.is-resizing-editor * {
 
 .preference-row-action {
   align-items: center;
-}
-
-.preference-row-action {
   display: inline-flex;
   gap: 7px;
 }
@@ -2946,79 +2891,6 @@ body.is-resizing-editor * {
   .button-spinner {
     animation: none;
   }
-}
-
-.database-danger-note {
-  margin: 12px 0 0;
-  font-size: 0.76rem;
-  line-height: 1.45;
-}
-
-.database-reset-dialog,
-.database-restart-dialog {
-  width: min(620px, 100%);
-  max-height: calc(100dvh - 40px);
-  overflow-y: auto;
-}
-
-.database-reset-warning {
-  display: grid;
-  gap: 7px;
-  padding: 14px;
-  border: 1px solid #e5bbb4;
-  border-left: 4px solid #b42318;
-  border-radius: 7px;
-  color: #6f2b23;
-  background: #fff4f1;
-}
-
-.database-reset-warning p,
-.database-restart-dialog > p {
-  margin: 0;
-  line-height: 1.5;
-}
-
-.danger-confirm-button {
-  color: #ffffff;
-  background: #b42318;
-}
-
-.danger-confirm-button:hover:not(:disabled) {
-  background: #92261d;
-}
-
-.database-operation-details {
-  display: grid;
-  gap: 8px;
-  margin: 0;
-}
-
-.database-operation-details > div {
-  display: grid;
-  gap: 2px;
-  padding: 10px 12px;
-  border: 1px solid #dfe4e8;
-  border-radius: 7px;
-  background: #f8fafb;
-}
-
-.database-operation-details dt {
-  color: #65717d;
-  font-size: 0.72rem;
-  font-weight: 600;
-  text-transform: uppercase;
-}
-
-.database-operation-details dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-  color: #26333c;
-  font-size: 0.78rem;
-}
-
-.database-restart-note {
-  color: #53606c;
-  font-size: 0.78rem;
 }
 
 .first-run-overlay {

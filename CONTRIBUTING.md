@@ -16,7 +16,7 @@ Keep [minimal hosting](docs/adr-0004-minimal-hosting.md) a design requirement. T
 3. Keep changes clean and focused:
    - Domain logic, entities, and MCP tools belong in `Ligare.Core`.
    - Web endpoints, auth, workspace polling, and static `wwwroot` UI belong in `Ligare.Web`.
-   - Any EF Core schema change must include migrations for **both** `Ligare.Data.Sqlite` and `Ligare.Data.SqlServer` (`./tools/add-migration.sh <Name>`).
+   - For every EF Core schema change, run `.\tools\add-migration.ps1 -Name <Name>` from the repository root in PowerShell. Review and include the [migrations and snapshots](docs/workstation-setup.md#adding-ef-core-migrations) for SQLite, SQL Server and PostgreSQL.
 4. Never commit secrets (`ClientSecret`, SQL passwords, PATs) or runtime SQLite `.db` files. Use `dotnet user-secrets` locally.
 
 See [docs/workstation-setup.md](docs/workstation-setup.md) and [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for setup details.

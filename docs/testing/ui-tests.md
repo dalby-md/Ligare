@@ -32,7 +32,7 @@ The MCP tests deliberately try a read-only write, a missing task, an invalid loo
 | Registration, sign-in and workspace access | Personal and invite-only policies, CSRF, tenant isolation, roles and last-owner protection | Sign in and out, invalid password, switch workspaces and accept a viewer invitation in a second browser context |
 | Task lists and triage | List ordering, moving, undo, deletion, filters, Unicode search and deadlines across time zones | Create and assign lists, search, priority filtering and keyboard shortcuts |
 | Task lifecycle | Waiting targets, completion, cancellation, reopening, star, trash, restore and permanent deletion | Confirm waiting, complete, reopen, restore, bulk operations and undo |
-| Task detail | Lookup validation, tags, comments, relationships, attachments, images and HTML sanitization | Checklists, comments, attachment download, unsaved edits and JSON export |
+| Task detail | Lookup validation, tags, comments, relationships, attachments, images and HTML sanitization | Checklists, comments, attachment downloads, unsaved edits, Markdown and JSON exports, and backup guidance |
 | Editors and help | Markdown preservation, image URLs and published help content | HTML, Markdown and WYSIWYG round trips, tables, Danish text, uploaded images and the help dialog |
 | Minimal hosting | JSON-only MCP replies, empty notification acknowledgements and isolated workspace revisions | A remote write refreshes the task list while the editor keeps an unsaved title |
 | MCP and OKF | Authenticated HTTP calls to every advertised tool, invalid requests, read-only token, OKF index and revocation via the bridge | Create a scoped token and check the displayed endpoint |
@@ -42,10 +42,10 @@ The service tests in `Ligare.Tests` use a workspace-scoped in-memory SQLite fixt
 
 ## CI and release checks
 
-The CI workflow runs the .NET suite on Ubuntu and Windows, runs Edge on Windows and calls the OKF workflow to compare the bundle with a migrated database. The OKF job also proves that a broken link and a changed column fail validation.
+CI validates the Compose configuration for SQLite, SQL Server and PostgreSQL. It runs the .NET suite on Ubuntu and Windows, runs Edge on Windows and calls the OKF workflow to compare the bundle with a migrated database. The OKF job also proves that a broken link and a changed column fail validation.
 
 After those jobs pass, CI publishes the web app, checks that runtime data was excluded, starts it with a disposable database and requests readiness, login, JavaScript and help. Successful main builds upload a framework-dependent `Ligare.Web` artifact. Deployment requires a separate target.
 
 ## Limits
 
-The OKF-Todo desktop installer, Photino and stdio tests have no direct web equivalent. The browser suite covers selected workflows. Live external sign-in, provider-specific IIS settings, filesystem attachment storage and live PostgreSQL and SQL Server instances are outside these automated checks.
+The browser suite uses SQLite and local sign-in. Verify external sign-in, host-specific IIS settings, filesystem attachment storage and live PostgreSQL or SQL Server deployments separately.

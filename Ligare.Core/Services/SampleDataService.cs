@@ -33,7 +33,7 @@ public sealed class SampleDataService(
         if (await dbContext.TaskItems.AnyAsync(cancellationToken))
         {
             throw new ValidationException(
-                "Sample data can only be added when the database has no tasks.",
+                "You can add sample data only to an empty workspace.",
                 "database");
         }
 

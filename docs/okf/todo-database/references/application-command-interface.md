@@ -9,7 +9,7 @@ tags:
   - commands
 generated:
   by: "process:compile-okf-context"
-  at: "2026-12-23T18:36:20Z"
+  at: "2026-12-23T21:47:36Z"
 ---
 
 # Task Application Command Interface
@@ -57,7 +57,7 @@ Supported task mutation commands include:
 - `task.attachment.list`, `task.attachment.get`, `task.attachment.create`, and `task.attachment.delete`
 - `taskList.list`, `taskList.create`, `taskList.rename`, `taskList.reorder`, `taskList.delete`, `taskList.moveTasks`, and `taskList.undoMove`
 
-Use `task.timeline.get` to verify the resulting automatic history entries. MCP also exposes task and list operations over stdio; deleting a populated list requires a destination for its tasks, and the final list cannot be deleted.
+Use `task.timeline.get` to verify the history entries. MCP clients can also manage tasks and lists through Streamable HTTP at `/mcp`. When deleting a populated list, choose a destination for its tasks. Every workspace must retain at least one list.
 
 ## Required list ownership and resolution
 
@@ -67,19 +67,19 @@ Every task has a required `taskListId`. Discover concrete lists with:
 {"messageId":"lists-1","type":"taskList.list","payload":{}}
 ```
 
-Task creation accepts optional `taskListId` and optional `contextTaskId`. Task update accepts optional `taskListId`; when omitted, the existing task supplies its own context and remains in its current list. All application, MCP, and OKF-guided database writers must use this exact resolution precedence:
+When creating a task, you can supply `taskListId` or `contextTaskId`. When updating a task, omit `taskListId` to keep the current list. Ligare resolves the list in this order.
 
 1. Use an explicit list reference when supplied.
 2. Otherwise infer the list from available task context, such as the existing, source, related, or parent task.
 3. Otherwise use the list currently named `Default list`, when present.
 4. Otherwise use the first list ordered by `SortOrder`, then `Id`.
-5. If no list exists, transactionally insert `Default list` with `SortOrder` 10 and current UTC `CreatedAt` and `UpdatedAt` values, then use its generated ID.
+5. If the workspace has no lists, Ligare creates `Default list` and uses its ID.
 
-For direct SQLite work, resolve and store the concrete `TaskLists.Id` in `TaskItems.TaskListId` inside the same transaction as the task write. `All lists` is a synthetic scope and must never be inserted into `TaskLists`.
+Use a list ID from `taskList.list`. The browser combines results from multiple lists in **All lists**, which has no ID of its own.
 
 ## Core task command contracts
 
-The following payloads are sufficient for a harness that has only this installed OKF bundle and access to the installed command adapter. JSON property names use camel case.
+Send these JSON examples to `POST /api/bridge` with the authentication headers described above. Replace sample IDs with values from the selected workspace. JSON property names use camel case.
 
 Create a task with `task.create`:
 
@@ -219,7 +219,7 @@ Add an attachment with `task.attachment.create` after `task.create` returns the 
 }
 ```
 
-`base64Data` contains the complete file content. The application normalizes the file name, rejects invalid Base64 and files larger than 25 MB, calculates the byte length and SHA-256 hash, stores the content as a SQLite BLOB, updates the task timestamp, and creates an `ATTACHMENT_ADDED` history entry. The response payload contains the updated attachment list.
+`base64Data` contains the complete file content. The application normalizes the file name, rejects invalid Base64 and files larger than 25 MB, calculates the byte length and SHA-256 hash, stores the content in the database or the configured attachment directory, updates the task timestamp, and creates an `ATTACHMENT_ADDED` history entry. The response payload contains the updated attachment list.
 
 Related commands use these payloads:
 
@@ -231,11 +231,9 @@ Related commands use these payloads:
 
 The get response includes `fileName`, `contentType`, and `base64Data`.
 
-## Direct SQLite capability and boundary
+## Workspace access
 
-A harness that is separately granted write access to the SQLite database can use the linked table documents to construct direct inserts and updates, including BLOB rows in `TaskAttachments`. OKF is documentation and cannot prohibit those writes.
-
-Direct SQL is not equivalent to an application command. It bypasses filename normalization, file-size validation, automatic hashes unless the harness calculates them, task timestamp coordination, lifecycle services, and automatic history. Use a transaction, enable SQLite foreign keys, and restrict direct writes to disposable or explicitly approved databases. Prefer the application command adapter for normal task and attachment mutations.
+Use the authenticated `/api/bridge` endpoint or MCP tools at `/mcp` for task changes. Ligare checks workspace access, validates the change and records task history. Direct database writes bypass those checks and can leave attachment files and history out of sync.
 
 ## Sources
 

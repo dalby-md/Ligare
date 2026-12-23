@@ -1,14 +1,14 @@
 ---
 type: SQLite Database
 title: Ligare SQLite Database
-description: Describes the local SQLite database and its ownership boundary.
+description: Describes how the Ligare server stores workspaces in SQLite.
 resource: https://github.com/dalby-md/Ligare/blob/main/Ligare.Data.Sqlite/SqliteDatabaseExtensions.cs
 tags:
   - sqlite
   - todo
 generated:
   by: "process:compile-okf-context"
-  at: "2026-12-23T18:36:20Z"
+  at: "2026-12-23T21:47:36Z"
 ---
 
 # Ligare SQLite Database

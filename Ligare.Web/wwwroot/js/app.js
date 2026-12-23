@@ -258,7 +258,6 @@
   }
   let hasLoadedDatabaseStatus = false
   let hasSkippedFirstRunPrompt = false
-  let pendingDatabaseResetMode = null
   let taskTransitionReveal = null
   let taskTransitionRevealTimer = null
   let isTaskSelectionMode = false
@@ -295,20 +294,8 @@
     return `${Date.now()}-${Math.random().toString(16).slice(2)}`
   }
 
-  function sendNativeMessage(message) {
-    const serializedMessage = JSON.stringify(message)
-
-    if (window.external && typeof window.external.sendMessage === 'function') {
-      window.external.sendMessage(serializedMessage)
-      return
-    }
-
-    if (window.chrome && window.chrome.webview) {
-      window.chrome.webview.postMessage(serializedMessage)
-      return
-    }
-
-    throw new Error('Photino message bridge is unavailable.')
+  function sendWorkspaceMessage(message) {
+    window.ligareBridge.sendMessage(JSON.stringify(message))
   }
 
   // <body data-app-idle="true"> means that no bridge request, task load, list reload, save
@@ -362,10 +349,7 @@
 
   function sendBridgeMessageNow(type, payload) {
     const messageId = createMessageId()
-    const timeoutMs = type === 'database.backup.create'
-      || type === 'database.restore.prepare'
-      || type === 'database.reset.prepare'
-      || type === 'database.sample.create'
+    const timeoutMs = type === 'database.sample.create'
       || type === 'database.sample.remove'
       ? null
       : type === 'image.create' || type === 'image.get'
@@ -396,7 +380,7 @@
       })
 
       try {
-        sendNativeMessage({
+        sendWorkspaceMessage({
           messageId,
           type,
           payload
@@ -439,23 +423,7 @@
   }
 
   function initializeBridgeReceiver() {
-    try {
-      if (window.external && typeof window.external.receiveMessage === 'function') {
-        window.external.receiveMessage(receiveBridgeMessage)
-      }
-    } catch (error) {
-      setStatus(error.message || 'Could not register Photino bridge receiver', 'error')
-    }
-
-    try {
-      if (window.chrome && window.chrome.webview) {
-        window.chrome.webview.addEventListener('message', function (event) {
-          receiveBridgeMessage(event.data)
-        })
-      }
-    } catch (error) {
-      setStatus(error.message || 'Could not register WebView bridge receiver', 'error')
-    }
+    window.ligareBridge.receiveMessage(receiveBridgeMessage)
   }
 
   function encodeText(value) {
@@ -795,7 +763,6 @@
 
     const image = await sendBridgeMessage('image.create', {
       taskId: currentTask.id,
-      issueId: null,
       filename: imageBlob.name || null,
       mimeType: imageBlob.type,
       base64Data: await readBlobAsBase64(imageBlob),
@@ -813,31 +780,6 @@
 
   function getEditorDisplayBody(body) {
     return body || ''
-  }
-
-  function getPersistedEditorBody() {
-    const modeCode = $('#editor-mode').val().toString()
-    const body = modeCode === 'MARKDOWN'
-      ? window.Editor.getMarkdown()
-      : window.Editor.getHtml()
-
-    if (modeCode === 'MARKDOWN' || !body) {
-      return body
-    }
-
-    const template = document.createElement('template')
-    template.innerHTML = body
-    template.content.querySelectorAll('img').forEach(function (image) {
-      const stableSrc = image.getAttribute('data-app-src')
-      if (!stableSrc) {
-        return
-      }
-
-      image.setAttribute('src', stableSrc)
-      image.removeAttribute('data-app-src')
-    })
-
-    return template.innerHTML
   }
 
   function setFieldInvalid(selector, isInvalid) {
@@ -2026,79 +1968,9 @@ dotnet user-secrets set "Auth:EntraId:ClientSecret" "YOUR_CLIENT_SECRET" --proje
                 </section>
 
                 <section class="preferences-page preferences-database-page" data-preference-panel="database" aria-labelledby="preferences-database-title" hidden>
-                  <h4 id="preferences-database-title">Protect and manage your data</h4>
-                  <p class="preferences-page-intro">Configure automatic backups, save or restore a database file, or replace the entire database.</p>
-
-                  <div class="preferences-subsection-heading database-subsection-heading">
-                    <h4>Automatic backups</h4>
-                    <p>Ligare saves one dated backup on each active day and updates a latest backup (ligare-latest.db) when you close the app after changes. Local folders, OneDrive, and network folders are safe backup destinations.</p>
-                  </div>
-                  <label class="preference-row preference-toggle-row" for="auto-backup-enabled">
-                    <span class="preference-row-copy">
-                      <strong>Automatic backups</strong>
-                      <span>Save one dated backup per active day and update ligare-latest.db on close when tasks change.</span>
-                    </span>
-                    <input id="auto-backup-enabled" type="checkbox" role="switch" checked>
-                  </label>
-                  <div class="preference-row">
-                    <div class="preference-row-copy">
-                      <strong>Daily backups to keep</strong>
-                      <span>Older daily backups are removed automatically. Manual backups and ligare-latest.db stay untouched.</span>
-                    </div>
-                    <div class="preferences-segmented-control preferences-retention-control" data-preference-select="auto-backup-retention" role="group" aria-label="Daily backups to keep">
-                      <button class="preference-choice" type="button" data-value="7" aria-pressed="false">7</button>
-                      <button class="preference-choice is-selected" type="button" data-value="14" aria-pressed="true">14</button>
-                      <button class="preference-choice" type="button" data-value="30" aria-pressed="false">30</button>
-                    </div>
-                    <select id="auto-backup-retention" class="sr-only preference-native-control" aria-hidden="true" tabindex="-1">
-                      <option value="7">7</option>
-                      <option value="14" selected>14</option>
-                      <option value="30">30</option>
-                    </select>
-                  </div>
-                  <div class="preference-row auto-backup-folder-row">
-                    <div class="preference-row-copy">
-                      <strong>Backup folder</strong>
-                      <span id="auto-backup-directory" class="auto-backup-directory-path"></span>
-                    </div>
-                    <div class="auto-backup-folder-actions">
-                      <button id="auto-backup-reset-folder-button" class="secondary-button" type="button" hidden>Use default folder</button>
-                      <button id="auto-backup-choose-folder-button" class="secondary-button" type="button">Change folder</button>
-                    </div>
-                  </div>
-                  <p id="auto-backup-status" class="settings-help preference-status" role="status" aria-live="polite"></p>
-
-                  <div class="preferences-subsection-heading database-subsection-heading">
-                    <h4>Manual backup and restore</h4>
-                    <p>A safety backup is created automatically before a restore is applied.</p>
-                  </div>
-                  <button id="backup-database-button" class="preference-action-row" type="button">
-                    <span class="preference-row-copy">
-                      <strong>Create backup</strong>
-                      <span>Choose where to save a validated copy of the current database.</span>
-                    </span>
-                    <span class="preference-row-action">Back up</span>
-                  </button>
-                  <button id="restore-database-button" class="preference-action-row" type="button">
-                    <span class="preference-row-copy">
-                      <strong>Restore from a file</strong>
-                      <span>Select a valid SQLite database. Its original filename does not matter and the selected file stays unchanged.</span>
-                    </span>
-                    <span class="preference-row-action">Restore</span>
-                  </button>
-                  <p id="backup-database-status" class="settings-help preference-status" role="status" aria-live="polite"></p>
-
-                  <div class="database-danger-zone">
-                    <div class="preferences-subsection-heading database-subsection-heading">
-                      <h4>Danger zone</h4>
-                      <p>Resetting permanently replaces the entire database. Every task, attachment, comment, list, lookup customization, and history entry is removed. Window, layout, and appearance preferences stay unchanged.</p>
-                    </div>
-                    <div class="database-danger-actions">
-                      <button id="reset-empty-database-button" class="secondary-button danger-button" type="button">Reset to empty</button>
-                      <button id="reset-sample-database-button" class="secondary-button danger-button" type="button">Reset with sample data</button>
-                    </div>
-                    <p class="database-danger-note">This is not the way to remove sample tasks. Open <strong>Sample data</strong> in Settings and use <strong>Remove sample data</strong> to preserve your own work.</p>
-                  </div>
+                  <h4 id="preferences-database-title">Workspace exports and backups</h4>
+                  <p class="preferences-page-intro">Use <strong>Export JSON</strong> in the top bar to download lists and task details from the current workspace, including comments and checklists.</p>
+                  <p>Exports omit attachment files and embedded images. Ask your server administrator about backups and recovery.</p>
                 </section>
 
                 <section class="preferences-page preferences-sample-data-page" data-preference-panel="sample-data" aria-labelledby="preferences-sample-data-title" hidden>
@@ -2125,51 +1997,6 @@ dotnet user-secrets set "Auth:EntraId:ClientSecret" "YOUR_CLIENT_SECRET" --proje
                   <p id="sample-data-status" class="settings-help preference-status" role="status" aria-live="polite"></p>
                 </section>
               </div>
-            </div>
-          </section>
-        </div>
-
-        <div id="database-reset-overlay" class="modal-overlay" hidden>
-          <section class="settings-dialog database-reset-dialog" role="dialog" aria-modal="true" aria-labelledby="database-reset-title" aria-describedby="database-reset-warning">
-            <header class="settings-header">
-              <div>
-                <p class="eyebrow">Permanent database replacement</p>
-                <h2 id="database-reset-title">Reset the entire database?</h2>
-              </div>
-            </header>
-            <div class="database-reset-warning" id="database-reset-warning">
-              <strong>This cannot be undone from inside Ligare.</strong>
-              <p id="database-reset-scope"></p>
-              <p>A dated safety backup will be created, but you should still make your own backup before continuing.</p>
-            </div>
-            <label class="settings-field" for="database-reset-confirmation">
-              <span>Type <strong>RESET DATABASE</strong> to confirm</span>
-              <input id="database-reset-confirmation" type="text" autocomplete="off" spellcheck="false">
-            </label>
-            <p id="database-reset-error" class="form-error" hidden></p>
-            <div class="modal-actions">
-              <button id="database-reset-cancel-button" class="secondary-button" type="button">Cancel</button>
-              <button id="database-reset-confirm-button" class="danger-confirm-button" type="button" disabled>Reset database</button>
-            </div>
-          </section>
-        </div>
-
-        <div id="database-restart-overlay" class="modal-overlay" hidden>
-          <section class="settings-dialog database-restart-dialog" role="dialog" aria-modal="true" aria-labelledby="database-restart-title">
-            <header class="settings-header">
-              <div>
-                <p class="eyebrow">Database ready</p>
-                <h2 id="database-restart-title">Restart Ligare to finish</h2>
-              </div>
-            </header>
-            <p id="database-restart-message"></p>
-            <dl class="database-operation-details">
-              <div><dt>Managed database</dt><dd id="database-restart-target"></dd></div>
-              <div><dt>Safety backup</dt><dd id="database-restart-backup"></dd></div>
-            </dl>
-            <p class="database-restart-note">Close the app now. The prepared database will replace the current <strong>ligare.db</strong> safely at the next start.</p>
-            <div class="modal-actions">
-              <button id="database-close-application-button" type="button">Close Ligare</button>
             </div>
           </section>
         </div>
@@ -3650,10 +3477,7 @@ dotnet user-secrets set "Auth:EntraId:ClientSecret" "YOUR_CLIENT_SECRET" --proje
       setTaskExportBusy(true, 'export')
 
       const result = await sendBridgeMessage('task.export.markdown', getTaskExportRequest())
-      if (result.cancelled) {
-        setStatus('Export cancelled', 'ready')
-        return
-      }
+      downloadFile(result.fileName, new Blob([result.markdown], { type: 'text/markdown;charset=utf-8' }))
 
       closeTaskExportDialog()
       setStatus(
@@ -3672,7 +3496,7 @@ dotnet user-secrets set "Auth:EntraId:ClientSecret" "YOUR_CLIENT_SECRET" --proje
     if (!navigator.clipboard
         || typeof navigator.clipboard.write !== 'function'
         || typeof window.ClipboardItem !== 'function') {
-      throw new Error('HTML clipboard access is unavailable in this WebView.')
+      throw new Error('HTML clipboard access is unavailable in this browser.')
     }
 
     await navigator.clipboard.write([
@@ -3989,10 +3813,14 @@ dotnet user-secrets set "Auth:EntraId:ClientSecret" "YOUR_CLIENT_SECRET" --proje
   async function downloadAttachment(attachmentId) {
     const item = await sendBridgeMessage('task.attachment.get', { attachmentId })
     const bytes = Uint8Array.from(atob(item.base64Data), function (character) { return character.charCodeAt(0) })
-    const url = URL.createObjectURL(new Blob([bytes], { type: item.contentType }))
+    downloadFile(item.fileName, new Blob([bytes], { type: item.contentType }))
+  }
+
+  function downloadFile(fileName, blob) {
+    const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
-    link.download = item.fileName
+    link.download = fileName
     link.click()
     window.setTimeout(function () { URL.revokeObjectURL(url) }, 1000)
   }
@@ -4083,34 +3911,6 @@ dotnet user-secrets set "Auth:EntraId:ClientSecret" "YOUR_CLIENT_SECRET" --proje
     renderLookupSettings()
   }
 
-  async function backupDatabase() {
-    const $button = $('#backup-database-button')
-    const $buttonAction = $button.find('.preference-row-action')
-    const $backupStatus = $('#backup-database-status')
-    $button.prop('disabled', true)
-    $buttonAction.text('Backing up...')
-    $backupStatus.text('')
-
-    try {
-      const result = await sendBridgeMessage('database.backup.create', {})
-      if (result.cancelled) {
-        $backupStatus.text('Backup cancelled.')
-        setStatus('Backup cancelled', 'ready')
-        return
-      }
-
-      const fileName = String(result.filePath || '').split(/[\\/]/).pop()
-      $backupStatus.text(fileName ? `Saved ${fileName}.` : 'Backup saved.')
-      setStatus(fileName ? `Backup saved: ${fileName}` : 'Backup saved', 'saved')
-    } catch (error) {
-      $backupStatus.text(getErrorMessage(error, 'Could not back up database'))
-      throw error
-    } finally {
-      $button.prop('disabled', false)
-      $buttonAction.text('Back up')
-    }
-  }
-
   function formatDatabaseCount(value, singular, plural) {
     const count = Number(value) || 0
     return `${count} ${count === 1 ? singular : (plural || `${singular}s`)}`
@@ -4123,8 +3923,8 @@ dotnet user-secrets set "Auth:EntraId:ClientSecret" "YOUR_CLIENT_SECRET" --proje
     const summary = sampleTaskCount > 0
       ? `${formatDatabaseCount(sampleTaskCount, 'sample task')} and ${formatDatabaseCount(personalTaskCount, 'personal task')}.`
       : totalTaskCount === 0
-        ? 'Your database has no tasks. You can start clean or add sample data to explore.'
-        : `${formatDatabaseCount(totalTaskCount, 'task')}. No sample data is installed. Sample data can be added only when the database has no tasks.`
+        ? 'This workspace has no tasks. You can start clean or add sample data to explore.'
+        : `${formatDatabaseCount(totalTaskCount, 'task')}. No sample data is installed. Sample data can be added only when the workspace has no tasks.`
 
     $('#database-sample-summary').text(summary)
     $('#add-sample-data-button').prop('hidden', totalTaskCount !== 0)
@@ -4136,110 +3936,6 @@ dotnet user-secrets set "Auth:EntraId:ClientSecret" "YOUR_CLIENT_SECRET" --proje
     hasLoadedDatabaseStatus = true
     renderDatabaseStatus()
     return databaseStatus
-  }
-
-  function renderAutomaticBackupStatus(status, feedbackMessage) {
-    if (!status) {
-      return
-    }
-
-    const enabled = status.enabled !== false
-    const retention = String(status.retentionCount || 14)
-    $('#auto-backup-enabled').prop('checked', enabled)
-    $('#auto-backup-retention').val(retention).prop('disabled', !enabled)
-    $('#auto-backup-directory').text(status.effectiveDirectory || '')
-    $('#auto-backup-reset-folder-button').prop('hidden', !status.isCustomDirectory)
-    syncPreferenceChoiceGroup('auto-backup-retention')
-
-    const $statusLine = $('#auto-backup-status')
-    $statusLine.removeClass('is-warning')
-
-    if (feedbackMessage) {
-      $statusLine.text(feedbackMessage)
-      return
-    }
-
-    if (status.lastError) {
-      $statusLine.addClass('is-warning').text(status.lastError)
-      return
-    }
-
-    if (!enabled) {
-      $statusLine.text('Automatic backups are turned off.')
-      return
-    }
-
-    if (status.lastBackupAtUtc) {
-      const formattedTime = formatDateTime(status.lastBackupAtUtc)
-      const fileLabel = status.lastBackupFileName ? ` (${status.lastBackupFileName})` : ''
-      $statusLine.text(`Last automatic backup: ${formattedTime}${fileLabel}.`)
-      return
-    }
-
-    $statusLine.text('Automatic backups are active. Daily backups are saved once your database contains tasks.')
-  }
-
-  async function loadAutomaticBackupStatus() {
-    const status = await sendBridgeMessage('database.autoBackup.get', {})
-    renderAutomaticBackupStatus(status)
-    return status
-  }
-
-  async function saveAutomaticBackupSettings(patch, statusMessage) {
-    const payload = {
-      enabled: Object.prototype.hasOwnProperty.call(patch, 'enabled')
-        ? Boolean(patch.enabled)
-        : $('#auto-backup-enabled').prop('checked'),
-      retentionCount: Object.prototype.hasOwnProperty.call(patch, 'retentionCount')
-        ? Number(patch.retentionCount)
-        : Number($('#auto-backup-retention').val()) || 14,
-      resetToDefaultDirectory: patch.resetToDefaultDirectory === true
-    }
-
-    $('#auto-backup-enabled, #auto-backup-retention, #auto-backup-choose-folder-button, #auto-backup-reset-folder-button')
-      .prop('disabled', true)
-    syncPreferenceChoiceGroup('auto-backup-retention')
-
-    try {
-      const status = await sendBridgeMessage('database.autoBackup.save', payload)
-      renderAutomaticBackupStatus(status)
-      setStatus(statusMessage || 'Automatic backup settings saved', 'saved')
-    } catch (error) {
-      const message = getErrorMessage(error, 'Could not save automatic backup settings')
-      $('#auto-backup-status').addClass('is-warning').text(message)
-      setStatus(message, 'error')
-    } finally {
-      $('#auto-backup-enabled, #auto-backup-choose-folder-button, #auto-backup-reset-folder-button')
-        .prop('disabled', false)
-      $('#auto-backup-retention').prop('disabled', !$('#auto-backup-enabled').prop('checked'))
-      syncPreferenceChoiceGroup('auto-backup-retention')
-    }
-  }
-
-  async function chooseAutomaticBackupFolder() {
-    const $chooseButton = $('#auto-backup-choose-folder-button')
-    const $resetButton = $('#auto-backup-reset-folder-button')
-    $chooseButton.prop('disabled', true).text('Choosing...')
-    $resetButton.prop('disabled', true)
-
-    try {
-      const status = await sendBridgeMessage('database.autoBackup.chooseDirectory', {})
-      if (status.cancelled) {
-        renderAutomaticBackupStatus(status, 'Folder selection cancelled.')
-        setStatus('Folder selection cancelled', 'ready')
-        return
-      }
-
-      renderAutomaticBackupStatus(status)
-      setStatus('Automatic backup folder updated', 'saved')
-    } catch (error) {
-      const message = getErrorMessage(error, 'Could not change automatic backup folder')
-      $('#auto-backup-status').addClass('is-warning').text(message)
-      setStatus(message, 'error')
-    } finally {
-      $chooseButton.prop('disabled', false).text('Change folder')
-      $resetButton.prop('disabled', false)
-    }
   }
 
   function setSampleDataCreationBusy(isBusy) {
@@ -4306,102 +4002,6 @@ dotnet user-secrets set "Auth:EntraId:ClientSecret" "YOUR_CLIENT_SECRET" --proje
     } finally {
       $button.prop('disabled', false)
       $action.text('Remove samples')
-    }
-  }
-
-  function showDatabaseRestart(result, operationLabel) {
-    const sourceName = result.sourceFileName ? ` from ${result.sourceFileName}` : ''
-    $('#database-restart-message').text(`${operationLabel}${sourceName} is prepared. The selected source file was not changed.`)
-    $('#database-restart-target').text(result.targetPath || 'ligare.db')
-    $('#database-restart-backup').text(result.safetyBackupPath || 'A dated safety backup')
-    $('#settings-overlay').prop('hidden', true)
-    $('#database-restart-overlay').prop('hidden', false)
-    $('#database-close-application-button').trigger('focus')
-  }
-
-  async function restoreDatabase() {
-    const $button = $('#restore-database-button')
-    const $action = $button.find('.preference-row-action')
-    $button.prop('disabled', true)
-    $action.text('Checking...')
-    $('#backup-database-status').text('')
-
-    try {
-      const result = await sendBridgeMessage('database.restore.prepare', {})
-      if (result.cancelled) {
-        $('#backup-database-status').text('Restore cancelled. No files were changed.')
-        return
-      }
-
-      showDatabaseRestart(result, 'The restored database')
-    } catch (error) {
-      $('#backup-database-status').text(getErrorMessage(error, 'Could not prepare database restore'))
-      throw error
-    } finally {
-      $button.prop('disabled', false)
-      $action.text('Restore')
-    }
-  }
-
-  function openDatabaseResetDialog(mode) {
-    pendingDatabaseResetMode = mode
-    const modeLabel = mode === 'SAMPLE'
-      ? 'The replacement database will contain the standard sample tasks.'
-      : 'The replacement database will be empty and ready for your first task.'
-    const scope = [
-      formatDatabaseCount(databaseStatus.totalTaskCount, 'task'),
-      formatDatabaseCount(databaseStatus.attachmentCount, 'attachment'),
-      formatDatabaseCount(databaseStatus.commentCount, 'comment'),
-      formatDatabaseCount(databaseStatus.checklistItemCount, 'checklist item'),
-      formatDatabaseCount(databaseStatus.relationshipCount, 'relationship')
-    ].join(', ')
-
-    $('#database-reset-scope').text(`You are about to remove ${scope}. ${modeLabel}`)
-    $('#database-reset-confirmation').val('')
-    $('#database-reset-error').prop('hidden', true).text('')
-    $('#database-reset-confirm-button').prop('disabled', true)
-    $('#database-reset-overlay').prop('hidden', false)
-    $('#database-reset-confirmation').trigger('focus')
-  }
-
-  function closeDatabaseResetDialog() {
-    pendingDatabaseResetMode = null
-    $('#database-reset-overlay').prop('hidden', true)
-    $('#database-reset-confirmation').val('')
-  }
-
-  function isDatabaseResetConfirmationValid(value) {
-    return String(value || '').trim().toUpperCase() === 'RESET DATABASE'
-  }
-
-  async function confirmDatabaseReset() {
-    const confirmation = $('#database-reset-confirmation').val()
-    if (!isDatabaseResetConfirmationValid(confirmation) || !pendingDatabaseResetMode) {
-      return
-    }
-
-    const mode = pendingDatabaseResetMode
-    const $button = $('#database-reset-confirm-button')
-    $button.prop('disabled', true).text('Preparing reset...')
-    $('#database-reset-cancel-button').prop('disabled', true)
-    $('#database-reset-error').prop('hidden', true).text('')
-
-    try {
-      const result = await sendBridgeMessage('database.reset.prepare', {
-        mode,
-        confirmation
-      })
-      closeDatabaseResetDialog()
-      showDatabaseRestart(result, mode === 'SAMPLE' ? 'The sample database' : 'The empty database')
-    } catch (error) {
-      $('#database-reset-error')
-        .text(getErrorMessage(error, 'Could not prepare database reset'))
-        .prop('hidden', false)
-      throw error
-    } finally {
-      $button.text('Reset database')
-      $('#database-reset-cancel-button').prop('disabled', false)
-      $('#database-reset-confirmation').trigger('input')
     }
   }
 
@@ -7954,7 +7554,9 @@ dotnet user-secrets set "Auth:EntraId:ClientSecret" "YOUR_CLIENT_SECRET" --proje
   }
 
   function getEditorBody() {
-    return getPersistedEditorBody()
+    return $('#editor-mode').val() === 'MARKDOWN'
+      ? window.Editor.getMarkdown()
+      : window.Editor.getHtml()
   }
 
   function getTaskPayload() {
@@ -8528,7 +8130,6 @@ dotnet user-secrets set "Auth:EntraId:ClientSecret" "YOUR_CLIENT_SECRET" --proje
       }
 
       if (/^https?:\/\//i.test(href)) {
-        link.setAttribute('data-external-link', href)
         link.setAttribute('target', '_blank')
         link.setAttribute('rel', 'noopener noreferrer')
         return
@@ -8551,15 +8152,7 @@ dotnet user-secrets set "Auth:EntraId:ClientSecret" "YOUR_CLIENT_SECRET" --proje
           success: 'OKF prompt copied',
           failure: 'Could not copy the OKF prompt'
         }
-      : topic === 'mcp-server'
-        ? {
-            matches: function (text) { return text.includes('"mcpServers"') && text.includes('"ligare"') },
-            label: 'Ready-to-copy configuration',
-            button: 'Copy configuration',
-            success: 'MCP configuration copied',
-            failure: 'Could not copy the MCP configuration'
-          }
-        : null
+      : null
 
     if (copyBlockOptions) {
       Array.from(article.querySelectorAll('pre code'))
@@ -8669,7 +8262,7 @@ dotnet user-secrets set "Auth:EntraId:ClientSecret" "YOUR_CLIENT_SECRET" --proje
 
     $('#shortcuts-status').text('Loading shortcuts…').prop('hidden', false)
     try {
-      // The offline guide owns the shortcut labels, groups and key combinations.
+      // The user guide defines the shortcut labels, groups and key combinations.
       const article = createHelpArticle(await getHelpHtml('using-ligare'))
       const headings = $(article).find('#hotkey-map').nextUntil('h2', 'h3')
       const keyNames = {
@@ -8755,7 +8348,6 @@ dotnet user-secrets set "Auth:EntraId:ClientSecret" "YOUR_CLIENT_SECRET" --proje
     syncPreferenceChoiceGroup('font-size')
     syncPreferenceChoiceGroup('layout-mode')
     syncPreferenceChoiceGroup('task-filter-layout')
-    syncPreferenceChoiceGroup('auto-backup-retention')
     const upcomingDeadlineInput = document.getElementById('upcoming-deadline-days')
     if (upcomingDeadlineInput && document.activeElement !== upcomingDeadlineInput) {
       upcomingDeadlineInput.value = String(normalizeUpcomingDeadlineDays(layoutPreference.upcomingDeadlineDays))
@@ -8884,9 +8476,6 @@ dotnet user-secrets set "Auth:EntraId:ClientSecret" "YOUR_CLIENT_SECRET" --proje
     loadDatabaseStatus().catch(function (error) {
       $('#sample-data-status').text(getErrorMessage(error, 'Could not load sample data status'))
     })
-    loadAutomaticBackupStatus().catch(function (error) {
-      $('#auto-backup-status').addClass('is-warning').text(getErrorMessage(error, 'Could not load automatic backup status'))
-    })
   }
 
   function closeSettings() {
@@ -9006,8 +8595,7 @@ dotnet user-secrets set "Auth:EntraId:ClientSecret" "YOUR_CLIENT_SECRET" --proje
       'new-task-overlay': '#new-task-cancel-button',
       'task-list-delete-overlay': '#task-list-delete-cancel',
       'task-list-move-overlay': '#task-list-move-cancel',
-      'task-lists-overlay': '#task-lists-close-button',
-      'database-reset-overlay': '#database-reset-cancel-button'
+      'task-lists-overlay': '#task-lists-close-button'
     }
     function controls(overlay) {
       return $(overlay).find(focusable).filter(function () {
@@ -9068,7 +8656,6 @@ dotnet user-secrets set "Auth:EntraId:ClientSecret" "YOUR_CLIENT_SECRET" --proje
         event.preventDefault()
         event.stopImmediatePropagation()
         const button = document.querySelector(cancelButtons[top.id] || '#first-run-skip-button')
-        // A pending restore/reset cannot be dismissed; disabled actions stay disabled.
         if (cancelButtons[top.id] || top.id === 'first-run-overlay') {
           if (button && !button.disabled) button.click()
         }
@@ -9708,14 +9295,6 @@ dotnet user-secrets set "Auth:EntraId:ClientSecret" "YOUR_CLIENT_SECRET" --proje
         false,
         $(this).attr('data-help-topic-anchor') || '')
     })
-    $('#help-content').on('click', 'a[data-external-link]', function (event) {
-      event.preventDefault()
-      sendBridgeMessage('application.externalLink.open', {
-        url: $(this).attr('data-external-link')
-      }).catch(function (error) {
-        setStatus(getErrorMessage(error, 'Could not open the external link'), 'error')
-      })
-    })
     $('#help-content').on('click', 'a[href^="#"]:not([data-help-topic-link])', function (event) {
       const anchor = ($(this).attr('href') || '').slice(1)
       if (!anchor) {
@@ -9728,14 +9307,6 @@ dotnet user-secrets set "Auth:EntraId:ClientSecret" "YOUR_CLIENT_SECRET" --proje
         scrollToHelpAnchor(article, anchor)
       }
     })
-    $('.app-brand-link').on('click', function (event) {
-      event.preventDefault()
-      sendBridgeMessage('application.externalLink.open', {
-        url: $(this).attr('href')
-      }).catch(function (error) {
-        setStatus(getErrorMessage(error, 'Could not open the project link'), 'error')
-      })
-    })
 
     $('#settings-button').on('click', openSettings)
     $('#settings-close-button').on('click', closeSettings)
@@ -9747,11 +9318,7 @@ dotnet user-secrets set "Auth:EntraId:ClientSecret" "YOUR_CLIENT_SECRET" --proje
     $('.preferences-nav-button').on('click', function () {
       const section = $(this).attr('data-preference-section')
       setActivePreferenceSection(section)
-      if (section === 'database') {
-        loadAutomaticBackupStatus().catch(function (error) {
-          $('#auto-backup-status').addClass('is-warning').text(getErrorMessage(error, 'Could not load automatic backup status'))
-        })
-      } else if (section === 'sample-data') {
+      if (section === 'sample-data') {
         loadDatabaseStatus().catch(function (error) {
           $('#sample-data-status').text(getErrorMessage(error, 'Could not load sample data status'))
         })
@@ -10437,35 +10004,6 @@ dotnet user-secrets set "Auth:EntraId:ClientSecret" "YOUR_CLIENT_SECRET" --proje
     $('#font-size').on('change', switchFontSize)
     $('#show-source-fields, #show-owner, #show-responsible, #show-relationships, #allow-editing-completed-tasks, #allow-editing-cancelled-tasks')
       .on('change', saveTaskDetailPreference)
-    $('#auto-backup-enabled').on('change', function () {
-      const isEnabled = $(this).prop('checked')
-      saveAutomaticBackupSettings(
-        { enabled: isEnabled },
-        isEnabled ? 'Automatic backups enabled' : 'Automatic backups turned off')
-    })
-    $('#auto-backup-retention').on('change', function () {
-      saveAutomaticBackupSettings(
-        { retentionCount: Number($(this).val()) || 14 },
-        'Automatic backup retention saved')
-    })
-    $('#auto-backup-choose-folder-button').on('click', function () {
-      chooseAutomaticBackupFolder()
-    })
-    $('#auto-backup-reset-folder-button').on('click', function () {
-      saveAutomaticBackupSettings(
-        { resetToDefaultDirectory: true },
-        'Automatic backup folder reset to default')
-    })
-    $('#backup-database-button').on('click', function () {
-      backupDatabase().catch(function (error) {
-        setStatus(getErrorMessage(error, 'Could not back up database'), 'error')
-      })
-    })
-    $('#restore-database-button').on('click', function () {
-      restoreDatabase().catch(function (error) {
-        setStatus(getErrorMessage(error, 'Could not restore database'), 'error')
-      })
-    })
     $('#add-sample-data-button').on('click', function () {
       addSampleData().catch(function (error) {
         $('#sample-data-status').text(getErrorMessage(error, 'Could not add sample data'))
@@ -10476,30 +10014,6 @@ dotnet user-secrets set "Auth:EntraId:ClientSecret" "YOUR_CLIENT_SECRET" --proje
       removeSampleData().catch(function (error) {
         $('#sample-data-status').text(getErrorMessage(error, 'Could not remove sample data'))
         setStatus(getErrorMessage(error, 'Could not remove sample data'), 'error')
-      })
-    })
-    $('#reset-empty-database-button').on('click', function () {
-      openDatabaseResetDialog('EMPTY')
-    })
-    $('#reset-sample-database-button').on('click', function () {
-      openDatabaseResetDialog('SAMPLE')
-    })
-    $('#database-reset-cancel-button').on('click', closeDatabaseResetDialog)
-    $('#database-reset-confirmation').on('input', function () {
-      $('#database-reset-confirm-button').prop(
-        'disabled',
-        !isDatabaseResetConfirmationValid($(this).val()))
-    })
-    $('#database-reset-confirm-button').on('click', function () {
-      confirmDatabaseReset().catch(function (error) {
-        setStatus(getErrorMessage(error, 'Could not reset database'), 'error')
-      })
-    })
-    $('#database-close-application-button').on('click', function () {
-      $(this).prop('disabled', true).text('Closing...')
-      sendBridgeMessage('application.close', {}).catch(function (error) {
-        $('#database-close-application-button').prop('disabled', false).text('Close Ligare')
-        setStatus(getErrorMessage(error, 'Could not close Ligare'), 'error')
       })
     })
     $('#first-run-new-task-button').on('click', function () {

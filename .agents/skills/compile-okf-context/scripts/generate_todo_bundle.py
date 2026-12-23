@@ -30,7 +30,7 @@ DESCRIPTIONS = {
     "AspNetUserLogins": "Links external provider identities to local accounts.",
     "AspNetUserRoles": "Associates users with Identity roles independently of workspace membership.",
     "AspNetUserTokens": "Stores provider tokens managed by ASP.NET Core Identity.",
-    "AspNetUsers": "Stores Identity accounts, sign-in state and the last selected workspace.",
+    "AspNetUsers": "Stores Identity accounts, sign-in state and the last login time.",
     "BodyFormats": "Defines selectable body formats referenced by tasks.",
     "Images": "Stores issue and task image bytes with exactly one owning record.",
     "Issues": "Stores the legacy rich-text issue records.",
@@ -50,7 +50,7 @@ DESCRIPTIONS = {
     "TaskTaskTags": "Associates tasks and tags through a composite primary key.",
     "TaskTypes": "Defines selectable task categories.",
     "TaskWaitingFors": "Stores task wait-target history with at most one active target per task.",
-    "UserPreferences": "Stores user preferences, including workspace UI settings.",
+    "UserPreferences": "Stores account settings, including the administrator preference for showing external sign-in guidance.",
     "WorkspaceInvites": "Tracks workspace invitation hashes, roles, expiry and acceptance.",
     "WorkspaceMembers": "Associates users with workspaces and records their access roles.",
     "Workspaces": "Defines personal and shared workspaces that scope task data.",
@@ -125,7 +125,7 @@ def write(path: Path, text: str) -> None:
 def table_document(table: dict[str, object], table_names: set[str], timestamp: str) -> str:
     name = str(table["name"])
     description = DESCRIPTIONS.get(name, f"Stores records for the {name} application concept.")
-    content = [frontmatter("SQLite Table", name, description, "Ligare.Core/Data/AppDbContext.cs", timestamp)]
+    content = [frontmatter("SQLite Table", name, description, "Ligare.Core/Data/AppDbContext.cs", timestamp).removesuffix("\n")]
     content.extend([f"# {name}", "", "## Purpose", "", description, "", "## Schema", ""])
     content.append("| Column | SQLite type | Null | Default | Role |")
     content.append("| --- | --- | --- | --- | --- |")
@@ -218,8 +218,8 @@ def main() -> int:
         (str(table["name"]), f"{slug(str(table['name']))}.md", DESCRIPTIONS.get(str(table["name"]), f"Stores records for the {table['name']} application concept."))
         for table in tables
     ]
-    write(root / "index.md", root_frontmatter(root / "index.md") + index("Todo Database", [
-        ("Ligare SQLite Database", "databases/okf-todo.md", "Describes the local SQLite database and its ownership boundary."),
+    write(root / "index.md", root_frontmatter(root / "index.md") + index("Ligare database", [
+        ("Ligare SQLite Database", "databases/okf-todo.md", "Describes how the Ligare server stores workspaces in SQLite."),
         ("Tables", "tables/index.md", "Indexes the physical application tables."),
         ("Database References", "references/index.md", "Indexes relationships, integrity rules, and schema lifecycle guidance."),
     ]))
@@ -227,7 +227,7 @@ def main() -> int:
     for table in tables:
         write(root / "tables" / f"{slug(str(table['name']))}.md", table_document(table, table_names, args.timestamp))
 
-    database_description = "Describes the local SQLite database and its ownership boundary."
+    database_description = "Describes how the Ligare server stores workspaces in SQLite."
     write(root / "databases" / "index.md", index("SQLite Databases", [
         ("Ligare SQLite Database", "okf-todo.md", database_description),
     ]))

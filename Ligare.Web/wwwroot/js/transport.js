@@ -46,8 +46,7 @@
     }
   }
 
-  // Shim window.external so existing Ligare app.js communicates over HTTPS /api/bridge
-  window.external = {
+  window.ligareBridge = {
     receiveMessage: function (callback) {
       state.receiver = callback;
     },

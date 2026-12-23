@@ -41,13 +41,13 @@ public sealed class SampleDataSeeder(
         "Improve task editor keyboard workflow",
         "Verify deployment variable replacement",
         "Assess SQLite database size growth",
-        "Add diagnostics for blank Photino window",
+        "Investigate a workspace stuck on Loading tasks after deployment",
         "Review dependency update impact",
         "Investigate duplicate support notifications",
         "Prepare release readiness checklist",
         "Fix incorrect overdue task sorting",
         "Validate clipboard image paste",
-        "Test drag and drop image handling",
+        "Verify an uploaded image in a second browser",
         "Review HTML sanitization allowlist",
         "Improve attachment size validation",
         "Analyze slow startup trace",
@@ -110,7 +110,7 @@ public sealed class SampleDataSeeder(
         [12] = "Memory dump from operations",
         [17] = "User reproduction details",
         [22] = "Dependency owner approval",
-        [27] = "WebView runtime verification"
+        [27] = "Firefox test results from QA"
     };
 
     private static readonly (int Source, int Target, string Type)[] Relations =
@@ -200,14 +200,21 @@ public sealed class SampleDataSeeder(
                 "Verify attachment hashes after restore",
                 "Record the recovery duration"
             ],
+            [18] =
+            [
+                "Save an edited title with Ctrl+S or Cmd+S",
+                "Focus search from the editor with Ctrl+Shift+F",
+                "Create a task with the save shortcut in the New task dialog",
+                "Check that the browser does not open its Save Page dialog"
+            ],
             [21] =
             [
-                "Confirm the local static server answers the readiness probe",
-                "Capture the WebView navigation sequence",
-                "Compare a successful and blank-window startup",
-                "Verify the cache-busting URL is requested",
-                "Add diagnostic context to startup logging",
-                "Retest packaged and source-checkout builds"
+                "Check the readiness endpoint on the published site",
+                "Capture the failed page load in the browser Network panel",
+                "Compare the script requests with a working deployment",
+                "Check that the published files include wwwroot/js/app.js",
+                "Verify that the public URL serves the script as JavaScript",
+                "Reload the workspace in a new tab and open a task"
             ],
             [25] =
             [
@@ -216,8 +223,15 @@ public sealed class SampleDataSeeder(
                 "Confirm local-date conversion at midnight",
                 "Implement the smallest sorting correction",
                 "Run service-level ordering tests",
-                "Verify Attention grouping in the desktop UI",
+                "Verify the group order in the browser’s Attention view",
                 "Update the sorting guidance"
+            ],
+            [27] =
+            [
+                "Upload a PNG to a test task in Edge",
+                "Save the task and reload it in Edge",
+                "Open the same task in Firefox using the same account",
+                "Check the image and its alternative text in both browsers"
             ],
             [31] =
             [
@@ -286,16 +300,18 @@ public sealed class SampleDataSeeder(
                 "Restore completed in an isolated directory; the source backup was not modified.",
                 "Integrity check returned ok and all sampled attachment hashes match."
             ],
+            [18] = ["The save shortcut worked in the task title field. Next I will check it in the editor and the New task dialog."],
             [21] =
             [
-                "The static readiness probe succeeds, but the blank run never requests the timestamped index URL.",
-                "Adding navigation-stage logging confirms the hang occurs before the frontend bridge initializes."
+                "The readiness check returned HTTP 200 while the workspace still showed Loading tasks.",
+                "The browser received HTTP 404 for /js/app.js. We need to check the published files and the public URL."
             ],
             [25] =
             [
                 "A task due today is incorrectly grouped with yesterday when the test runs near the UTC boundary.",
-                "The service ordering is correct after using the local date boundary; desktop grouping still needs verification."
+                "The service now sorts tasks by local date. We still need to check the group order in the browser."
             ],
+            [27] = ["The image still appears after a reload in Edge. QA will repeat the check in Firefox."],
             [31] =
             [
                 "The root cause was an outdated transformation rule deployed with the previous mapping package.",
@@ -309,7 +325,7 @@ public sealed class SampleDataSeeder(
         {
             [1] = "Release manager approval",
             [9] = "Recovery test window from operations",
-            [21] = "WebView runtime trace"
+            [21] = "Browser network log"
         };
 
     private static readonly IReadOnlyDictionary<int, string> WorkedCasePriorityOverrides =
@@ -508,7 +524,6 @@ public sealed class SampleDataSeeder(
         if (definition.Number % 10 == 0)
         {
             var image = await imageService.CreateAsync(new ImageCreateRequest(
-                IssueId: null,
                 TaskId: task.Id,
                 Filename: $"sample-{definition.Number:00}-status.png",
                 MimeType: "image/png",
@@ -755,21 +770,25 @@ public sealed class SampleDataSeeder(
                 "minute,working_set_mb\n0,184\n15,211\n30,247\n45,286\n",
                 "Sanitized worker-memory samples.")],
             18 => [TextAttachment("keyboard-test-matrix.csv", "text/csv",
-                "context,key,expected\nworkspace,F8,save\neditor,F3,focus search\ndialog,F8,save visible dialog\n",
+                "context,key,expected\nworkspace,Ctrl+S,save\nworkspace,Cmd+S,save\neditor,Ctrl+Shift+F,focus search\nnew task dialog,Ctrl+S,create task\n",
                 "Keyboard workflow verification matrix.")],
             21 =>
             [
-                TextAttachment("startup-sequence.log", "text/plain", """
-                    static-server ready: 200 /index.html
-                    PhotinoWindow.Load index.html?v=1722360000
-                    navigation request: not observed
-                    frontend bridge: not initialized
-                    """, "Sanitized startup trace from a blank-window run."),
-                TextAttachment("successful-startup.log", "text/plain", """
-                    static-server ready: 200 /index.html
-                    navigation request: 200 /index.html?v=1722360300
-                    frontend bridge: initialized
-                    """, "Comparison trace from a successful startup.")
+                TextAttachment("failed-page-load.log", "text/plain", """
+                    GET /health/ready 200
+                    GET / 200
+                    GET /js/transport.js 200
+                    GET /js/app.js 404
+                    GET /api/auth/me 200
+                    """, "Selected HTTP requests while the workspace stayed on Loading tasks."),
+                TextAttachment("working-page-load.log", "text/plain", """
+                    GET /health/ready 200
+                    GET / 200
+                    GET /js/transport.js 200
+                    GET /js/app.js 200
+                    GET /api/auth/me 200
+                    POST /api/bridge 200
+                    """, "Selected HTTP requests from a working deployment.")
             ],
             24 => [TextAttachment("release-readiness.md", "text/markdown",
                 "# Release readiness\n\n- Database backup verified\n- Rollback owner assigned\n- Smoke-test scope agreed\n",
@@ -1012,7 +1031,13 @@ public sealed class SampleDataSeeder(
         return Titles.Select((title, index) =>
         {
             var number = index + 1;
-            var sourceCode = SourceCodes[index % SourceCodes.Length];
+            (string sourceCode, string[] domainTags) = number switch
+            {
+                18 => ("TEAMS", ["editor", "keyboard"]),
+                21 => ("DEPLOYMENT", ["deployment", "frontend"]),
+                27 => ("USER_REPORT", ["editor", "images"]),
+                _ => (SourceCodes[index % SourceCodes.Length], DomainTags[index % DomainTags.Length])
+            };
             var priorityCode = WorkedCasePriorityOverrides.TryGetValue(number, out var workedCasePriority)
                 ? workedCasePriority
                 : PriorityCodes[index % PriorityCodes.Length];
@@ -1022,7 +1047,7 @@ public sealed class SampleDataSeeder(
                     ? SampleTaskState.Completed
                     : SampleTaskState.Active;
             var tags = new[] { SampleTag }
-                .Concat(DomainTags[index % DomainTags.Length])
+                .Concat(domainTags)
                 .Concat([state.ToString().ToLowerInvariant()])
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToArray();
@@ -1123,14 +1148,18 @@ public sealed class SampleDataSeeder(
                 <ul><li>SQLite integrity check</li><li>Task and attachment counts</li><li>Representative rich-content tasks</li><li>Attachment hashes</li></ul>
                 """,
             21 => """
-                <p>The local static server answers its readiness probe, but an intermittent blank run never requests the timestamped index URL.</p>
-                <h3>Diagnostic boundary</h3>
-                <ol><li>Static server readiness</li><li>Photino Load call</li><li>WebView navigation request</li><li>Frontend bridge initialization</li></ol>
+                <p>After the latest deployment, signed-in users see <strong>Loading tasks...</strong> but the task list never appears.</p>
+                <h3>What to check</h3>
+                <p>The server responds at <code>/health/ready</code>. Compare the two attached network logs to find the script the browser could not load. Check the published files and the public URL before redeploying.</p>
                 """,
             25 => """
                 <p>Overdue ordering is incorrect close to the UTC date boundary. Product behavior is based on the current local date: yesterday is overdue, today is not.</p>
                 <h3>Required ordering</h3>
                 <ol><li>Urgent and overdue</li><li>Overdue</li><li>Urgent</li></ol>
+                """,
+            27 => """
+                <p>Upload a PNG to the HTML editor in Edge and save the task. Reopen it in Firefox using the same account and workspace.</p>
+                <p>Check that the saved image loads from the server without access to the original file. If it fails, record the browser version and the HTTP status of the image request.</p>
                 """,
             31 => """
                 <p>This root-cause summary closes the ServiceDesk incident created by the failed nightly import.</p>

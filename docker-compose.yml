@@ -25,18 +25,18 @@ services:
     restart: unless-stopped
 
   # Profile 2: SQL Server (MSSQL) for multi-user / corporate deployments
-  # Run with: MSSQL_SA_PASSWORD='YourStrong!Passw0rd' docker compose --profile mssql up -d --build
+  # Set MSSQL_SA_PASSWORD in the environment or .env, then run docker compose --profile mssql up -d --build
   mssql:
     profiles: ["mssql"]
     image: mcr.microsoft.com/mssql/server:2022-latest
     environment:
       ACCEPT_EULA: "Y"
-      MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD:-ChangeMe_Strong123!}"
+      MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD:-}"
       MSSQL_PID: "Express"
     volumes:
       - okf_mssql_data:/var/opt/mssql
     healthcheck:
-      test: ["/opt/mssql-tools18/bin/sqlcmd", "-S", "localhost", "-U", "sa", "-P", "${MSSQL_SA_PASSWORD:-ChangeMe_Strong123!}", "-C", "-Q", "SELECT 1"]
+      test: ["CMD", "/opt/mssql-tools18/bin/sqlcmd", "-S", "localhost", "-U", "sa", "-P", "${MSSQL_SA_PASSWORD:-}", "-C", "-Q", "SELECT 1"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -53,7 +53,7 @@ services:
     environment:
       Deployment__Mode: "MultiUser"
       Database__Provider: "SqlServer"
-      Database__ConnectionString: "Server=mssql;Database=Ligare;User Id=sa;Password=${MSSQL_SA_PASSWORD:-ChangeMe_Strong123!};TrustServerCertificate=True;"
+      Database__ConnectionString: "Server=mssql;Database=Ligare;User Id=sa;Password=${MSSQL_SA_PASSWORD:-};TrustServerCertificate=True;"
       Database__AutoMigrateOnStartup: "true"
       Auth__RegistrationMode: "InviteOnly"
       Auth__EnableLocalLogin: "true"
@@ -62,14 +62,14 @@ services:
     restart: unless-stopped
 
   # Profile 3: PostgreSQL for lightweight multi-user / Linux & Docker deployments
-  # Run with: POSTGRES_PASSWORD='YourStrong!Passw0rd' docker compose --profile postgres up -d --build
+  # Set POSTGRES_PASSWORD in the environment or .env, then run docker compose --profile postgres up -d --build
   postgres:
     profiles: ["postgres"]
     image: postgres:17-alpine
     environment:
       POSTGRES_DB: "ligare"
       POSTGRES_USER: "ligare"
-      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-ChangeMe_Strong123!}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-}"
     volumes:
       - okf_postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -90,7 +90,7 @@ services:
     environment:
       Deployment__Mode: "MultiUser"
       Database__Provider: "Postgres"
-      Database__ConnectionString: "Host=postgres;Port=5432;Database=ligare;Username=ligare;Password=${POSTGRES_PASSWORD:-ChangeMe_Strong123!};"
+      Database__ConnectionString: "Host=postgres;Port=5432;Database=ligare;Username=ligare;Password=${POSTGRES_PASSWORD:-};"
       Database__AutoMigrateOnStartup: "true"
       Auth__RegistrationMode: "InviteOnly"
       Auth__EnableLocalLogin: "true"

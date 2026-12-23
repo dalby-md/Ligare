@@ -80,7 +80,7 @@
     const purified = window.DOMPurify && typeof window.DOMPurify.sanitize === 'function'
       ? window.DOMPurify.sanitize(input, {
           ALLOWED_URI_REGEXP: allowedUriPattern,
-          ADD_ATTR: ['target', 'data-app-src']
+          ADD_ATTR: ['target']
         })
       : input
 
@@ -88,10 +88,16 @@
     template.innerHTML = purified
     template.content.querySelectorAll('img').forEach(function (image) {
       const src = (image.getAttribute('src') || '').trim()
-      if (!/^\/api\/images\/\d+$/.test(src) &&
-          !/^(?:app:\/\/image\/\d+|blob:|data:image\/(?:png|jpe?g|gif|webp);base64,)/i.test(src)) {
+      const legacy = /^app:\/\/image\/(\d+)$/i.exec(src)
+      if (legacy) {
+        image.setAttribute('src', '/api/images/' + legacy[1])
+      } else if (!/^\/api\/images\/\d+$/.test(src) &&
+          !/^(?:blob:|data:image\/(?:png|jpe?g|gif|webp);base64,)/i.test(src)) {
         image.removeAttribute('src')
       }
+    })
+    template.content.querySelectorAll('a[href]').forEach(function (anchor) {
+      if (/^app:/i.test(anchor.getAttribute('href').trim())) anchor.removeAttribute('href')
     })
     template.content.querySelectorAll('a[target]').forEach(function (anchor) {
       anchor.setAttribute('rel', 'noopener noreferrer')

@@ -21,9 +21,8 @@ The `domain-modeling` skill names its files `CONTEXT.md`,
   Never create `CONTEXT.md` or `CONTEXT-MAP.md`.
 - Write new ADRs in `docs/` as `adr-NNNN-<topic>.md`, numbered after
   the highest existing one. Never create `docs/adr/`.
-- Keep the glossary's existing format: one `## Term` heading per term,
-  followed by its definition. Use the skill's format rules (tight
-  definitions, project-specific terms only), not its layout.
+- Follow the glossary's existing format. Start each bullet with the
+  term in bold, then give a short definition specific to Ligare.
 
-Product behavior remains governed by `docs/PRD.md`,
-`docs/DATA_MODEL.md`, and `docs/IMPLEMENTATION_PLAN.md`.
+Use the [product requirements](../PRD.md), [implementation plan](../IMPLEMENTATION_PLAN.md)
+and [data model](../DATA_MODEL.md) alongside the [web guides](../README.md).

@@ -1,13 +1,11 @@
-# Connecting AI Assistants to Ligare
+# Use an AI assistant with Ligare
 
-Ligare includes a built-in **Streamable HTTP MCP** endpoint (`/mcp`) authenticated with scoped Personal Access Tokens (`Authorization: Bearer <token>`).
+To connect Claude, Codex, Antigravity or another assistant, follow the [MCP setup guide](help/mcp-server.md). Your client needs to support Streamable HTTP and send a bearer token with each request.
 
-## Quick Setup
+## Try a read-only session
 
-1. Sign in to Ligare and switch to the workspace you want the assistant to access.
-2. Open **MCP Tokens** in the top bar and generate a token (`read,write` or `read`).
-3. Add a remote HTTP MCP server in your assistant (Claude, Codex, Antigravity, etc.):
-   - **URL:** `https://<your-host>/mcp` (or `http://localhost:5000/mcp` locally)
-   - **Header:** `Authorization: Bearer <your-token>`
+1. Choose a workspace and create a `read` token under **MCP Tokens**.
+2. Connect your client and ask it to list the available task lists. Check that they match the workspace you selected.
+3. Open **Help → OKF layer** and select **Copy prompt**. The [OKF guide](help/okf-layer.md) explains how the assistant can use the task model to interpret your notes.
 
-See [help/mcp-server.md](help/mcp-server.md) and [DEPLOYMENT.md](DEPLOYMENT.md) for details.
+For an example with fictional data, try [turning Excel notes into a task plan](source-to-plan.md). If you want the assistant to save the plan, review the proposal first. Saving requires a `read,write` token and a workspace role that permits edits.

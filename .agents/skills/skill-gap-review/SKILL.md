@@ -7,7 +7,7 @@ description: At the end of a run of a workflow skill, compare what actually happ
 
 A skill is only as good as its last real run. This review catches what a run had to work around, while it is fresh, so the next run does not hit the same problem.
 
-It is mastered in DalbyWeb and copied to Ligare with `tools\publish-shared-skills.ps1`.
+For Ligare, review the workflow in `.agents/skills` and check its copy in `.claude/skills`.
 
 ## Rules
 
@@ -22,12 +22,12 @@ It is mastered in DalbyWeb and copied to Ligare with `tools\publish-shared-skill
 
 Reread the skill that ran, then go through the run. Look for:
 
-| Kind | Example from a real run |
+| Kind | Example |
 |---|---|
 | A command that failed | `mcp-publisher` not on the PATH; `server.json not found` when run outside the repository root |
-| A missing step | The Store catalog check: the skill had no way to see which version went live |
-| A wrong assumption | "The public Store page shows the version"; it does not |
-| A workaround | Setting `ISCC_PATH` so the build finds Inno Setup |
+| A missing step | A release check verified the CI build but missed the deployed version |
+| A wrong assumption | A successful readiness check was taken as proof of the deployed version |
+| A workaround | Using `LIGARE_TEST_PORT` when the default browser test port was busy |
 | Something Søren had to explain or correct | "-Draft only creates the draft"; "turn it around, show me the post first" |
 | Something that misled Søren | Pasted terminal output ran an old command again |
 | A source that changed | A site that now sends no approval mail, a form with new fields, a new price |
@@ -46,7 +46,6 @@ Then ask one question: whether to make the changes.
 
 ## 3. Edit, after his yes
 
-1. Edit the skill's source in `.agents/skills/<name>/SKILL.md` of its repository (DalbyWeb or Ligare). Keep each fix next to the step it belongs to; do not collect fixes in a "Lessons" section.
+1. Edit the skill's source in `.agents/skills/<name>/SKILL.md` in Ligare. Keep each fix next to the step it belongs to; do not collect fixes in a "Lessons" section.
 2. Run `.\tools\sync-claude-skills.ps1`, then `.\tools\sync-claude-skills.ps1 -Check`, in that repository.
-3. For a shared skill listed in DalbyWeb's `tools/shared-skills.txt`, also run `.\tools\publish-shared-skills.ps1` in DalbyWeb.
-4. Tell Søren which files changed in which repository. He commits and pushes.
+3. Tell Søren which files changed. He commits and pushes.

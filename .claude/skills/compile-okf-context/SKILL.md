@@ -1,11 +1,11 @@
 ---
 name: compile-okf-context
-description: Compile the Ligare SQLite and EF Core database design into a compliant Open Knowledge Format (OKF) context graph bundle. Use whenever database design changes, including entities, mappings, tables, columns, keys, foreign keys, indexes, constraints, delete behavior, lookup schema, database initialization, or docs/DATA_MODEL.md; also use when asked to generate, refresh, validate, or explain the Todo database OKF bundle.
+description: Compile the Ligare SQLite and EF Core database design into a compliant Open Knowledge Format (OKF) context graph bundle. Use whenever database design changes, including entities, mappings, tables, columns, keys, foreign keys, indexes, constraints, delete behavior, lookup schema, database initialization, or docs/DATA_MODEL.md; also use when asked to generate, refresh, validate, or explain the Ligare database OKF bundle.
 ---
 
 # Compile OKF Context
 
-Generate and maintain `docs/okf/todo-database` as the navigable knowledge graph for the intended Todo SQLite design.
+Generate and maintain `docs/okf/todo-database` as the reference for Ligare's SQLite schema and workspace commands.
 
 ## Required References
 
@@ -78,7 +78,7 @@ generated:
 ---
 ```
 
-The bundle targets OKF v0.3. Require nonempty `type`, `title`, `description`, and `generated` with `by` and a quoted RFC 3339 `at`. `generated.at` is the last meaningful change to the content; formatting, whitespace and link repairs do not change it. Do not write the v0.1 `timestamp` field. Use `resource` and `tags` when useful. `resource` is a full `https://github.com/dalby-md/Ligare/blob/main/...` URL, because the source tree is outside the bundle and absent from installed copies. Keep descriptions concise and identical between a concept's frontmatter and all index entries that point to it.
+The bundle targets OKF v0.3. Require nonempty `type`, `title`, `description`, and `generated` with `by` and a quoted RFC 3339 `at`. `generated.at` is the last meaningful change to the content; formatting, whitespace and link repairs do not change it. Do not write the v0.1 `timestamp` field. Use `resource` and `tags` when useful. `resource` is a full `https://github.com/dalby-md/Ligare/blob/main/...` URL, because the source tree is outside the bundle and absent from the published web application. Keep descriptions concise and identical between a concept's frontmatter and all index entries that point to it.
 
 Do not add `verified` unless Søren has checked the content; only a `human:` actor may record a person's check.
 

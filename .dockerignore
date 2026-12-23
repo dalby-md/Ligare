@@ -1,0 +1,24 @@
+# Only send the web application and its publish inputs to Docker.
+**
+!Ligare.slnx
+!Directory.Build.props
+!Ligare.Core/
+!Ligare.Data.Sqlite/
+!Ligare.Data.SqlServer/
+!Ligare.Data.Postgres/
+!Ligare.Web/
+!THIRD-PARTY-NOTICES.md
+!docs/help/
+!docs/okf/todo-database/
+**/bin/
+**/obj/
+**/artifacts/
+**/node_modules/
+Ligare.Web/data/
+**/Properties/PublishProfiles/
+**/*.user
+**/*.db*
+**/*.pfx
+**/*.pem
+**/.env*
+**/appsettings.*.json

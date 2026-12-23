@@ -9,7 +9,7 @@ Keep the browser and MCP usable on one ASP.NET Core instance with ordinary HTTPS
 ## Architecture
 
 - `Ligare.Core` — Domain entities (`TaskItem`, `TaskList`, `Workspace`, `WorkspaceMember`, `WorkspaceInvite`, `ApiToken`, etc.), `AppDbContext` (EF Core `IdentityDbContext` with global `WorkspaceId` query filters), services, options (`AppOptions.cs`), and 40 MCP tools.
-- `Ligare.Data.Sqlite`, `Ligare.Data.Postgres` & `Ligare.Data.SqlServer` — Provider-specific EF Core configuration and migrations. Always keep all three providers in sync via `./tools/add-migration.sh <Name>`.
+- `Ligare.Data.Sqlite`, `Ligare.Data.Postgres` & `Ligare.Data.SqlServer` — Provider-specific EF Core configuration and migrations. For every schema change, run `.\tools\add-migration.ps1 -Name <Name>` and review the migrations and snapshots for SQLite, SQL Server and PostgreSQL.
 - `Ligare.Web` — ASP.NET Core 10 host (`Program.cs`), Minimal API endpoints (`AuthEndpoints`, `BridgeEndpoints`, `WorkspaceAndTokenEndpoints`), workspace revision polling, JSON replies on the Streamable HTTP MCP endpoint (`/mcp`), and static SPA (`wwwroot/`).
 - `Ligare.Tests` — Integration tests using `WebApplicationFactory<Program>`.
 

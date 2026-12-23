@@ -778,37 +778,6 @@ html.task-filter-layout-expanded .task-filter-popover {
   color: var(--theme-warning);
 }
 
-.database-danger-zone {
-  border-color: #6b3a34;
-  background: #241817;
-}
-
-.database-danger-zone .database-subsection-heading h4,
-.database-danger-note {
-  color: #f1aaa1;
-}
-
-.database-reset-warning {
-  border-color: #6b3a34;
-  border-left-color: #d65a4d;
-  color: #f3c2bc;
-  background: #2a1917;
-}
-
-.database-operation-details > div {
-  border-color: var(--theme-border);
-  background: var(--theme-surface);
-}
-
-.database-operation-details dt,
-.database-restart-note {
-  color: var(--theme-muted);
-}
-
-.database-operation-details dd {
-  color: var(--theme-text);
-}
-
 .first-run-overlay {
   background: rgb(0 0 0 / 82%);
 }
@@ -2285,7 +2254,6 @@ textarea:focus {
 .task-lists-dialog,
 .task-export-dialog,
 .first-run-dialog,
-.database-reset-dialog,
 .lookup-edit-dialog,
 .tag-edit-dialog,
 .unsaved-dialog {
@@ -2416,9 +2384,7 @@ textarea:focus {
   }
 }
 
-/* WebView2 keeps native disabled form surfaces light unless their paint is
-   overridden explicitly. Keep the read-only task details within the graphite
-   system while retaining their disabled semantics. */
+/* Override browser defaults so disabled fields stay legible in dark mode. */
 #task-list-owner:disabled,
 #task-type:disabled,
 #task-priority:disabled,

@@ -197,19 +197,12 @@ builder.Services.AddSingleton<WorkspaceRevisions>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<HtmlSanitizerService>();
 builder.Services.AddSingleton<IAttachmentStorage, ConfigurableAttachmentStorage>();
-builder.Services.AddSingleton<WebUnsupportedPicker>();
-builder.Services.AddSingleton<IBackupDestinationPicker>(sp => sp.GetRequiredService<WebUnsupportedPicker>());
-builder.Services.AddSingleton<ITaskMarkdownExportDestinationPicker>(sp => sp.GetRequiredService<WebUnsupportedPicker>());
-builder.Services.AddSingleton<IDatabaseRestoreSourcePicker>(sp => sp.GetRequiredService<WebUnsupportedPicker>());
-builder.Services.AddSingleton<IAutomaticBackupDirectoryPicker>(sp => sp.GetRequiredService<WebUnsupportedPicker>());
-builder.Services.AddSingleton<ApplicationLifetimeService>();
 
 builder.Services.AddScoped<IAppPreferencePathProvider, WebPreferencePathProvider>();
 builder.Services.AddScoped<AppPreferenceService>();
 builder.Services.AddScoped<LookupSeedService>();
 builder.Services.AddScoped<WorkspaceService>();
 builder.Services.AddScoped<ApiTokenService>();
-builder.Services.AddScoped<IssueService>();
 builder.Services.AddScoped<ImageService>();
 builder.Services.AddScoped<TaskLifecycleService>();
 builder.Services.AddScoped<TaskListService>();
@@ -220,22 +213,6 @@ builder.Services.AddScoped<TaskAttachmentService>();
 builder.Services.AddScoped<TaskMarkdownExportService>();
 builder.Services.AddScoped<SampleDataSeeder>();
 builder.Services.AddScoped<SampleDataService>();
-builder.Services.AddScoped<DatabaseBackupService>();
-builder.Services.AddScoped<AutomaticBackupService>();
-builder.Services.AddScoped<DatabaseMaintenanceService>();
-builder.Services.AddSingleton<IExternalLinkLauncher, WebNoOpExternalLinkLauncher>();
-builder.Services.AddScoped<ExternalLinkService>();
-builder.Services.AddSingleton(sp =>
-{
-    var env = sp.GetRequiredService<IWebHostEnvironment>();
-    return new McpClientConfigurationService(env.ContentRootPath);
-});
-builder.Services.AddScoped(sp =>
-{
-    var env = sp.GetRequiredService<IWebHostEnvironment>();
-    var mcp = sp.GetRequiredService<McpClientConfigurationService>();
-    return new HelpRuntimeContextService(env.ContentRootPath, Path.Combine(env.ContentRootPath, "data", "ligare.db"), mcp);
-});
 builder.Services.AddScoped<ApplicationCommandService>();
 builder.Services.AddScoped<BridgeMessageHandler>();
 
@@ -246,7 +223,7 @@ builder.Services
         options.ServerInfo = new() { Name = "ligare", Version = "2.0.0" };
         options.ServerInstructions = """
             Ligare multi-user MCP server. Every request is authenticated and scoped to your active workspace and role.
-            Start with read-only tools (task_get_lookups, task_list_list, task_list, task_get_context) before proposing changes.
+            Start with read-only tools (task_get_lookups, task_list_lists, task_list, task_get_context) before proposing changes.
             Follow draft -> review -> approve -> write -> verify. Prefer task_patch for partial updates.
             Read the OKF knowledge bundle via MCP Resources (okf://todo/index.md) for schema and lifecycle conventions.
             """;

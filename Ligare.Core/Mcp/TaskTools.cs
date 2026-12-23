@@ -91,7 +91,7 @@ public static class TaskTools
     }
 
     [McpServerTool(Name = "task_create", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
-    [Description("Create an Ligare task and return the saved task. Lookup inputs use stable codes, not display names.")]
+    [Description("Create a Ligare task and return the saved task. Lookup inputs use stable codes, not display names.")]
     public static Task<TaskDetailDto> CreateAsync(
         ApplicationCommandService commandService,
         [Description("Task title.")] string title,

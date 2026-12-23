@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted for the Ligare web application. This replaces the desktop hosting assumptions in ADR 0001 and ADR 0003 for the web application. The migration policy in ADR 0002 still applies.
+Accepted. The [database migration policy](adr-0002-automatic-database-migrations.md) applies to all supported hosts.
 
 ## Decision
 

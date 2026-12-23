@@ -74,5 +74,5 @@ Use this checklist to verify a completed demonstration run (compare with [sample
 - [ ] Any approved wait target exists with the expected unresolved state; otherwise the agreed body/checklist representation is present.
 - [ ] No invented owner/responsible person, deadline, root cause, or completed work was saved.
 - [ ] Source references are retained and the repeated report caused no duplicate task.
-- [ ] Read-back confirms the saved data and both tasks render cleanly in the desktop application.
+- [ ] Read back both tasks through MCP and check that the details match what you see in the Ligare workspace in your browser.
 - [ ] The presenter-added review comment is visible in Timeline and can be read back.

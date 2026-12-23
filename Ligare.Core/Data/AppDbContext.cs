@@ -328,7 +328,7 @@ public sealed class AppDbContext : IdentityDbContext<AppUser, IdentityRole<Guid>
                 .OnDelete(DeleteBehavior.Cascade);
 
             entity.HasQueryFilter(image =>
-                BypassTenantFilter || image.Task == null || image.Task.WorkspaceId == CurrentWorkspaceId);
+                BypassTenantFilter || (image.Task != null && image.Task.WorkspaceId == CurrentWorkspaceId));
         });
 
         ConfigureLookup<TaskType>(modelBuilder);

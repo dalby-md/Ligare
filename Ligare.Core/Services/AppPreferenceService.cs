@@ -19,8 +19,6 @@ public sealed class AppPreferenceService(
     private const string DefaultFinishedTaskNavigation = FinishedTaskNavigationModes.StayWithUndo;
     private const string DefaultColorScheme = ColorSchemes.Light;
     private const string DefaultFontSize = FontSizeModes.Standard;
-    private const bool DefaultAutoBackupEnabled = true;
-    private const int DefaultAutoBackupRetentionCount = AutomaticBackupRetentionCounts.Default;
     private const int DefaultUpcomingDeadlineDays = 14;
     private const int MinimumUpcomingDeadlineDays = 0;
     private const int MaximumUpcomingDeadlineDays = 365;
@@ -38,13 +36,6 @@ public sealed class AppPreferenceService(
     private const double MaximumTaskListWidth = 2400;
     private const double MinimumTaskListHeight = 120;
     private const double MaximumTaskListHeight = 1800;
-    private const int MinimumWindowWidth = 640;
-    private const int MaximumWindowWidth = 10000;
-    private const int MinimumWindowHeight = 480;
-    private const int MaximumWindowHeight = 10000;
-    private const int MinimumWindowCoordinate = -20000;
-    private const int MaximumWindowCoordinate = 20000;
-    private const bool DefaultWindowIsMaximized = true;
     private static readonly string[] TaskViews = ["active", "ready", "starred", "attention", "actnow", "waiting", "completed", "all", "trash"];
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
@@ -291,332 +282,6 @@ public sealed class AppPreferenceService(
         }
     }
 
-    public async Task<WindowPreferenceDto> GetWindowPreferenceAsync(CancellationToken cancellationToken)
-    {
-        var preferences = await ReadPreferencesAsync(cancellationToken);
-        return NormalizeOrDefaultWindowPreference(preferences);
-    }
-
-    public async Task<WindowPreferenceDto> SaveWindowPreferenceAsync(
-        WindowPreferenceSaveRequest request,
-        CancellationToken cancellationToken)
-    {
-        var fileLock = GetFileLock();
-        await fileLock.WaitAsync(cancellationToken);
-        try
-        {
-            var preferences = await ReadPreferencesCoreAsync(throwOnIoError: true, cancellationToken);
-            var isMaximized = request.IsMaximized;
-            var left = request.Left is null
-                ? preferences.WindowLeft
-                : NormalizeWindowCoordinate(request.Left, "left");
-            var top = request.Top is null
-                ? preferences.WindowTop
-                : NormalizeWindowCoordinate(request.Top, "top");
-            var width = request.Width is null
-                ? preferences.WindowWidth
-                : NormalizeWindowSize(
-                    request.Width,
-                    MinimumWindowWidth,
-                    MaximumWindowWidth,
-                    "width");
-            var height = request.Height is null
-                ? preferences.WindowHeight
-                : NormalizeWindowSize(
-                    request.Height,
-                    MinimumWindowHeight,
-                    MaximumWindowHeight,
-                    "height");
-
-            if (!isMaximized && (left is null || top is null || width is null || height is null))
-            {
-                throw new ValidationException("Window preference is incomplete.", "window");
-            }
-
-            preferences = preferences with
-            {
-                WindowLeft = left,
-                WindowTop = top,
-                WindowWidth = width,
-                WindowHeight = height,
-                WindowIsMaximized = isMaximized
-            };
-            await WritePreferencesCoreAsync(preferences, cancellationToken);
-
-            logger.LogInformation(
-                "Saved window preference with left {WindowLeft}, top {WindowTop}, width {WindowWidth}, height {WindowHeight}, maximized {WindowIsMaximized}.",
-                left,
-                top,
-                width,
-                height,
-                isMaximized);
-
-            return new WindowPreferenceDto(left, top, width, height, isMaximized);
-        }
-        finally
-        {
-            fileLock.Release();
-        }
-    }
-
-    public async Task<string?> GetBackupDirectoryAsync(CancellationToken cancellationToken)
-    {
-        var preferences = await ReadPreferencesAsync(cancellationToken);
-        return !string.IsNullOrWhiteSpace(preferences.BackupDirectory)
-            && Directory.Exists(preferences.BackupDirectory)
-                ? Path.GetFullPath(preferences.BackupDirectory)
-                : null;
-    }
-
-    public async Task SaveBackupDirectoryAsync(
-        string backupDirectory,
-        CancellationToken cancellationToken)
-    {
-        if (string.IsNullOrWhiteSpace(backupDirectory) || !Directory.Exists(backupDirectory))
-        {
-            throw new ValidationException("Backup directory is invalid.", "backupDirectory");
-        }
-
-        var normalizedDirectory = Path.GetFullPath(backupDirectory);
-        var fileLock = GetFileLock();
-        await fileLock.WaitAsync(cancellationToken);
-        try
-        {
-            var preferences = await ReadPreferencesCoreAsync(throwOnIoError: true, cancellationToken);
-            await WritePreferencesCoreAsync(
-                preferences with { BackupDirectory = normalizedDirectory },
-                cancellationToken);
-        }
-        finally
-        {
-            fileLock.Release();
-        }
-
-        logger.LogInformation("Saved backup directory preference {BackupDirectory}.", normalizedDirectory);
-    }
-
-    public async Task<AutomaticBackupPreferenceDto> GetAutomaticBackupPreferenceAsync(
-        CancellationToken cancellationToken)
-    {
-        var preferences = await ReadPreferencesAsync(cancellationToken);
-        return ToAutomaticBackupPreferenceDto(preferences);
-    }
-
-    public async Task<AutomaticBackupPreferenceDto> SaveAutomaticBackupSettingsAsync(
-        AutomaticBackupSettingsSaveRequest request,
-        CancellationToken cancellationToken)
-    {
-        var fileLock = GetFileLock();
-        await fileLock.WaitAsync(cancellationToken);
-        try
-        {
-            var preferences = await ReadPreferencesCoreAsync(throwOnIoError: true, cancellationToken);
-            var enabled = request.Enabled ?? (preferences.AutoBackupEnabled ?? DefaultAutoBackupEnabled);
-            var retentionCount = request.RetentionCount is null
-                ? NormalizeOrDefaultAutoBackupRetentionCount(preferences.AutoBackupRetentionCount)
-                : NormalizeAutoBackupRetentionCount(request.RetentionCount, "retentionCount");
-            var customDirectory = request.ResetToDefaultDirectory == true
-                ? null
-                : NormalizeStoredDirectoryOrNull(preferences.AutoBackupDirectory);
-            var lastError = request.ResetToDefaultDirectory == true || !enabled
-                ? null
-                : preferences.LastAutoBackupError;
-
-            preferences = preferences with
-            {
-                AutoBackupEnabled = enabled,
-                AutoBackupDirectory = customDirectory,
-                AutoBackupRetentionCount = retentionCount,
-                LastAutoBackupError = lastError
-            };
-            await WritePreferencesCoreAsync(preferences, cancellationToken);
-
-            logger.LogInformation(
-                "Saved automatic backup settings: enabled {AutoBackupEnabled}, retention {AutoBackupRetentionCount}, custom directory {AutoBackupDirectory}.",
-                enabled,
-                retentionCount,
-                customDirectory ?? "(default)");
-
-            return ToAutomaticBackupPreferenceDto(preferences);
-        }
-        finally
-        {
-            fileLock.Release();
-        }
-    }
-
-    public async Task<AutomaticBackupPreferenceDto> SaveAutomaticBackupDirectoryAsync(
-        string directory,
-        CancellationToken cancellationToken)
-    {
-        if (string.IsNullOrWhiteSpace(directory)
-            || !Path.IsPathFullyQualified(directory.Trim())
-            || !Directory.Exists(directory.Trim()))
-        {
-            throw new ValidationException("Automatic backup directory is invalid.", "directory");
-        }
-
-        var normalizedDirectory = NormalizeDirectoryPath(directory.Trim());
-        var fileLock = GetFileLock();
-        await fileLock.WaitAsync(cancellationToken);
-        try
-        {
-            var preferences = await ReadPreferencesCoreAsync(throwOnIoError: true, cancellationToken);
-            preferences = preferences with
-            {
-                AutoBackupDirectory = normalizedDirectory,
-                LastAutoBackupError = null
-            };
-            await WritePreferencesCoreAsync(preferences, cancellationToken);
-
-            logger.LogInformation(
-                "Saved automatic backup directory preference {AutoBackupDirectory}.",
-                normalizedDirectory);
-
-            return ToAutomaticBackupPreferenceDto(preferences);
-        }
-        finally
-        {
-            fileLock.Release();
-        }
-    }
-
-    public async Task RecordAutomaticBackupSuccessAsync(
-        DateTimeOffset completedAtUtc,
-        string fileName,
-        string fingerprint,
-        CancellationToken cancellationToken)
-    {
-        var fileLock = GetFileLock();
-        await fileLock.WaitAsync(cancellationToken);
-        try
-        {
-            var preferences = await ReadPreferencesCoreAsync(throwOnIoError: true, cancellationToken);
-            preferences = preferences with
-            {
-                LastAutoBackupAtUtc = completedAtUtc,
-                LastAutoBackupFileName = fileName,
-                LastAutoBackupFingerprint = fingerprint,
-                LastAutoBackupError = null
-            };
-            await WritePreferencesCoreAsync(preferences, cancellationToken);
-        }
-        finally
-        {
-            fileLock.Release();
-        }
-    }
-
-    public async Task RecordAutomaticBackupFailureAsync(
-        string errorMessage,
-        CancellationToken cancellationToken)
-    {
-        var fileLock = GetFileLock();
-        await fileLock.WaitAsync(cancellationToken);
-        try
-        {
-            var preferences = await ReadPreferencesCoreAsync(throwOnIoError: true, cancellationToken);
-            preferences = preferences with
-            {
-                LastAutoBackupError = string.IsNullOrWhiteSpace(errorMessage)
-                    ? "Could not create automatic backup."
-                    : errorMessage.Trim()
-            };
-            await WritePreferencesCoreAsync(preferences, cancellationToken);
-        }
-        finally
-        {
-            fileLock.Release();
-        }
-    }
-
-    private static AutomaticBackupPreferenceDto ToAutomaticBackupPreferenceDto(StoredPreferences preferences)
-    {
-        return new AutomaticBackupPreferenceDto(
-            preferences.AutoBackupEnabled ?? DefaultAutoBackupEnabled,
-            NormalizeStoredDirectoryOrNull(preferences.AutoBackupDirectory),
-            NormalizeOrDefaultAutoBackupRetentionCount(preferences.AutoBackupRetentionCount),
-            preferences.LastAutoBackupAtUtc,
-            string.IsNullOrWhiteSpace(preferences.LastAutoBackupFileName) ? null : preferences.LastAutoBackupFileName.Trim(),
-            string.IsNullOrWhiteSpace(preferences.LastAutoBackupFingerprint) ? null : preferences.LastAutoBackupFingerprint.Trim(),
-            string.IsNullOrWhiteSpace(preferences.LastAutoBackupError) ? null : preferences.LastAutoBackupError.Trim());
-    }
-
-    private static string? NormalizeStoredDirectoryOrNull(string? directory)
-    {
-        if (string.IsNullOrWhiteSpace(directory))
-        {
-            return null;
-        }
-
-        var trimmed = directory.Trim();
-        return Path.IsPathFullyQualified(trimmed)
-            ? NormalizeDirectoryPath(trimmed)
-            : null;
-    }
-
-    internal static string NormalizeDirectoryPath(string path)
-    {
-        var fullPath = Path.GetFullPath(path);
-        var root = Path.GetPathRoot(fullPath);
-        return !string.IsNullOrEmpty(root) && string.Equals(fullPath, root, StringComparison.OrdinalIgnoreCase)
-            ? fullPath
-            : Path.TrimEndingDirectorySeparator(fullPath);
-    }
-
-    private static int NormalizeOrDefaultAutoBackupRetentionCount(int? count)
-    {
-        return count is not null && AutomaticBackupRetentionCounts.All.Contains(count.Value)
-            ? count.Value
-            : DefaultAutoBackupRetentionCount;
-    }
-
-    private static int NormalizeAutoBackupRetentionCount(int? count, string field)
-    {
-        if (count is null || !AutomaticBackupRetentionCounts.All.Contains(count.Value))
-        {
-            throw new ValidationException("Automatic backup retention count is invalid.", field);
-        }
-
-        return count.Value;
-    }
-
-    public async Task<string?> GetTaskExportDirectoryAsync(CancellationToken cancellationToken)
-    {
-        var preferences = await ReadPreferencesAsync(cancellationToken);
-        return !string.IsNullOrWhiteSpace(preferences.TaskExportDirectory)
-            && Directory.Exists(preferences.TaskExportDirectory)
-                ? Path.GetFullPath(preferences.TaskExportDirectory)
-                : null;
-    }
-
-    public async Task SaveTaskExportDirectoryAsync(
-        string taskExportDirectory,
-        CancellationToken cancellationToken)
-    {
-        if (string.IsNullOrWhiteSpace(taskExportDirectory) || !Directory.Exists(taskExportDirectory))
-        {
-            throw new ValidationException("Task export directory is invalid.", "taskExportDirectory");
-        }
-
-        var normalizedDirectory = Path.GetFullPath(taskExportDirectory);
-        var fileLock = GetFileLock();
-        await fileLock.WaitAsync(cancellationToken);
-        try
-        {
-            var preferences = await ReadPreferencesCoreAsync(throwOnIoError: true, cancellationToken);
-            await WritePreferencesCoreAsync(
-                preferences with { TaskExportDirectory = normalizedDirectory },
-                cancellationToken);
-        }
-        finally
-        {
-            fileLock.Release();
-        }
-
-        logger.LogInformation("Saved task export directory preference {TaskExportDirectory}.", normalizedDirectory);
-    }
-
     public async Task<TaskExportColumnPreferenceDto> GetTaskExportColumnPreferenceAsync(
         CancellationToken cancellationToken)
     {
@@ -851,11 +516,6 @@ public sealed class AppPreferenceService(
             DefaultShowRelationships,
             DefaultAllowEditingCompletedTasks,
             DefaultAllowEditingCancelledTasks,
-            null,
-            null,
-            null,
-            null,
-            DefaultWindowIsMaximized,
             DefaultColorScheme,
             TaskFilterLayout: DefaultTaskFilterLayout,
             FontSize: DefaultFontSize,
@@ -1294,71 +954,11 @@ public sealed class AppPreferenceService(
             ? TaskListSortDirections.Descending
             : TaskListSortDirections.Ascending;
     }
-
-    private WindowPreferenceDto NormalizeOrDefaultWindowPreference(StoredPreferences preferences)
-    {
-        try
-        {
-            var isMaximized = preferences.WindowIsMaximized ?? DefaultWindowIsMaximized;
-            if (preferences.WindowLeft is null
-                || preferences.WindowTop is null
-                || preferences.WindowWidth is null
-                || preferences.WindowHeight is null)
-            {
-                return new WindowPreferenceDto(null, null, null, null, isMaximized);
-            }
-
-            return new WindowPreferenceDto(
-                NormalizeWindowCoordinate(preferences.WindowLeft, "left"),
-                NormalizeWindowCoordinate(preferences.WindowTop, "top"),
-                NormalizeWindowSize(preferences.WindowWidth, MinimumWindowWidth, MaximumWindowWidth, "width"),
-                NormalizeWindowSize(preferences.WindowHeight, MinimumWindowHeight, MaximumWindowHeight, "height"),
-                isMaximized);
-        }
-        catch (ValidationException exception)
-        {
-            logger.LogWarning(exception, "Stored window preference is invalid.");
-            return new WindowPreferenceDto(null, null, null, null, DefaultWindowIsMaximized);
-        }
-    }
-
-    private static int NormalizeWindowCoordinate(int? value, string field)
-    {
-        if (value is null || value < MinimumWindowCoordinate || value > MaximumWindowCoordinate)
-        {
-            throw new ValidationException("Window preference is invalid.", field);
-        }
-
-        return value.Value;
-    }
-
-    private static int NormalizeWindowSize(int? value, int minimum, int maximum, string field)
-    {
-        if (value is null || value < minimum || value > maximum)
-        {
-            throw new ValidationException("Window preference is invalid.", field);
-        }
-
-        return value.Value;
-    }
 }
 
 public interface IAppPreferencePathProvider
 {
     string GetPreferencesPath();
-}
-
-public sealed class AppPreferencePathProvider(string? customPreferencesPath = null) : IAppPreferencePathProvider
-{
-    public string GetPreferencesPath()
-    {
-        if (!string.IsNullOrWhiteSpace(customPreferencesPath))
-        {
-            return customPreferencesPath;
-        }
-
-        return Path.Combine(DatabasePathProvider.GetDataDirectory(), "app-preferences.json");
-    }
 }
 
 public sealed record EditorPreferenceDto(string BodyFormatCode, string MarkdownEditType, int EditorHeight);
@@ -1493,10 +1093,6 @@ public sealed record LayoutPreferenceSaveRequest(
     int? UpcomingDeadlineDays = null,
     string? FinishedTaskNavigation = null);
 
-public sealed record WindowPreferenceDto(int? Left, int? Top, int? Width, int? Height, bool IsMaximized);
-
-public sealed record WindowPreferenceSaveRequest(int? Left, int? Top, int? Width, int? Height, bool IsMaximized);
-
 public sealed record TaskExportColumnPreferenceDto(
     IReadOnlyList<string> Columns,
     string SortMode,
@@ -1506,30 +1102,6 @@ public sealed record TaskExportColumnPreferenceSaveRequest(
     IReadOnlyCollection<string>? Columns,
     string? SortMode = null,
     IReadOnlyDictionary<string, string>? SortDirections = null);
-
-public static class AutomaticBackupRetentionCounts
-{
-    public const int Seven = 7;
-    public const int Fourteen = 14;
-    public const int Thirty = 30;
-    public const int Default = Fourteen;
-
-    public static readonly int[] All = [Seven, Fourteen, Thirty];
-}
-
-public sealed record AutomaticBackupPreferenceDto(
-    bool Enabled,
-    string? CustomDirectory,
-    int RetentionCount,
-    DateTimeOffset? LastBackupAtUtc,
-    string? LastBackupFileName,
-    string? LastBackupFingerprint,
-    string? LastError);
-
-public sealed record AutomaticBackupSettingsSaveRequest(
-    bool? Enabled = null,
-    int? RetentionCount = null,
-    bool? ResetToDefaultDirectory = null);
 
 internal sealed record StoredPreferences(
     string? EditorBodyFormatCode,
@@ -1544,14 +1116,7 @@ internal sealed record StoredPreferences(
     bool? ShowRelationships,
     bool? AllowEditingCompletedTasks,
     bool? AllowEditingCancelledTasks,
-    int? WindowLeft,
-    int? WindowTop,
-    int? WindowWidth,
-    int? WindowHeight,
-    bool? WindowIsMaximized,
     string? ColorScheme,
-    string? BackupDirectory = null,
-    string? TaskExportDirectory = null,
     IReadOnlyDictionary<string, string>? TaskSortModes = null,
     IReadOnlyDictionary<string, string>? TaskSortDirections = null,
     bool? TaskSelectionCoachmarkSeen = null,
@@ -1562,12 +1127,5 @@ internal sealed record StoredPreferences(
     string? TaskExportSortMode = null,
     IReadOnlyDictionary<string, string>? TaskExportSortDirections = null,
     string? UnsavedChangesAction = null,
-    bool? AutoBackupEnabled = null,
-    string? AutoBackupDirectory = null,
-    int? AutoBackupRetentionCount = null,
-    DateTimeOffset? LastAutoBackupAtUtc = null,
-    string? LastAutoBackupFileName = null,
-    string? LastAutoBackupFingerprint = null,
-    string? LastAutoBackupError = null,
     int? UpcomingDeadlineDays = null,
     string? FinishedTaskNavigation = null);

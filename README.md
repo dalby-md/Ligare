@@ -33,15 +33,17 @@ Open `http://localhost:5000`, create the initial System Admin account, and press
 
 ### Run with Docker Compose
 
+Choose one profile. SQLite needs no database credentials. For PostgreSQL, set `POSTGRES_PASSWORD`. For SQL Server, set `MSSQL_SA_PASSWORD`. Supply the value in your shell environment or in an untracked `.env` file beside `docker-compose.yml`.
+
 ```bash
 # SQLite profile
 docker compose --profile sqlite up -d --build
 
 # PostgreSQL profile
-POSTGRES_PASSWORD='YourStrong!Passw0rd' docker compose --profile postgres up -d --build
+docker compose --profile postgres up -d --build
 
 # SQL Server (MSSQL) profile
-MSSQL_SA_PASSWORD='YourStrong!Passw0rd' docker compose --profile mssql up -d --build
+docker compose --profile mssql up -d --build
 ```
 
 ---
@@ -64,7 +66,7 @@ External providers in `Ligare.Web/appsettings.json` use simple boolean `"Enabled
    ```
 3. Run `ASPNETCORE_ENVIRONMENT=Development dotnet run --project Ligare.Web` in Bash to load user secrets.
 
-See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for full Google OAuth, Microsoft Entra ID, SQL Server, Docker, and IIS instructions.
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for Google OAuth, Microsoft Entra ID, SQLite, SQL Server, PostgreSQL, Docker and IIS setup.
 
 ---
 
@@ -97,8 +99,10 @@ See [test coverage and prerequisites](docs/testing/ui-tests.md) and [interactive
 
 ## Documentation
 
+See the [documentation index](docs/README.md) for product requirements, implementation plans and architecture decisions.
+
 - [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — Docker, SQLite, PostgreSQL, SQL Server, Google OAuth, Entra ID, IIS, and MCP setup
-- [docs/workstation-setup.md](docs/workstation-setup.md) — Local development prerequisites and EF Core migration workflow
+- [docs/workstation-setup.md](docs/workstation-setup.md) — Local setup and [PowerShell migrations for SQLite, SQL Server and PostgreSQL](docs/workstation-setup.md#adding-ef-core-migrations)
 - [docs/DATA_MODEL.md](docs/DATA_MODEL.md) — Multi-tenant workspace & task schema
 - [docs/help/using-ligare.md](docs/help/using-ligare.md) — User guide & browser-safe keyboard shortcut map
 - [docs/help/mcp-server.md](docs/help/mcp-server.md) — Remote MCP server & Personal Access Tokens

@@ -5,8 +5,8 @@ description: Tables, relationships, integrity rules, schema lifecycle, and the s
 license: MIT
 ---
 
-# Todo Database
+# Ligare database
 
-* [Ligare SQLite Database](databases/okf-todo.md) - Describes the local SQLite database and its ownership boundary.
+* [Ligare SQLite Database](databases/okf-todo.md) - Describes how the Ligare server stores workspaces in SQLite.
 * [Tables](tables/index.md) - Indexes the physical application tables.
 * [Database References](references/index.md) - Indexes relationships, integrity rules, and schema lifecycle guidance.

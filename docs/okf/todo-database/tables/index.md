@@ -7,7 +7,7 @@
 * [AspNetUserLogins](asp-net-user-logins.md) - Links external provider identities to local accounts.
 * [AspNetUserRoles](asp-net-user-roles.md) - Associates users with Identity roles independently of workspace membership.
 * [AspNetUserTokens](asp-net-user-tokens.md) - Stores provider tokens managed by ASP.NET Core Identity.
-* [AspNetUsers](asp-net-users.md) - Stores Identity accounts, sign-in state and the last selected workspace.
+* [AspNetUsers](asp-net-users.md) - Stores Identity accounts, sign-in state and the last login time.
 * [BodyFormats](body-formats.md) - Defines selectable body formats referenced by tasks.
 * [Images](images.md) - Stores issue and task image bytes with exactly one owning record.
 * [Issues](issues.md) - Stores the legacy rich-text issue records.
@@ -27,7 +27,7 @@
 * [TaskTaskTags](task-task-tags.md) - Associates tasks and tags through a composite primary key.
 * [TaskTypes](task-types.md) - Defines selectable task categories.
 * [TaskWaitingFors](task-waiting-fors.md) - Stores task wait-target history with at most one active target per task.
-* [UserPreferences](user-preferences.md) - Stores user preferences, including workspace UI settings.
+* [UserPreferences](user-preferences.md) - Stores account settings, including the administrator preference for showing external sign-in guidance.
 * [WorkspaceInvites](workspace-invites.md) - Tracks workspace invitation hashes, roles, expiry and acceptance.
 * [WorkspaceMembers](workspace-members.md) - Associates users with workspaces and records their access roles.
 * [Workspaces](workspaces.md) - Defines personal and shared workspaces that scope task data.

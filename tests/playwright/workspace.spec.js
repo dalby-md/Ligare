@@ -200,6 +200,38 @@ test.describe('Signed-in workspace', () => {
     await expect(page.locator('.task-row-star-button.is-starred')).toHaveCount(2);
   });
 
+  test('Markdown export downloads the current task inventory in the browser', async ({ page }) => {
+    await createTask(page, 'Check København export');
+    await page.locator('#task-export-button').click();
+    const pending = page.waitForEvent('download');
+    await page.locator('#task-export-confirm-button').click();
+    const download = await pending;
+    expect(download.suggestedFilename()).toMatch(/^ligare-results-.+[.]md$/);
+    expect(await readFile(await download.path(), 'utf8')).toContain('Check København export');
+    await expect(page.locator('#task-export-overlay')).toBeHidden();
+  });
+
+  test('data settings explain the limits of workspace exports', async ({ page }) => {
+    await page.locator('#settings-button').click();
+    await page.locator('[data-preference-section="database"]').click();
+    const panel = page.locator('[data-preference-panel="database"]');
+    await expect(panel).toContainText('Export JSON');
+    await expect(panel).toContainText('server administrator');
+    await expect(panel.getByRole('button')).toHaveCount(0);
+  });
+
+  test('sample tasks can be added and removed in an empty workspace', async ({ page }) => {
+    await page.locator('#settings-button').click();
+    await page.locator('[data-preference-section="sample-data"]').click();
+    await page.locator('#add-sample-data-button').click();
+    await expect(page.locator('#sample-data-status')).toContainText('Sample data added', { timeout: 25000 });
+    await page.locator('#remove-sample-data-button').click();
+    await page.locator('#confirmation-confirm-button').click();
+    await expect(page.locator('#sample-data-status')).toContainText('removed', { timeout: 25000 });
+    await expect(page.locator('#add-sample-data-button')).toBeVisible();
+    await expect(page.locator('#task-list .task-row')).toHaveCount(0);
+  });
+
   test('workspace JSON export includes the saved task and its checklist', async ({ page }) => {
     await createTask(page, 'Export this task');
     await page.locator('#checklist-new-text').fill('Verify export');

@@ -5,6 +5,9 @@ namespace Ligare.Tests;
 public sealed class HtmlSanitizerServiceTests
 {
     [Theory]
+    [InlineData("app://image/")]
+    [InlineData("app://image/1/other")]
+    [InlineData("app://other/1")]
     [InlineData("/api/images/")]
     [InlineData("/api/images/1/../../other")]
     [InlineData("//example.com/api/images/2")]
@@ -34,7 +37,7 @@ public sealed class HtmlSanitizerServiceTests
         Assert.DoesNotContain("onclick", sanitized, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("javascript:", sanitized, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("https://attacker.example/pixel.png", sanitized, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("src=\"app://image/42\"", sanitized, StringComparison.Ordinal);
+        Assert.Contains("src=\"/api/images/42\"", sanitized, StringComparison.Ordinal);
         Assert.Contains("href=\"https://dalby.md\"", sanitized, StringComparison.Ordinal);
     }
 
@@ -61,7 +64,7 @@ public sealed class HtmlSanitizerServiceTests
             CancellationToken.None);
 
         Assert.Contains("<p>Evidence</p>", createdHtml.Body);
-        Assert.Contains("app://image/7", createdHtml.Body);
+        Assert.Contains("/api/images/7", createdHtml.Body);
         Assert.DoesNotContain("<script", createdHtml.Body, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("onerror", createdHtml.Body, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("https://attacker.example/leak.png", createdHtml.Body, StringComparison.OrdinalIgnoreCase);

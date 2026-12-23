@@ -24,11 +24,9 @@ public sealed class ImageService(AppDbContext dbContext, ILogger<ImageService> l
             throw new BridgeException("UnsupportedImageType", "Only PNG, JPEG, GIF, and WebP images are supported.");
         }
 
-        var hasIssueOwner = request.IssueId is not null;
-        var hasTaskOwner = request.TaskId is not null;
-        if (hasIssueOwner == hasTaskOwner)
+        if (request.TaskId is null)
         {
-            throw new BridgeException("ValidationFailed", "Image must belong to exactly one issue or task.");
+            throw new BridgeException("ValidationFailed", "An image must belong to a task.");
         }
 
         if (request.Base64Data is null)
@@ -56,27 +54,13 @@ public sealed class ImageService(AppDbContext dbContext, ILogger<ImageService> l
             throw new BridgeException("ImageTooLarge", "Image must be 5 MB or smaller.");
         }
 
-        if (request.IssueId is not null)
+        if (!await dbContext.TaskItems.AnyAsync(task => task.Id == request.TaskId, cancellationToken))
         {
-            var issueExists = await dbContext.Issues.AnyAsync(issue => issue.Id == request.IssueId, cancellationToken);
-            if (!issueExists)
-            {
-                throw new BridgeException("NotFound", "Issue was not found.");
-            }
-        }
-
-        if (request.TaskId is not null)
-        {
-            var taskExists = await dbContext.TaskItems.AnyAsync(task => task.Id == request.TaskId, cancellationToken);
-            if (!taskExists)
-            {
-                throw new BridgeException("NotFound", "Task was not found.");
-            }
+            throw new BridgeException("NotFound", "Task was not found.");
         }
 
         var image = new ImageAsset
         {
-            IssueId = request.IssueId,
             TaskId = request.TaskId,
             Filename = request.Filename,
             MimeType = request.MimeType,
@@ -90,10 +74,7 @@ public sealed class ImageService(AppDbContext dbContext, ILogger<ImageService> l
         await dbContext.SaveChangesAsync(cancellationToken);
 
         logger.LogInformation(
-            "Stored editor image {ImageId} for {OwnerType} {OwnerId}.",
-            image.Id,
-            request.TaskId is null ? "issue" : "task",
-            request.TaskId ?? request.IssueId);
+            "Stored editor image {ImageId} for task {TaskId}.", image.Id, request.TaskId);
 
         return new ImageCreateResult(image.Id, $"/api/images/{image.Id}");
     }
@@ -116,7 +97,7 @@ public sealed class ImageService(AppDbContext dbContext, ILogger<ImageService> l
 
     public async Task<ImageDto> GetAsync(int id, CancellationToken cancellationToken)
     {
-        var image = await dbContext.Images.FindAsync([id], cancellationToken);
+        var image = await dbContext.Images.AsNoTracking().SingleOrDefaultAsync(item => item.Id == id, cancellationToken);
 
         if (image is null)
         {
@@ -162,7 +143,6 @@ public sealed class ImageService(AppDbContext dbContext, ILogger<ImageService> l
 }
 
 public sealed record ImageCreateRequest(
-    int? IssueId,
     int? TaskId,
     string? Filename,
     string MimeType,

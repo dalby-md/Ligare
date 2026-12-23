@@ -9,8 +9,6 @@ namespace Ligare.Core.Services;
 
 public sealed class TaskMarkdownExportService(
     AppDbContext dbContext,
-    ITaskMarkdownExportDestinationPicker destinationPicker,
-    AppPreferenceService preferenceService,
     ILogger<TaskMarkdownExportService> logger)
 {
     public async Task<TaskMarkdownExportResult> ExportAsync(
@@ -18,99 +16,20 @@ public sealed class TaskMarkdownExportService(
         CancellationToken cancellationToken)
     {
         var content = await PrepareExportAsync(request, cancellationToken);
-        var scope = content.Scope;
-        var rows = content.Rows;
-        var exportedAt = content.ExportedAt;
-        var viewName = content.ViewName;
-        var sortDescription = content.SortDescription;
-        var selectedColumns = content.SelectedColumns;
-        var suggestedFileName = BuildSuggestedFileName(scope.Name, exportedAt);
-        var initialDirectory = await preferenceService.GetTaskExportDirectoryAsync(cancellationToken);
-        var selectedPath = await destinationPicker.PickAsync(
-            suggestedFileName,
-            initialDirectory,
-            cancellationToken);
-        if (string.IsNullOrWhiteSpace(selectedPath))
-        {
-            return new TaskMarkdownExportResult(
-                true,
-                null,
-                rows.Count,
-                TaskMarkdownExportKinds.CurrentResults,
-                scope.Name);
-        }
+        var markdown = RenderMarkdown(
+            content.Scope,
+            content.ViewName,
+            content.SortDescription,
+            content.SelectedColumns,
+            content.Rows,
+            content.ExportedAt);
 
-        var destinationPath = EnsureMarkdownExtension(Path.GetFullPath(selectedPath));
-        var destinationDirectory = Path.GetDirectoryName(destinationPath)
-            ?? throw new ValidationException("Export destination is invalid.", "destinationPath");
-        Directory.CreateDirectory(destinationDirectory);
-
-        var temporaryPath = Path.Combine(
-            destinationDirectory,
-            $".{Path.GetFileName(destinationPath)}.{Guid.NewGuid():N}.tmp");
-
-        try
-        {
-            var markdown = RenderMarkdown(
-                scope,
-                viewName,
-                sortDescription,
-                selectedColumns,
-                rows,
-                exportedAt);
-            await File.WriteAllTextAsync(
-                temporaryPath,
-                markdown,
-                new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
-                cancellationToken);
-            File.Move(temporaryPath, destinationPath, overwrite: true);
-
-            try
-            {
-                await preferenceService.SaveTaskExportDirectoryAsync(
-                    destinationDirectory,
-                    cancellationToken);
-            }
-            catch (Exception exception)
-            {
-                logger.LogWarning(
-                    exception,
-                    "Task export succeeded, but the export directory preference could not be saved.");
-            }
-
-            logger.LogInformation(
-                "Exported {TaskCount} tasks from {ExportScope} to Markdown at {ExportPath}.",
-                rows.Count,
-                scope.Name,
-                destinationPath);
-
-            return new TaskMarkdownExportResult(
-                false,
-                destinationPath,
-                rows.Count,
-                TaskMarkdownExportKinds.CurrentResults,
-                scope.Name);
-        }
-        catch (ValidationException)
-        {
-            throw;
-        }
-        catch (Exception exception)
-        {
-            logger.LogError(
-                exception,
-                "Could not export tasks from {ExportScope} to {ExportPath}.",
-                scope.Name,
-                destinationPath);
-            throw new BridgeException("TaskExportFailed", "Could not create the Markdown task export.");
-        }
-        finally
-        {
-            if (File.Exists(temporaryPath))
-            {
-                File.Delete(temporaryPath);
-            }
-        }
+        return new TaskMarkdownExportResult(
+            BuildSuggestedFileName(content.Scope.Name, content.ExportedAt),
+            markdown,
+            content.Rows.Count,
+            TaskMarkdownExportKinds.CurrentResults,
+            content.Scope.Name);
     }
 
     public async Task<TaskHtmlClipboardResult> CreateHtmlClipboardAsync(
@@ -799,13 +718,6 @@ public sealed class TaskMarkdownExportService(
         var slug = builder.ToString().Trim('-');
         return string.IsNullOrWhiteSpace(slug) ? "tasks" : slug;
     }
-
-    private static string EnsureMarkdownExtension(string path)
-    {
-        return string.IsNullOrEmpty(Path.GetExtension(path))
-            ? $"{path}.md"
-            : path;
-    }
 }
 
 public static class TaskMarkdownExportKinds
@@ -942,8 +854,8 @@ public sealed record TaskMarkdownExportRequest(
     IReadOnlyDictionary<string, string>? SortDirections = null);
 
 public sealed record TaskMarkdownExportResult(
-    bool Cancelled,
-    string? FilePath,
+    string FileName,
+    string Markdown,
     int TaskCount,
     string ExportKind,
     string ScopeName);

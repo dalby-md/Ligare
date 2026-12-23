@@ -1,4 +1,6 @@
-# Ligare Documentation
+# Ligare documentation
+
+## Setup and use
 
 - [Minimal hosting](adr-0004-minimal-hosting.md) — core requirement and design decisions for the browser and MCP
 - [DEPLOYMENT.md](DEPLOYMENT.md) — Docker, SQLite, PostgreSQL, SQL Server (MSSQL), Google OAuth, Microsoft Entra ID, IIS, and remote MCP setup
@@ -9,3 +11,10 @@
 - [help/okf-layer.md](help/okf-layer.md) — Open Knowledge Format (OKF) layer
 - [ai-assistants.md](ai-assistants.md) — Connecting AI assistants (Claude, Codex, Antigravity) to Ligare over MCP
 - [what-is-okf.md](what-is-okf.md) — Background on the Open Knowledge Format
+
+## Development and architecture
+
+- [Product requirements](PRD.md) and [implementation plan](IMPLEMENTATION_PLAN.md)
+- [Task bodies and embedded images](adr-0001-task-bodies-and-images.md)
+- [Automatic database migrations](adr-0002-automatic-database-migrations.md)
+- [Test coverage and release checks](testing/ui-tests.md)

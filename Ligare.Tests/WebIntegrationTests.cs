@@ -78,6 +78,25 @@ public sealed partial class WebIntegrationTests(ITestOutputHelper output)
         Assert.Single(lists.GetProperty("payload").EnumerateArray());
     }
 
+    [Theory]
+    [InlineData("issue.get")]
+    [InlineData("issue.save")]
+    public async Task Bridge_RejectsLegacyIssueCommands(string command)
+    {
+        await using var factory = CreateFactory("MultiUser", "Open");
+        using var client = factory.CreateClient();
+        using var registration = await client.PostAsJsonAsync("/api/auth/register", new
+        {
+            email = "owner@example.com", password = "Password123!", displayName = "Owner"
+        });
+        registration.EnsureSuccessStatusCode();
+        var me = await client.GetFromJsonAsync<JsonElement>("/api/auth/me");
+        var result = await SendBridgeAsync(client, me.GetProperty("csrfToken").GetString(), null,
+            command, new { id = 1, title = "Legacy" });
+        Assert.False(result.GetProperty("ok").GetBoolean());
+        Assert.Equal("InvalidMessage", result.GetProperty("error").GetProperty("code").GetString());
+    }
+
     [Fact]
     public async Task HealthAndSecurityHeaders_Work()
     {
