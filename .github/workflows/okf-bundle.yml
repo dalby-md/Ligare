@@ -52,6 +52,8 @@ jobs:
       - name: Build Ligare and verify OKF bundle matches live EF Core SQLite schema
         run: |
           dotnet tool restore
+          # EF reads project metadata before its implicit build on a fresh checkout.
+          dotnet restore Ligare.Data.Sqlite
           live_db="$RUNNER_TEMP/okf-live-schema.db"
           dotnet ef database update --project Ligare.Data.Sqlite --configuration Release --connection "Data Source=$live_db"
           python -B .agents/skills/compile-okf-context/scripts/check_okf_schema_drift.py \
