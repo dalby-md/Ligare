@@ -140,48 +140,18 @@
       });
       left.appendChild(select);
 
-      const newWsBtn = makeBtn('+ New Workspace', async function () {
-        const name = window.prompt('Shared workspace name:');
-        if (!name || !name.trim()) return;
-        const res = await fetch('/api/workspaces', {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name: name.trim() })
-        });
-        if (res.ok) {
-          const created = await res.json();
-          await fetch(`/api/workspaces/${encodeURIComponent(created.id)}/select`, {
-            method: 'POST',
-            credentials: 'same-origin'
-          });
-          window.location.reload();
-        }
+      const newWsBtn = makeBtn('+ New Workspace', function () {
+        openNewWorkspaceModal(newWsBtn);
       });
       left.appendChild(newWsBtn);
 
-      const inviteBtn = makeBtn('Invite', async function () {
-        const email = window.prompt('Email address to invite to this workspace:');
-        if (!email || !email.trim()) return;
-        const role = window.prompt('Role (Owner, Editor, Viewer):', 'Editor') || 'Editor';
-        const res = await fetch(`/api/workspaces/${encodeURIComponent(state.activeWorkspaceId)}/invites`, {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: email.trim(), role: role.trim() })
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          window.alert(data.message || 'Could not create invite.');
-          return;
-        }
-        const link = `${window.location.origin}/login.html?invite=${encodeURIComponent(data.token)}`;
-        window.prompt('Share this invite link (valid until ' + data.expiresUtc + '):', link);
+      const inviteBtn = makeBtn('Invite', function () {
+        openInviteModal(inviteBtn);
       });
       left.appendChild(inviteBtn);
     } else {
       const badge = document.createElement('span');
-      badge.textContent = 'OKF Todo Web (Personal)';
+      badge.textContent = 'Ligare (Personal)';
       badge.style.fontWeight = '600';
       left.appendChild(badge);
     }
@@ -189,27 +159,10 @@
     const right = document.createElement('div');
     right.style.cssText = 'display:flex;align-items:center;gap:8px;';
 
-    right.appendChild(makeBtn('MCP Tokens', async function () {
-      const name = window.prompt('Create new MCP Personal Access Token — enter a label (or Cancel to skip):');
-      if (!name || !name.trim()) return;
-      const scopes = window.prompt('Scopes ("read,write" or "read"):', 'read,write') || 'read,write';
-      const res = await fetch('/api/tokens', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: name.trim(), workspaceId: state.activeWorkspaceId, scopes: scopes.trim() })
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        window.alert(data.message || 'Could not create token.');
-        return;
-      }
-      const mcpUrl = `${window.location.origin}/mcp`;
-      window.prompt(
-        `Copy your token now (shown once). MCP Streamable HTTP URL: ${mcpUrl}`,
-        data.rawToken
-      );
-    }));
+    const tokensBtn = makeBtn('MCP Tokens', function () {
+      openMcpTokenModal(tokensBtn);
+    });
+    right.appendChild(tokensBtn);
 
     right.appendChild(makeBtn('Export JSON', function () {
       window.location.href = '/api/workspaces/export';
@@ -228,6 +181,358 @@
     bar.appendChild(left);
     bar.appendChild(right);
     document.body.insertBefore(bar, document.body.firstChild);
+  }
+
+  function ensureWebModal() {
+    let overlay = document.getElementById('web-shell-modal-overlay');
+    if (overlay) return overlay;
+
+    overlay = document.createElement('div');
+    overlay.id = 'web-shell-modal-overlay';
+    overlay.className = 'modal-overlay';
+    overlay.hidden = true;
+    overlay.innerHTML =
+      '<section class="web-shell-modal" role="dialog" aria-modal="true" aria-labelledby="web-shell-modal-title">' +
+        '<header class="web-shell-modal-header">' +
+          '<h2 id="web-shell-modal-title"></h2>' +
+          '<button id="web-shell-modal-close" class="web-shell-modal-close" type="button" aria-label="Close dialog" title="Close (Esc)">Esc</button>' +
+        '</header>' +
+        '<form id="web-shell-modal-form" novalidate>' +
+          '<div id="web-shell-modal-body" class="web-shell-modal-body"></div>' +
+          '<footer id="web-shell-modal-actions" class="web-shell-modal-actions"></footer>' +
+        '</form>' +
+      '</section>';
+
+    document.body.appendChild(overlay);
+    return overlay;
+  }
+
+  function openWebModal({ title, triggerEl, buildBody, submitLabel, onSubmit }) {
+    const overlay = ensureWebModal();
+    const titleEl = overlay.querySelector('#web-shell-modal-title');
+    const closeBtn = overlay.querySelector('#web-shell-modal-close');
+    const form = overlay.querySelector('#web-shell-modal-form');
+    const body = overlay.querySelector('#web-shell-modal-body');
+    const actions = overlay.querySelector('#web-shell-modal-actions');
+
+    titleEl.textContent = title;
+    body.innerHTML = '';
+    actions.innerHTML = '';
+
+    const errorEl = document.createElement('p');
+    errorEl.className = 'web-shell-modal-error';
+    errorEl.setAttribute('role', 'alert');
+    errorEl.hidden = true;
+
+    function showError(msg) {
+      errorEl.textContent = msg;
+      errorEl.hidden = !msg;
+    }
+
+    function close() {
+      overlay.hidden = true;
+      document.removeEventListener('keydown', onKeyDown, true);
+      overlay.removeEventListener('click', onBackdropClick);
+      closeBtn.removeEventListener('click', close);
+      form.onsubmit = null;
+      if (triggerEl && typeof triggerEl.focus === 'function') {
+        triggerEl.focus();
+      }
+    }
+
+    function onKeyDown(e) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        close();
+      }
+    }
+
+    function onBackdropClick(e) {
+      if (e.target === overlay) close();
+    }
+
+    function setFooter(buttons) {
+      actions.innerHTML = '';
+      buttons.forEach(function (b) { actions.appendChild(b); });
+    }
+
+    const cancelBtn = document.createElement('button');
+    cancelBtn.type = 'button';
+    cancelBtn.className = 'web-shell-btn-secondary';
+    cancelBtn.textContent = 'Cancel';
+    cancelBtn.addEventListener('click', close);
+
+    const submitBtn = document.createElement('button');
+    submitBtn.type = 'submit';
+    submitBtn.className = 'web-shell-btn-primary';
+    submitBtn.textContent = submitLabel || 'Save';
+
+    setFooter([cancelBtn, submitBtn]);
+
+    const helpers = { body, errorEl, showError, close, setFooter, submitBtn };
+    const focusTarget = buildBody(helpers);
+    body.appendChild(errorEl);
+
+    form.onsubmit = async function (e) {
+      e.preventDefault();
+      showError('');
+      if (typeof onSubmit !== 'function') return;
+      submitBtn.disabled = true;
+      try {
+        await onSubmit(helpers);
+      } catch (err) {
+        showError(err && err.message ? err.message : 'Something went wrong.');
+      } finally {
+        submitBtn.disabled = false;
+      }
+    };
+
+    overlay.hidden = false;
+    document.addEventListener('keydown', onKeyDown, true);
+    overlay.addEventListener('click', onBackdropClick);
+    closeBtn.addEventListener('click', close);
+
+    setTimeout(function () {
+      if (focusTarget && typeof focusTarget.focus === 'function') {
+        focusTarget.focus();
+        if (typeof focusTarget.select === 'function') focusTarget.select();
+      }
+    }, 0);
+  }
+
+  function makeField(id, labelText, inputEl) {
+    const wrap = document.createElement('div');
+    wrap.className = 'web-shell-modal-field';
+    const label = document.createElement('label');
+    label.htmlFor = id;
+    label.textContent = labelText;
+    inputEl.id = id;
+    wrap.append(label, inputEl);
+    return wrap;
+  }
+
+  function makeCopyField(id, labelText, value) {
+    const wrap = document.createElement('div');
+    wrap.className = 'web-shell-modal-field';
+    const label = document.createElement('label');
+    label.htmlFor = id;
+    label.textContent = labelText;
+
+    const row = document.createElement('div');
+    row.className = 'web-shell-copy-row';
+
+    const input = document.createElement('input');
+    input.id = id;
+    input.type = 'text';
+    input.readOnly = true;
+    input.value = value;
+    input.addEventListener('focus', function () { input.select(); });
+
+    const copyBtn = document.createElement('button');
+    copyBtn.type = 'button';
+    copyBtn.className = 'web-shell-btn-secondary';
+    copyBtn.textContent = 'Copy';
+    copyBtn.addEventListener('click', async function () {
+      try {
+        await navigator.clipboard.writeText(value);
+      } catch {
+        input.select();
+        document.execCommand('copy');
+      }
+      copyBtn.textContent = 'Copied!';
+      setTimeout(function () { copyBtn.textContent = 'Copy'; }, 1800);
+    });
+
+    row.append(input, copyBtn);
+    wrap.append(label, row);
+    return { wrap, input };
+  }
+
+  function openNewWorkspaceModal(triggerEl) {
+    let nameInput;
+    openWebModal({
+      title: 'New shared workspace',
+      triggerEl,
+      submitLabel: 'Create workspace',
+      buildBody: function ({ body }) {
+        const desc = document.createElement('p');
+        desc.className = 'web-shell-modal-desc';
+        desc.textContent = 'Create a shared workspace for your team with its own task lists, members, and roles.';
+        nameInput = document.createElement('input');
+        nameInput.type = 'text';
+        nameInput.placeholder = 'e.g. Product Team';
+        nameInput.maxLength = 120;
+        nameInput.required = true;
+        body.append(desc, makeField('ws-create-name', 'Shared workspace name', nameInput));
+        return nameInput;
+      },
+      onSubmit: async function ({ showError }) {
+        const name = nameInput.value.trim();
+        if (!name) {
+          showError('Please enter a workspace name.');
+          nameInput.focus();
+          return;
+        }
+        const res = await fetch('/api/workspaces', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name })
+        });
+        const data = await res.json().catch(function () { return {}; });
+        if (!res.ok) {
+          showError(data.message || 'Could not create workspace.');
+          return;
+        }
+        await fetch(`/api/workspaces/${encodeURIComponent(data.id)}/select`, {
+          method: 'POST',
+          credentials: 'same-origin'
+        });
+        window.location.reload();
+      }
+    });
+  }
+
+  function openInviteModal(triggerEl) {
+    let emailInput;
+    let roleSelect;
+    openWebModal({
+      title: 'Invite to workspace',
+      triggerEl,
+      submitLabel: 'Create invite link',
+      buildBody: function ({ body }) {
+        emailInput = document.createElement('input');
+        emailInput.type = 'email';
+        emailInput.placeholder = 'colleague@example.com';
+        emailInput.required = true;
+
+        roleSelect = document.createElement('select');
+        ['Editor', 'Viewer', 'Owner'].forEach(function (r) {
+          const opt = document.createElement('option');
+          opt.value = r;
+          opt.textContent = r;
+          roleSelect.appendChild(opt);
+        });
+
+        body.append(
+          makeField('ws-invite-email', 'Email address', emailInput),
+          makeField('ws-invite-role', 'Workspace role', roleSelect)
+        );
+        return emailInput;
+      },
+      onSubmit: async function ({ body, errorEl, showError, close, setFooter }) {
+        const email = emailInput.value.trim();
+        if (!email) {
+          showError('Please enter an email address.');
+          emailInput.focus();
+          return;
+        }
+        const res = await fetch(`/api/workspaces/${encodeURIComponent(state.activeWorkspaceId)}/invites`, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, role: roleSelect.value })
+        });
+        const data = await res.json().catch(function () { return {}; });
+        if (!res.ok) {
+          showError(data.message || 'Could not create invite.');
+          return;
+        }
+        const link = `${window.location.origin}/login.html?invite=${encodeURIComponent(data.token)}`;
+        body.innerHTML = '';
+        const desc = document.createElement('p');
+        desc.className = 'web-shell-modal-desc';
+        desc.textContent = `Share this invite link with ${email} (valid until ${data.expiresUtc}):`;
+        const copyField = makeCopyField('ws-invite-link', 'Invite link', link);
+        body.append(desc, copyField.wrap, errorEl);
+
+        const doneBtn = document.createElement('button');
+        doneBtn.type = 'button';
+        doneBtn.className = 'web-shell-btn-primary';
+        doneBtn.textContent = 'Done';
+        doneBtn.addEventListener('click', close);
+        setFooter([doneBtn]);
+        copyField.input.focus();
+      }
+    });
+  }
+
+  function openMcpTokenModal(triggerEl) {
+    let labelInput;
+    let scopeSelect;
+    openWebModal({
+      title: 'Create MCP Personal Access Token',
+      triggerEl,
+      submitLabel: 'Generate token',
+      buildBody: function ({ body }) {
+        const desc = document.createElement('p');
+        desc.className = 'web-shell-modal-desc';
+        desc.textContent = 'Generate a scoped Bearer token for remote AI / MCP clients targeting the active workspace.';
+
+        labelInput = document.createElement('input');
+        labelInput.type = 'text';
+        labelInput.placeholder = 'e.g. Claude Desktop';
+        labelInput.required = true;
+
+        scopeSelect = document.createElement('select');
+        [
+          { value: 'read,write', label: 'Read & write (read,write)' },
+          { value: 'read', label: 'Read-only (read)' }
+        ].forEach(function (item) {
+          const opt = document.createElement('option');
+          opt.value = item.value;
+          opt.textContent = item.label;
+          scopeSelect.appendChild(opt);
+        });
+
+        body.append(
+          desc,
+          makeField('mcp-token-name', 'Token label', labelInput),
+          makeField('mcp-token-scopes', 'Scopes', scopeSelect)
+        );
+        return labelInput;
+      },
+      onSubmit: async function ({ body, errorEl, showError, close, setFooter }) {
+        const name = labelInput.value.trim();
+        if (!name) {
+          showError('Please enter a token label.');
+          labelInput.focus();
+          return;
+        }
+        const res = await fetch('/api/tokens', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name,
+            workspaceId: state.activeWorkspaceId,
+            scopes: scopeSelect.value
+          })
+        });
+        const data = await res.json().catch(function () { return {}; });
+        if (!res.ok) {
+          showError(data.message || 'Could not create token.');
+          return;
+        }
+        const mcpUrl = `${window.location.origin}/mcp`;
+        body.innerHTML = '';
+        const desc = document.createElement('p');
+        desc.className = 'web-shell-modal-desc';
+        desc.textContent = 'Copy your token now — for security, it is only shown once.';
+        const tokenCopy = makeCopyField('mcp-token-value', 'Personal Access Token', data.rawToken);
+        const urlCopy = makeCopyField('mcp-server-url', 'MCP Streamable HTTP URL', mcpUrl);
+        body.append(desc, tokenCopy.wrap, urlCopy.wrap, errorEl);
+
+        const doneBtn = document.createElement('button');
+        doneBtn.type = 'button';
+        doneBtn.className = 'web-shell-btn-primary';
+        doneBtn.textContent = 'Done';
+        doneBtn.addEventListener('click', close);
+        setFooter([doneBtn]);
+        tokenCopy.input.focus();
+      }
+    });
   }
 
   function makeBtn(label, onClick) {

@@ -4556,10 +4556,185 @@ body.is-resizing-editor * {
   box-shadow: none;
 }
 
+.app-topbar .app-actions .setup-button:not(#shortcuts-button) {
+  padding: 6px 16px;
+  gap: 8px;
+  min-height: 36px;
+}
+
 .app-topbar .app-actions .setup-button:hover:not(:disabled) {
   border-color: #b9d3cf;
   color: #174e48;
   background: #eaf5f3;
+}
+
+/* Web-shell modals (Workspace, Invite, MCP Tokens) */
+#web-shell-modal-overlay {
+  z-index: 10050;
+}
+
+.web-shell-modal {
+  width: min(29rem, calc(100vw - 32px));
+  display: flex;
+  flex-direction: column;
+  color: var(--text-strong);
+  background: var(--surface-panel);
+  border: 1px solid var(--line-subtle);
+  border-radius: 16px;
+  box-shadow: 0 24px 80px rgb(3 14 24 / 32%);
+  overflow: hidden;
+}
+
+.web-shell-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--line-subtle);
+  background: var(--surface-subtle);
+}
+
+.web-shell-modal-header h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.web-shell-modal-close {
+  min-width: 1.7rem;
+  padding: 3px 8px;
+  border: 1px solid var(--theme-border-strong, #ced9df);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  font: 600 0.78rem/1.25 "Segoe UI", system-ui, sans-serif;
+  color: var(--text-strong);
+  background: var(--surface-panel);
+  cursor: pointer;
+}
+
+.web-shell-modal-close:hover {
+  border-color: var(--accent-teal);
+  color: var(--accent-teal);
+}
+
+.web-shell-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px;
+}
+
+.web-shell-modal-desc {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.web-shell-modal-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.web-shell-modal-field label {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+.web-shell-modal-field input,
+.web-shell-modal-field select {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 9px 12px;
+  border: 1px solid var(--line-subtle);
+  border-radius: 8px;
+  background: var(--surface-subtle);
+  color: var(--text-strong);
+  font-size: 0.92rem;
+}
+
+.web-shell-modal-field input:focus,
+.web-shell-modal-field select:focus {
+  outline: none;
+  border-color: var(--accent-teal);
+  box-shadow: 0 0 0 3px var(--accent-teal-soft);
+}
+
+.web-shell-copy-row {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.web-shell-copy-row input {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 0.84rem;
+}
+
+.web-shell-modal-error {
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #b91c1c;
+  font-size: 0.84rem;
+}
+
+:root.theme-dark .web-shell-modal-error {
+  background: #3b1219;
+  border-color: #7f1d1d;
+  color: #fca5a5;
+}
+
+.web-shell-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--line-subtle);
+  background: var(--surface-subtle);
+}
+
+.web-shell-modal-actions button,
+.web-shell-copy-row button {
+  padding: 8px 16px;
+  border-radius: 8px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.web-shell-btn-secondary {
+  border: 1px solid var(--line-subtle);
+  background: var(--surface-panel);
+  color: var(--text-strong);
+}
+
+.web-shell-btn-secondary:hover {
+  border-color: var(--accent-teal);
+  color: var(--accent-teal);
+}
+
+.web-shell-btn-primary {
+  border: 1px solid var(--accent-teal);
+  background: var(--accent-teal);
+  color: #ffffff;
+}
+
+.web-shell-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.web-shell-btn-primary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .app-action-divider {
