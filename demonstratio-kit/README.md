@@ -1,4 +1,4 @@
-# From Excel notes to an Ligare plan
+# From Excel notes to a Ligare plan
 
 This demonstration uses fictional work notes (`work-notes.xlsx`) to practice turning messy notes into reviewed Ligare tasks. All people, case numbers, and work items are invented.
 
@@ -12,49 +12,22 @@ For a short overview first, read [From Excel notes to a task plan](../docs/sourc
 
 The worksheet combines related actions, a repeated report, an unanswered request, and separate release preparation, with no supplied deadlines or owners.
 
-## 1. Open a separate demonstration database
+## 1. Set up an isolated workspace
 
-Passing an explicit `--database-path` (and `--preferences-path`) isolates task data, settings, and the single-instance lock, so you do not need to close your personal Ligare window.
+[Run Ligare](../README.md#quick-start) in MultiUser mode. Choose **+ New Workspace** and create a workspace named **Promotion demo**. Switch to it, skip any sample tasks and check that the task list is empty. Rename the default list to **Workbook demo** so you can verify the connection before making changes.
 
-For a Microsoft Store installation (using the `ligare.exe` execution alias) or a direct Windows installation:
+Open **MCP Tokens** in that workspace and [connect an assistant](../docs/help/mcp-server.md). Use a dedicated demo token with read and write access if you plan to save the approved tasks. Keep the token out of the conversation.
 
-```powershell
-$storeAlias = Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps\ligare.exe'
-$installerExe = Join-Path $env:LOCALAPPDATA 'Programs\Ligare\Ligare.exe'
-$demoApp = if (Test-Path -LiteralPath $storeAlias) { $storeAlias } elseif (Test-Path -LiteralPath $installerExe) { $installerExe } else { throw 'Set $demoApp to your Ligare.exe path.' }
+## 2. Verify the connection
 
-$demoDirectory = Join-Path $env:TEMP ('LigarePromotionDemo-' + [guid]::NewGuid().ToString('N'))
-$demoDatabase = Join-Path $demoDirectory 'promotion-demo.db'
-$demoPrefs = Join-Path $demoDirectory 'promotion-prefs.json'
-Write-Host "Demonstration database: $demoDatabase"
-& $demoApp --database-path $demoDatabase --preferences-path $demoPrefs
-```
-
-Or from a source checkout at the repository root:
-
-```powershell
-$demoDirectory = Join-Path $env:TEMP ('LigarePromotionDemo-' + [guid]::NewGuid().ToString('N'))
-$demoDatabase = Join-Path $demoDirectory 'promotion-demo.db'
-$demoPrefs = Join-Path $demoDirectory 'promotion-prefs.json'
-dotnet run --project .\Ligare\Ligare.csproj -c Release -- --database-path $demoDatabase --preferences-path $demoPrefs
-```
-
-When the first-run dialog appears, select **Skip**. Open **Help → OKF layer** and confirm **Task database** matches the `promotion-demo.db` path printed above and that the task list is empty.
-
-## 2. Give the assistant the actual instructions
-
-Start a fresh assistant conversation without this guide or `expected-outcome.md`. In **Help → OKF layer**, select **Copy prompt**, paste it into the assistant, grant access to the shown OKF folder and demo database directory, and send this read-only check first:
+Start a fresh assistant conversation without this guide or `expected-outcome.md`. In **Help → OKF layer**, select **Copy prompt** and paste the prompt into the conversation. Then send this check.
 
 ```text
-This session is a demonstration using fictional data.
-Before analyzing the workbook, confirm that the database path supplied above
-ends in promotion-demo.db inside an LigarePromotionDemo- directory.
-Use only that database. Read its existing task lists and permitted lookup
-values, and confirm that it contains no tasks. Stop if the path differs or
-there are existing tasks. Do not create, update, or delete anything yet.
+This session uses fictional data. Use the connected Ligare MCP server
+to check that the only list is Workbook demo and that it is empty.
+Stop if either check fails. Read the available task types and priorities.
+Do not create, update or delete anything yet.
 ```
-
-*(If testing MCP instead, copy the configuration from **Help → MCP server → Copy configuration** in the demo window and confirm its arguments include `--database-path <your-promotion-demo.db>` rather than your personal database.)*
 
 ## 3. Ask for a plan
 
@@ -102,9 +75,8 @@ After reviewing the final proposal, approve it explicitly:
 ```text
 I approve the final two-task proposal just shown, including the displayed
 checklists and waiting representation. Save exactly that proposal to the
-verified promotion-demo.db database, in the existing list we reviewed.
-Use the access route and rules established from Help. Do not change other
-data or use another database. Before creating, check for these demo source
+Workbook demo list in the verified workspace using Ligare MCP tools.
+Do not change other data. Before creating, check for these demo source
 references so an uncertain retry cannot create duplicates. If matching work
 already exists, stop and show it to me instead of creating it again.
 
@@ -113,4 +85,4 @@ IDs, list, status, priority, owner/responsible values, and deadlines. Compare
 the saved result with the approved proposal and report any discrepancy.
 ```
 
-Inspect the saved tasks in the demo Ligare window (relaunching with the same `$demoDatabase` and `$demoPrefs` if you used direct SQLite writes while the window was open), add a review comment such as `Demo review: source notes checked against the saved plan.`, and confirm it appears in Timeline. Close the demo window normally when finished; your regular Ligare shortcut continues using your personal database.
+Inspect both tasks in **Promotion demo**, add a review comment such as `Source notes checked against the saved plan` and confirm it appears in Timeline. Revoke the demo token when finished.

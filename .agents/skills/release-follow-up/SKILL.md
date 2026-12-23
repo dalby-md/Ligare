@@ -1,9 +1,11 @@
 ---
 name: release-follow-up
-description: After an Ligare version is built, take it through every public place that must show it - GitHub release, Microsoft Store, dalby.md release notes and feed, MCP Registry, Glama, the directory listings and, when the OKF bundle changed, BundleDex, awesome-okf and the OKF discussion - checking each one, leaving the publishing steps to Søren, and recording what is done and what is still open. Use when Søren says a release is out or ready, asks what is left for a release, or asks to follow up on a version.
+description: After a Ligare version is built, take it through every public place that must show it - GitHub release, Microsoft Store, dalby.md release notes and feed, MCP Registry, Glama, the directory listings and, when the OKF bundle changed, BundleDex, awesome-okf and the OKF discussion - checking each one, leaving the publishing steps to Søren, and recording what is done and what is still open. Use when Søren says a release is out or ready, asks what is left for a release, or asks to follow up on a version.
 ---
 
 # Release follow-up
+
+> Ligare is the web application in `dalby-md/Ligare`. Verify its version in `Ligare.Web/Ligare.Web.csproj` and its build in `.github/workflows/ci.yml`. The desktop packaging, Store identity, installer and directory procedures below were inherited from OKF Todo. Skip those steps and any unconfirmed external listing unless a Ligare-specific target exists. Never use an OKF Todo listing or asset for Ligare.
 
 Building and packaging a release is covered by the `photino-packaging` skill and `packaging/msix/STORE.md`. This skill starts when the version is ready to go out, and ends when every public place shows it, or says why not yet.
 
@@ -28,11 +30,11 @@ Sources:
 
 | Place | How to check |
 |---|---|
-| GitHub release | `gh release view vX.Y.Z -R __UPSTREAM_LIGARE__` |
+| GitHub release | `gh release view vX.Y.Z -R dalby-md/Ligare` |
 | Microsoft Store | The Store catalog (below). The public Store page shows no version number |
-| dalby.md release notes and feed | `C:\git\DalbyWeb\content\releases\ligare.json`, then https://dalby.md/projects/ligare/releases once deployed |
+| dalby.md release notes and feed | `C:\git\DalbyWeb\content\releases\ligare.json`, then the project's release page if deployed |
 | MCP Registry | https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.dalby-md/ligare |
-| Glama | https://glama.ai/mcp/servers/__UPSTREAM_LIGARE__/admin/releases in Chrome, or Glama's "Release … published" mail |
+| Glama | https://glama.ai/mcp/servers/dalby-md/Ligare/admin/releases in Chrome, or Glama's "Release … published" mail |
 | Listings | `docs/listings.md`, only if the pitch, features or platforms changed |
 | OKF bundle listings | Only if the OKF bundle changed since the previous release (step 7) |
 
@@ -70,9 +72,9 @@ Then work through the places that are not done yet, in this order.
   - **Dirty tree:** creating the release refuses a working tree with uncommitted changes, so everything must be committed first, including skill and listing changes. `-PublishDraft` does not check the tree.
   - **Build commit:** the release commit may be newer than the commit the installer was built from, for example after committing this skill. Compare them with `git diff --stat <build> <release>`; only non-app files may differ.
 - **Søren publishes it.** Afterwards, check:
-  - `gh release view vX.Y.Z -R __UPSTREAM_LIGARE__` lists the asset;
+  - `gh release view vX.Y.Z -R dalby-md/Ligare` lists the asset;
   - the release is marked **Latest**;
-  - `https://github.com/__UPSTREAM_LIGARE__/releases/latest/download/Ligare-win-x64-setup.exe` serves this version's installer: download it and compare its SHA-256 with the built installer and the published `.sha256` file.
+  - `https://github.com/dalby-md/Ligare/releases/latest` lists the release assets. Compare each available checksum with the corresponding build artifact.
 - **Installer link:** never combine `releases/latest/download` with a versioned file name.
 
 ## 2. Microsoft Store
@@ -89,7 +91,7 @@ Then work through the places that are not done yet, in this order.
   {
     "version": "X.Y.Z",
     "published": "YYYY-MM-DD",
-    "url": "https://github.com/__UPSTREAM_LIGARE__/releases/tag/vX.Y.Z",
+    "url": "https://github.com/dalby-md/Ligare/releases/tag/vX.Y.Z",
     "summary": "<one sentence from the release notes>"
   }
   ```
@@ -127,7 +129,7 @@ Then work through the places that are not done yet, in this order.
 
 Glama builds a Docker image of the MCP server from GitHub. Auto-release is on (Admin → Releases): when a build test passes, Glama publishes it under the newest GitHub release tag. When that number was already taken, on 5 December 2026, it used the next patch number. Glama can't delete or rename a release, so a wrong one stays in the list. That happened on the 1.0.5 release. Builds were pinned to the 1.0.3 commit, a sync started a test of that commit, and auto-release published it as "1.0.5". The real 1.0.5 code then became Glama's "1.0.6". So check the pin before anything else, and check which commit each release was built from.
 
-**Check:** open https://glama.ai/mcp/servers/__UPSTREAM_LIGARE__/admin/releases. If X.Y.Z is listed, open its "View build test" and check that the build log says `git checkout <release commit>`. If so, Glama is done; record it in step 8. Otherwise, build it as below once the GitHub release is published.
+**Check:** open https://glama.ai/mcp/servers/dalby-md/Ligare/admin/releases. If X.Y.Z is listed, open its "View build test" and check that the build log says `git checkout <release commit>`. If so, Glama is done; record it in step 8. Otherwise, build it as below once the GitHub release is published.
 
 **Build it yourself** in Claude in Chrome, where Søren is signed in to Glama through GitHub. The built-in browser pane has no Glama session. If Glama shows its sign-in page, ask Søren to sign in there; never sign in for him.
 

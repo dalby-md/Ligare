@@ -2,15 +2,14 @@
 type: SQLite Table
 title: TaskItems
 description: Stores the primary task records and lifecycle state.
-resource: https://github.com/__UPSTREAM_LIGARE__/blob/main/Ligare/Data/AppDbContext.cs
+resource: https://github.com/dalby-md/Ligare/blob/main/Ligare.Core/Data/AppDbContext.cs
 tags:
   - sqlite
   - todo
 generated:
   by: "process:compile-okf-context"
-  at: "2026-07-30T00:00:00Z"
+  at: "2026-12-23T18:36:20Z"
 ---
-
 
 # TaskItems
 
@@ -23,28 +22,33 @@ Stores the primary task records and lifecycle state.
 | Column | SQLite type | Null | Default | Role |
 | --- | --- | --- | --- | --- |
 | `Id` | `INTEGER` | No | `-` | primary key position 1 |
-| `ActivatedAt` | `TEXT` | Yes | `-` | value |
+| `WorkspaceId` | `TEXT` | No | `-` | foreign key to Workspaces.Id |
+| `CreatedByUserId` | `TEXT` | Yes | `-` | value |
+| `UpdatedByUserId` | `TEXT` | Yes | `-` | value |
+| `AssignedToUserId` | `TEXT` | Yes | `-` | value |
+| `ConcurrencyStamp` | `TEXT` | No | `-` | value |
+| `TaskListId` | `INTEGER` | No | `-` | foreign key to TaskLists.Id |
+| `Title` | `TEXT` | No | `-` | value |
 | `Body` | `TEXT` | Yes | `-` | value |
 | `BodyFormatId` | `INTEGER` | Yes | `-` | foreign key to BodyFormats.Id |
-| `CancelledAt` | `TEXT` | Yes | `-` | value |
-| `CompletedAt` | `TEXT` | Yes | `-` | value |
-| `CreatedAt` | `TEXT` | No | `-` | value |
-| `Deadline` | `TEXT` | Yes | `-` | value |
-| `DeletedAt` | `TEXT` | Yes | `-` | value |
-| `IsStarred` | `INTEGER` | No | `0` | value |
-| `Owner` | `TEXT` | Yes | `-` | value |
-| `Responsible` | `TEXT` | Yes | `-` | value |
-| `SourceReference` | `TEXT` | Yes | `-` | value |
-| `SourceUrl` | `TEXT` | Yes | `-` | value |
-| `StarredAt` | `TEXT` | Yes | `-` | value |
-| `TaskListId` | `INTEGER` | No | `-` | foreign key to TaskLists.Id |
+| `TaskTypeId` | `INTEGER` | No | `-` | foreign key to TaskTypes.Id |
+| `TaskStatusId` | `INTEGER` | No | `-` | foreign key to TaskStatuses.Id |
 | `TaskPriorityId` | `INTEGER` | Yes | `-` | foreign key to TaskPriorities.Id |
 | `TaskSourceId` | `INTEGER` | Yes | `-` | foreign key to TaskSources.Id |
-| `TaskStatusId` | `INTEGER` | No | `-` | foreign key to TaskStatuses.Id |
-| `TaskTypeId` | `INTEGER` | No | `-` | foreign key to TaskTypes.Id |
-| `Title` | `TEXT` | No | `-` | value |
+| `SourceReference` | `TEXT` | Yes | `-` | value |
+| `SourceUrl` | `TEXT` | Yes | `-` | value |
+| `Owner` | `TEXT` | Yes | `-` | value |
+| `Responsible` | `TEXT` | Yes | `-` | value |
+| `Deadline` | `TEXT` | Yes | `-` | value |
+| `CreatedAt` | `TEXT` | No | `-` | value |
 | `UpdatedAt` | `TEXT` | No | `-` | value |
+| `ActivatedAt` | `TEXT` | Yes | `-` | value |
 | `WaitingSince` | `TEXT` | Yes | `-` | value |
+| `CompletedAt` | `TEXT` | Yes | `-` | value |
+| `CancelledAt` | `TEXT` | Yes | `-` | value |
+| `IsStarred` | `INTEGER` | No | `0` | value |
+| `StarredAt` | `TEXT` | Yes | `-` | value |
+| `DeletedAt` | `TEXT` | Yes | `-` | value |
 | `IsSampleData` | `INTEGER` | No | `0` | value |
 
 ## Relationships
@@ -55,11 +59,12 @@ Stores the primary task records and lifecycle state.
 - `TaskSourceId` references [TaskSources](task-sources.md).`Id`; delete `RESTRICT`, update `NO ACTION`.
 - `TaskStatusId` references [TaskStatuses](task-statuses.md).`Id`; delete `RESTRICT`, update `NO ACTION`.
 - `TaskTypeId` references [TaskTypes](task-types.md).`Id`; delete `RESTRICT`, update `NO ACTION`.
+- `WorkspaceId` references [Workspaces](workspaces.md).`Id`; delete `RESTRICT`, update `NO ACTION`.
 
 ## Indexes
 
+- `IX_TaskItems_AssignedToUserId` on `AssignedToUserId`: non-unique.
 - `IX_TaskItems_BodyFormatId` on `BodyFormatId`: non-unique.
-- `IX_TaskItems_DeletedAt_IsStarred` on `DeletedAt`, `IsStarred`: non-unique.
 - `IX_TaskItems_IsSampleData` on `IsSampleData`: non-unique.
 - `IX_TaskItems_StarredAt` on `StarredAt`: non-unique.
 - `IX_TaskItems_TaskListId` on `TaskListId`: non-unique.
@@ -67,6 +72,7 @@ Stores the primary task records and lifecycle state.
 - `IX_TaskItems_TaskSourceId` on `TaskSourceId`: non-unique.
 - `IX_TaskItems_TaskStatusId` on `TaskStatusId`: non-unique.
 - `IX_TaskItems_TaskTypeId` on `TaskTypeId`: non-unique.
+- `IX_TaskItems_WorkspaceId_DeletedAt_IsStarred` on `WorkspaceId`, `DeletedAt`, `IsStarred`: non-unique.
 
 ## Integrity Rules
 
@@ -85,5 +91,5 @@ Structural facts are generated from the inspected SQLite database. Application b
 
 ## Sources
 
-- [Data model](https://github.com/__UPSTREAM_LIGARE__/blob/main/docs/DATA_MODEL.md)
-- `Ligare/Data/AppDbContext.cs`
+- [Data model](https://github.com/dalby-md/Ligare/blob/main/docs/DATA_MODEL.md)
+- `Ligare.Core/Data/AppDbContext.cs`

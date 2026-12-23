@@ -18,6 +18,8 @@ By default, Ligare starts on `http://localhost:5000` with SQLite (`Ligare.Web/da
 
 ## Run Tests
 
+The [test guide](testing/ui-tests.md) covers Node.js, Microsoft Edge and interactive Playwright runs. For the .NET suite alone, run the following command.
+
 ```bash
 dotnet test Ligare.slnx
 ```

@@ -14,7 +14,7 @@ Read `references/okf/SPEC.md` completely before generating. Read `references/ups
 ## Workflow
 
 1. Read `docs/PRD.md`, `docs/DATA_MODEL.md`, and `docs/IMPLEMENTATION_PLAN.md`.
-2. Inspect `Ligare/Data/AppDbContext.cs`, entity classes, committed EF Core migrations and model snapshot, lookup seed configuration, database initialization, and relevant integrity tests.
+2. Inspect `Ligare.Core/Data/AppDbContext.cs`, entity classes, committed EF Core migrations and model snapshot, lookup seed configuration, database initialization, and relevant integrity tests.
 3. Locate the configured SQLite database without modifying it. If it exists, extract its structural schema with:
 
    ```text
@@ -45,7 +45,7 @@ docs/okf/todo-database/
 |-- index.md
 |-- databases/
 |   |-- index.md
-|   `-- ligare.md
+|   `-- okf-todo.md
 |-- tables/
 |   |-- index.md
 |   `-- <sqlite-table-slug>.md
@@ -68,7 +68,7 @@ Concept documents are UTF-8 Markdown with YAML frontmatter. Use this key order:
 type: SQLite Table
 title: TaskItems
 description: Stores the primary task records and their lifecycle state.
-resource: https://github.com/__UPSTREAM_LIGARE__/blob/main/Ligare/Data/AppDbContext.cs
+resource: https://github.com/dalby-md/Ligare/blob/main/Ligare.Core/Data/AppDbContext.cs
 tags:
   - sqlite
   - todo
@@ -78,7 +78,7 @@ generated:
 ---
 ```
 
-The bundle targets OKF v0.3. Require nonempty `type`, `title`, `description`, and `generated` with `by` and a quoted RFC 3339 `at`. `generated.at` is the last meaningful change to the content; formatting, whitespace and link repairs do not change it. Do not write the v0.1 `timestamp` field. Use `resource` and `tags` when useful. `resource` is a full `https://github.com/__UPSTREAM_LIGARE__/blob/main/...` URL, because the source tree is outside the bundle and absent from installed copies. Keep descriptions concise and identical between a concept's frontmatter and all index entries that point to it.
+The bundle targets OKF v0.3. Require nonempty `type`, `title`, `description`, and `generated` with `by` and a quoted RFC 3339 `at`. `generated.at` is the last meaningful change to the content; formatting, whitespace and link repairs do not change it. Do not write the v0.1 `timestamp` field. Use `resource` and `tags` when useful. `resource` is a full `https://github.com/dalby-md/Ligare/blob/main/...` URL, because the source tree is outside the bundle and absent from installed copies. Keep descriptions concise and identical between a concept's frontmatter and all index entries that point to it.
 
 Do not add `verified` unless Søren has checked the content; only a `human:` actor may record a person's check.
 

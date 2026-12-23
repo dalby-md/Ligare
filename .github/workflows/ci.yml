@@ -1,13 +1,8 @@
-# Builds Ligare and runs automated tests on Linux and Windows.
-# - Linux runs cross-platform service, SQLite migration, --okf-command, and 40-tool stdio MCP tests.
-# - Windows checks Claude skill synchronization, builds the solution and installed-contract test project,
-#   and runs all non-desktop tests including the headless Microsoft Edge Playwright UI suite.
 name: CI
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -20,39 +15,72 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: "10.0.x"
-
-      - name: Build solution (Release)
-        run: dotnet build ./Ligare.slnx -c Release
-
-      - name: Run service, SQLite, CLI, and 40-tool MCP tests
-        run: dotnet test ./Ligare.Tests/Ligare.Tests.csproj -c Release --no-build --filter "Category!=Ui&Category!=DesktopSmoke"
+      - run: dotnet build Ligare.slnx -c Release -warnaserror
+      - run: dotnet test Ligare.slnx -c Release --no-build
 
   windows:
     name: Build & test (Windows + Playwright UI)
     runs-on: windows-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: "10.0.x"
-
       - name: Check that .claude/skills matches .agents/skills
         shell: powershell
         run: .\tools\sync-claude-skills.ps1 -Check
+      - run: dotnet build Ligare.slnx -c Release -warnaserror
+      - run: dotnet test Ligare.slnx -c Release --no-build
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: tests/playwright/package-lock.json
+      - run: npm ci
+        working-directory: tests/playwright
+      - name: Run Playwright in headless Microsoft Edge
+        working-directory: tests/playwright
+        run: npm test
 
-      - name: Build solution and installed contract tests (Release)
-        shell: powershell
+  schema:
+    uses: ./.github/workflows/okf-bundle.yml
+
+  publish:
+    name: Publish and smoke test Ligare.Web
+    needs: [linux, windows, schema]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: "10.0.x"
+      - name: Publish without server data
         run: |
-          dotnet build .\Ligare.slnx -c Release
-          dotnet build .\Ligare.InstalledContractTests\Ligare.InstalledContractTests.csproj -c Release
-
-      - name: Run service, SQLite, MCP, and headless Edge Playwright UI tests
-        shell: powershell
-        run: dotnet test .\Ligare.Tests\Ligare.Tests.csproj -c Release --no-build --filter "Category!=DesktopSmoke"
+          mkdir -p Ligare.Web/data/preferences
+          echo '{}' > Ligare.Web/data/preferences/ci-probe.json
+          dotnet publish Ligare.Web/Ligare.Web.csproj -c Release -o publish -p:UseAppHost=false
+          test ! -e publish/data
+      - name: Check the published server with a disposable database
+        working-directory: publish
+        run: |
+          export Database__ConnectionString="Data Source=$RUNNER_TEMP/smoke.db"
+          dotnet Ligare.Web.dll --urls http://127.0.0.1:5109 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          curl --retry 20 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:5109/health/ready
+          curl -fsS http://127.0.0.1:5109/login.html -o /dev/null
+          curl -fsS http://127.0.0.1:5109/js/app.js -o /dev/null
+          curl -fsS http://127.0.0.1:5109/help/using-ligare.md -o /dev/null
+          test -s okf/todo-database/index.md
+      - uses: actions/upload-artifact@v6
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          name: Ligare.Web
+          path: publish/
+          if-no-files-found: error

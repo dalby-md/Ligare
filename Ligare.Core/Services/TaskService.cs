@@ -597,6 +597,8 @@ public sealed class TaskService(
     {
         var task = await dbContext.TaskItems
             .AsNoTracking()
+            // Only tags can fan out. The unique index allows one unresolved waiting target.
+            .AsSingleQuery()
             .Include(item => item.BodyFormat)
             .Include(item => item.TaskList)
             .Include(item => item.TaskType)

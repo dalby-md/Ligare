@@ -88,7 +88,8 @@
     template.innerHTML = purified
     template.content.querySelectorAll('img').forEach(function (image) {
       const src = (image.getAttribute('src') || '').trim()
-      if (!/^(?:app:\/\/image\/\d+|blob:|data:image\/(?:png|jpe?g|gif|webp);base64,)/i.test(src)) {
+      if (!/^\/api\/images\/\d+$/.test(src) &&
+          !/^(?:app:\/\/image\/\d+|blob:|data:image\/(?:png|jpe?g|gif|webp);base64,)/i.test(src)) {
         image.removeAttribute('src')
       }
     })
@@ -428,6 +429,9 @@
             'undo redo | blocks | bold italic underline | bullist numlist | blockquote | link image',
           automatic_uploads: true,
           file_picker_types: 'image',
+          // Keep the root-relative /api/images/{id} accepted by the server.
+          relative_urls: false,
+          remove_script_host: true,
           file_picker_callback: pickAndInsertImage,
           images_upload_handler: async function (blobInfo) {
             if (typeof pickImage !== 'function') {

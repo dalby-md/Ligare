@@ -77,12 +77,21 @@ public sealed class HtmlSanitizerService
             if (args.Tag is not null
                 && string.Equals(args.Tag.TagName, "IMG", StringComparison.OrdinalIgnoreCase)
                 && (args.SanitizedUrl is null
-                    || !args.SanitizedUrl.StartsWith("app://", StringComparison.OrdinalIgnoreCase)))
+                    || !(args.SanitizedUrl.StartsWith("app://", StringComparison.OrdinalIgnoreCase)
+                        || IsWebImage(args.SanitizedUrl))))
             {
                 args.SanitizedUrl = null;
             }
         };
 
         return sanitizer;
+    }
+
+    private static bool IsWebImage(string url)
+    {
+        const string prefix = "/api/images/";
+        return url.StartsWith(prefix, StringComparison.Ordinal)
+            && url.Length > prefix.Length
+            && url.AsSpan(prefix.Length).IndexOfAnyExceptInRange('0', '9') < 0;
     }
 }

@@ -109,7 +109,7 @@
     bar.style.cssText =
       'display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 14px;' +
       'background:#0f172a;color:#f8fafc;font-family:system-ui,-apple-system,sans-serif;font-size:13px;' +
-      'border-bottom:1px solid #1e293b;position:sticky;top:0;z-index:9999;';
+      'border-bottom:1px solid #1e293b;position:sticky;top:0;';
 
     const left = document.createElement('div');
     left.style.cssText = 'display:flex;align-items:center;gap:8px;';

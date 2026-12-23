@@ -1,63 +1,6 @@
 const { test, expect } = require('@playwright/test');
 
-async function ensureSignedIn(page) {
-  await page.goto('/login.html');
-  const me = await page.evaluate(async () => {
-    const res = await fetch('/api/auth/me', { credentials: 'same-origin' });
-    return res.json();
-  });
-
-  if (!me.authenticated) {
-    const email = 'playwright-editor@example.com';
-    const password = 'Password123!';
-    const regStatus = await page.evaluate(async ({ email, password }) => {
-      const r = await fetch('/api/auth/register', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'same-origin',
-        body: JSON.stringify({ email, password, displayName: 'Playwright Editor' })
-      });
-      if (r.ok) return r.status;
-      const l = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'same-origin',
-        body: JSON.stringify({ email, password })
-      });
-      return l.status;
-    }, { email, password });
-    expect(regStatus).toBe(200);
-  }
-
-  await page.goto('/');
-  await page.waitForSelector('#new-task-button');
-  // Wait for initial database status & task list load so #first-run-overlay (if empty DB) has settled
-  await page.waitForFunction(() => {
-    const switcher = document.getElementById('task-list-switcher');
-    if (!switcher || switcher.options.length === 0) return false;
-    const hasRows = document.querySelectorAll('#task-list .task-row').length > 0;
-    const firstRunVisible = !document.getElementById('first-run-overlay')?.hidden;
-    return hasRows || firstRunVisible;
-  }, { timeout: 15000 });
-
-  const skipBtn = page.locator('#first-run-skip-button');
-  if (await skipBtn.isVisible().catch(() => false)) {
-    await skipBtn.click();
-    await page.waitForSelector('#first-run-overlay', { state: 'hidden' });
-  }
-}
-
-async function waitForEditorReady(page, expectedMode) {
-  await page.waitForFunction((mode) => {
-    try {
-      if (!window.Editor || window.Editor.getMode() !== mode) return false;
-      const val = mode === 'markdown' ? window.Editor.getMarkdown() : window.Editor.getHtml();
-      return typeof val === 'string';
-    } catch {
-      return false;
-    }
-  }, expectedMode, { timeout: 20000 });
-}
+const { createTask, ensureSignedIn, waitForEditorReady } = require('./helpers');
 
 async function switchEditorMode(page, targetModeCode) {
   const expectedMode = targetModeCode === 'MARKDOWN' ? 'markdown' : 'html';
@@ -66,21 +9,6 @@ async function switchEditorMode(page, targetModeCode) {
   await page.click(`[data-preference-select="editor-mode"] [data-value="${targetModeCode}"]`);
   await page.click('#settings-close-button');
   await waitForEditorReady(page, expectedMode);
-}
-
-async function createTask(page, title) {
-  await page.click('#new-task-button');
-  await page.waitForSelector('#new-task-overlay:not([hidden])');
-  await page.fill('#new-task-title-input', title);
-  await page.click('#new-task-save-button');
-  await page.waitForSelector('#new-task-overlay', { state: 'hidden' });
-  await page.waitForFunction(
-    (t) => document.getElementById('task-title')?.value === t,
-    title,
-    { timeout: 15000 }
-  );
-  const mode = await page.evaluate(() => window.Editor.getMode());
-  await waitForEditorReady(page, mode);
 }
 
 async function openTaskByTitle(page, title, expectedMode) {
@@ -153,9 +81,9 @@ test.describe('Editor content integrity across HTML and Markdown switches', () =
 
     // Switch TOAST UI internal Markdown <-> WYSIWYG tabs
     await page.locator('#editor-host button', { hasText: /^WYSIWYG$/ }).click();
-    await page.waitForTimeout(250);
+    await expect.poll(() => page.evaluate(() => window.Editor.getMarkdownEditType())).toBe('WYSIWYG');
     await page.locator('#editor-host button', { hasText: /^Markdown$/ }).click();
-    await page.waitForTimeout(250);
+    await expect.poll(() => page.evaluate(() => window.Editor.getMarkdownEditType())).toBe('MARKDOWN');
 
     const mdAfterTab = await page.evaluate(() => window.Editor.getMarkdown());
     expect(mdAfterTab).toBe(mdBeforeTab);
@@ -245,6 +173,33 @@ test.describe('Editor content integrity across HTML and Markdown switches', () =
     await openTaskByTitle(page, 'Unsaved Switch Persistence', 'markdown');
     const reloadedMd = await page.evaluate(() => window.Editor.getMarkdown());
     expect(reloadedMd).toContain('Draft content with important note.');
+  });
+
+  test('uploaded image survives save and reload in the HTML editor', async ({ page }) => {
+    await createTask(page, 'Image persistence');
+    await switchEditorMode(page, 'HTML');
+    const insert = page.getByRole('button', { name: 'Insert/edit image' });
+    if (!await insert.isVisible()) {
+      await page.getByRole('button', { name: 'Reveal or hide additional toolbar items' }).click();
+    }
+    await insert.click();
+    const chooser = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Browse files' }).click();
+    await (await chooser).setFiles({
+      name: 'dot.png', mimeType: 'image/png',
+      buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64')
+    });
+    const dialog = page.locator('.tox-dialog');
+    await expect(dialog.locator('input').first()).toHaveValue(/api\/images\/\d+/);
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    const image = page.frameLocator('iframe.tox-edit-area__iframe').locator('img');
+    await expect(image).toHaveJSProperty('naturalWidth', 1);
+    expect(await page.evaluate(() => window.Editor.getHtml())).toMatch(/src="\/api\/images\/\d+"/);
+    await page.locator('#save-button').click();
+    await expect(page.locator('#save-status')).toHaveText('Saved');
+    await page.reload();
+    await openTaskByTitle(page, 'Image persistence', 'html');
+    await expect(image).toHaveJSProperty('naturalWidth', 1);
   });
 
   test('Empty body stays empty across HTML <-> Markdown switches', async ({ page }) => {

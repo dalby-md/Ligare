@@ -1,6 +1,6 @@
 # AGENTS.md — Ligare
 
-**Ligare** is an ASP.NET Core 10 multi-user web task workspace server (forked from `__UPSTREAM_LIGARE__`), powered by the Operational Knowledge Framework (OKF).
+**Ligare** is an ASP.NET Core 10 multi-user web task workspace server (forked from [OKF Todo](https://github.com/dalby-md/OKF-Todo)), powered by the Open Knowledge Format (OKF).
 
 ## Architecture
 

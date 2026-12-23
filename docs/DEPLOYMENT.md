@@ -1,6 +1,6 @@
 # Deploying Ligare
 
-**Ligare** is an ASP.NET Core 10 multi-user web server forked from [__UPSTREAM_LIGARE__](https://github.com/__UPSTREAM_LIGARE__) supporting **SQLite**, **PostgreSQL**, and **SQL Server (MSSQL)**, pluggable **Local / Google / Microsoft Entra ID** authentication, **Personal** and **MultiUser** deployment modes, **PWA** installation, and a remote **Streamable HTTP MCP** server (`/mcp`).
+**Ligare** is an ASP.NET Core 10 multi-user web server forked from [OKF Todo](https://github.com/dalby-md/OKF-Todo) supporting **SQLite**, **PostgreSQL**, and **SQL Server (MSSQL)**, pluggable **Local / Google / Microsoft Entra ID** authentication, **Personal** and **MultiUser** deployment modes, **PWA** installation, and a remote **Streamable HTTP MCP** server (`/mcp`).
 
 ## Quick Start (Docker)
 
@@ -42,6 +42,8 @@ dotnet run --project Ligare.Web/Ligare.Web.csproj
 Both **Google OAuth** and **Microsoft Entra ID** are configured with boolean `"Enabled": true | false` flags in `appsettings.json` (or `user-secrets` / environment variables).
 
 - **Setup info on `/login.html` (User Settings):** Controlled by a database-backed System Admin toggle in **Settings → General → External sign-in** (`Show info` by default). When enabled and a provider is not yet configured, `/login.html` shows a collapsible setup guide with your host's redirect URI and configuration commands; switch it to **Hide** to hide unconfigured providers from `/login.html`.
+
+For local user secrets, start the app in the Development environment with `ASPNETCORE_ENVIRONMENT=Development dotnet run --project Ligare.Web` in Bash.
 
 ### Enabling Google OAuth
 

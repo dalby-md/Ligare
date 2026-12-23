@@ -1,5 +1,7 @@
 # Implementation Plan — Local Developer/Internal Support Task System
 
+> This plan records the desktop history inherited from [OKF Todo](https://github.com/dalby-md/OKF-Todo). For the current web application, see the [Ligare documentation](README.md).
+
 ## Goal
 
 Build the system incrementally from the existing Photino prototype.
@@ -447,7 +449,7 @@ The command appends the curated dataset without changing existing tasks, wraps t
 
 ## Milestone 15 — Installed MCP and OKF contract tests
 
-Status: implemented (`Ligare.InstalledContractTests`, including `InstalledDesktopSmokeCases`, `McpTaskBusinessCases`, `OkfCommandBusinessCases`, `OkfSqliteKnowledgeCases`, `Adr0003CrossLayerAndParityCases`, and opt-in `InstalledDesktopShowcaseCases`). See the [installed test guide](../Ligare.InstalledContractTests/README.md). Running source tests does not validate an installed release.
+Status: implemented (`Ligare.InstalledContractTests`, including `InstalledDesktopSmokeCases`, `McpTaskBusinessCases`, `OkfCommandBusinessCases`, `OkfSqliteKnowledgeCases`, `Adr0003CrossLayerAndParityCases`, and opt-in `InstalledDesktopShowcaseCases`). See the [installed test guide](https://github.com/dalby-md/OKF-Todo/blob/main/Okf-Todo.InstalledContractTests/README.md). Running source tests does not validate an installed release.
 
 Scope:
 
@@ -625,7 +627,7 @@ Acceptance criteria:
 
 ## Milestone 21 — Microsoft Store production package
 
-Status: packaging implementation complete. Partner Center certification and publication are release-specific external state; verify them using the [Microsoft Store package and release runbook](../packaging/msix/STORE.md) for each submission.
+Status: packaging implementation complete. Partner Center certification and publication are release-specific external state; verify them using the [Microsoft Store package and release runbook](https://github.com/dalby-md/OKF-Todo/blob/main/packaging/msix/STORE.md) for each submission.
 
 Scope:
 

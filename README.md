@@ -1,13 +1,13 @@
 # Ligare
 
-**Ligare** *(Latin: "to bind, connect")* is a keyboard-first, self-hosted, multi-user task workspace server — powered by the **Operational Knowledge Framework (OKF)** and forked from [__UPSTREAM_LIGARE__](https://github.com/__UPSTREAM_LIGARE__).
+**Ligare** *(Latin: "to bind, connect")* is a keyboard-first, self-hosted, multi-user task workspace server forked from [OKF Todo](https://github.com/dalby-md/OKF-Todo).
 
 It runs as an **ASP.NET Core 10** web application with:
 - **Multi-database support:** **SQLite** out of the box, **PostgreSQL**, and **SQL Server (MSSQL)** with separate EF Core migration assemblies.
 - **Flexible deployment & authentication:** `Personal` (single-owner) or `MultiUser` (shared workspaces + RBAC roles `Owner` / `Editor` / `Viewer`), with Local Identity, **Google OAuth**, and **Microsoft Entra ID (OIDC)**.
 - **Built-in OAuth setup guidance:** `appsettings.json` keeps simple `Enabled` (`true` / `false`) flags for Google and Entra ID, while **Settings → General → External sign-in** lets System Admins toggle whether setup instructions appear on `/login.html` (on by default).
 - **Browser-safe keyboard navigation & searchable help:** Editor-safe `Ctrl/Cmd+S`, `Ctrl+Shift+F`, and `Alt+<key>` shortcuts everywhere, paired with a searchable **Keyboard shortcuts** modal (`?`).
-- **Remote AI / MCP integration:** Scoped Personal Access Tokens (`Bearer`) and a Streamable HTTP MCP endpoint (`/mcp`) with OKF resources (`okf://todo/index.md` and `GET /api/okf/index.md`).
+- **Remote AI / MCP integration:** Scoped Personal Access Tokens (`Bearer`) and a Streamable HTTP MCP endpoint (`/mcp`) with **Open Knowledge Format (OKF)** resources (`okf://todo/index.md` and `GET /api/okf/index.md`).
 - **PWA & live updates:** Installable Progressive Web App with SignalR workspace updates and JSON export.
 
 ---
@@ -55,7 +55,7 @@ External providers in `Ligare.Web/appsettings.json` use simple boolean `"Enabled
    dotnet user-secrets set "Auth:Google:ClientId" "YOUR_GOOGLE_CLIENT_ID" --project Ligare.Web
    dotnet user-secrets set "Auth:Google:ClientSecret" "YOUR_GOOGLE_CLIENT_SECRET" --project Ligare.Web
    ```
-3. Restart `dotnet run --project Ligare.Web`.
+3. Run `ASPNETCORE_ENVIRONMENT=Development dotnet run --project Ligare.Web` in Bash to load user secrets.
 
 See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for full Google OAuth, Microsoft Entra ID, SQL Server, Docker, and IIS instructions.
 
@@ -70,7 +70,8 @@ See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for full Google OAuth, Microsoft En
 | `Ligare.Data.Sqlite` | SQLite EF Core provider extensions & migrations |
 | `Ligare.Data.Postgres` | PostgreSQL (Npgsql) EF Core provider extensions & migrations |
 | `Ligare.Data.SqlServer` | SQL Server (MSSQL) EF Core provider extensions & migrations |
-| `Ligare.Tests` | End-to-end ASP.NET Core integration tests (`WebApplicationFactory`) |
+| `Ligare.Tests` | Domain, SQLite, HTTP and MCP tests |
+| `tests/playwright` | Headless and interactive Microsoft Edge tests against the published app |
 | `docs/` | Deployment, data model, workstation setup, AI assistant guides, and in-app help |
 
 ---
@@ -78,20 +79,28 @@ See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for full Google OAuth, Microsoft En
 ## Tests
 
 ```bash
-dotnet test Ligare.slnx
+dotnet test Ligare.slnx -c Release
+npm ci --prefix tests/playwright
+npm --prefix tests/playwright test
 ```
+
+See [test coverage and prerequisites](docs/testing/ui-tests.md) and [interactive Playwright checks](docs/testing/interactive-repository-check.md).
 
 ---
 
 ## Documentation
 
-- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — Docker, SQLite, SQL Server, Google OAuth, Entra ID, IIS, and MCP setup
+- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — Docker, SQLite, PostgreSQL, SQL Server, Google OAuth, Entra ID, IIS, and MCP setup
 - [docs/workstation-setup.md](docs/workstation-setup.md) — Local development prerequisites and EF Core migration workflow
 - [docs/DATA_MODEL.md](docs/DATA_MODEL.md) — Multi-tenant workspace & task schema
 - [docs/help/using-ligare.md](docs/help/using-ligare.md) — User guide & browser-safe keyboard shortcut map
 - [docs/help/mcp-server.md](docs/help/mcp-server.md) — Remote MCP server & Personal Access Tokens
-- [docs/what-is-okf.md](docs/what-is-okf.md) — About the Operational Knowledge Framework (OKF)
+- [docs/what-is-okf.md](docs/what-is-okf.md) — About the Open Knowledge Format (OKF)
+
+## Support
+
+Ask questions in [Discussions](https://github.com/dalby-md/Ligare/discussions), [report a bug or request a feature](https://github.com/dalby-md/Ligare/issues/new/choose), or [report a security vulnerability privately](SECURITY.md).
 
 ## License
 
-MIT — forked from [__UPSTREAM_LIGARE__](https://github.com/__UPSTREAM_LIGARE__). See [LICENSE](LICENSE) and [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+Ligare is a web adaptation of [OKF Todo](https://github.com/dalby-md/OKF-Todo) and is distributed under the [MIT License](LICENSE). See [third-party notices](THIRD-PARTY-NOTICES.md) for bundled components.

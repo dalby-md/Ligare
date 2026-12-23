@@ -1,8 +1,8 @@
 [
   {
     "name": "Ligare",
-    "url": "https://dalby.md/projects/ligare",
-    "description": "Gratis open source-opgavestyring til udviklere og supportmedarbejdere med data gemt lokalt. Brug din egen AI-assistent til at omsætte mails, noter og regneark til opgaveforslag.",
+    "url": "https://github.com/dalby-md/Ligare",
+    "description": "Webbaseret opgavestyring til enkeltpersoner og teams på egen server. Brug din egen AI-assistent til at omsætte mails, noter og regneark til opgaveforslag.",
     "alternatives": ["Todoist", "Microsoft To Do"]
   }
 ]

@@ -6,16 +6,77 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Xunit.Abstractions;
 using Ligare.Data.SqlServer;
 using Ligare.Core.Data;
 
 namespace Ligare.Tests;
 
-public sealed class WebIntegrationTests
+public sealed partial class WebIntegrationTests(ITestOutputHelper output)
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+
+    [Theory]
+    [InlineData("Owner", true, true, true)]
+    [InlineData("editor", true, true, false)]
+    [InlineData("VIEWER", true, false, false)]
+    [InlineData("Admin", false, false, false)]
+    [InlineData(null, false, false, false)]
+    public void WorkspaceRoles_GrantOnlyExpectedPermissions(string? role, bool valid, bool writable, bool owner)
+    {
+        Assert.Equal(valid, WorkspaceRoles.IsValid(role));
+        Assert.Equal(writable, WorkspaceRoles.CanWrite(role));
+        Assert.Equal(owner, WorkspaceRoles.IsOwner(role));
+    }
+
+    [Fact]
+    public async Task Workspace_RejectsLastOwnerRemovalAndDemotion()
+    {
+        await using var factory = CreateFactory("MultiUser", "Open");
+        using var owner = factory.CreateClient();
+        using var registration = await owner.PostAsJsonAsync("/api/auth/register", new
+        {
+            email = "owner@example.com", password = "Password123!", displayName = "Owner"
+        });
+        registration.EnsureSuccessStatusCode();
+        var me = await owner.GetFromJsonAsync<JsonElement>("/api/auth/me");
+        var workspaceId = me.GetProperty("activeWorkspaceId").GetGuid();
+        var userId = me.GetProperty("user").GetProperty("id").GetGuid();
+        var members = $"/api/workspaces/{workspaceId}/members";
+        var member = $"{members}/{userId}";
+        using var demotion = await owner.PatchAsJsonAsync(member, new { role = "Editor" });
+        Assert.Equal(HttpStatusCode.BadRequest, demotion.StatusCode);
+        using var removal = await owner.DeleteAsync(member);
+        Assert.Equal(HttpStatusCode.BadRequest, removal.StatusCode);
+        var remaining = await owner.GetFromJsonAsync<JsonElement>(members);
+        Assert.Equal("Owner", Assert.Single(remaining.EnumerateArray()).GetProperty("role").GetString());
+    }
+
+    [Fact]
+    public async Task Bridge_RequiresAuthenticationAndCookieCsrfBeforeWriting()
+    {
+        await using var factory = CreateFactory("MultiUser", "Open");
+        using var client = factory.CreateClient();
+        var command = new { messageId = "test", type = "taskList.create", payload = new { name = "Blocked" } };
+        using var anonymous = await client.PostAsJsonAsync("/api/bridge", command);
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+        using var registration = await client.PostAsJsonAsync("/api/auth/register", new
+        {
+            email = "user@example.com", password = "Password123!", displayName = "User"
+        });
+        registration.EnsureSuccessStatusCode();
+        using var missingCsrf = await client.PostAsJsonAsync("/api/bridge", command);
+        Assert.Equal(HttpStatusCode.BadRequest, missingCsrf.StatusCode);
+        var response = await missingCsrf.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("InvalidCsrf", response.GetProperty("error").GetProperty("code").GetString());
+        var me = await client.GetFromJsonAsync<JsonElement>("/api/auth/me");
+        var lists = await SendBridgeAsync(client, me.GetProperty("csrfToken").GetString(), null, "taskList.list", new { });
+        Assert.Single(lists.GetProperty("payload").EnumerateArray());
+    }
 
     [Fact]
     public async Task HealthAndSecurityHeaders_Work()
@@ -164,10 +225,20 @@ public sealed class WebIntegrationTests
         {
             taskListId = listIdA,
             title = "Alice Secret Task",
+            tags = new[] { "Incident", "Urgent" },
             taskTypeCode
         });
         Assert.True(createdA.GetProperty("ok").GetBoolean(), createdA.ToString());
         var taskIdA = createdA.GetProperty("payload").GetProperty("id").GetInt32();
+
+        foreach (var text in new[] { "Investigate", "Resolve" })
+        {
+            var step = await SendBridgeAsync(userA, csrfA, wsA, "task.checklist.create", new { taskId = taskIdA, text });
+            Assert.True(step.GetProperty("ok").GetBoolean(), step.ToString());
+        }
+        var comment = await SendBridgeAsync(userA, csrfA, wsA, "task.comment.create",
+            new { taskId = taskIdA, commentText = "Reproduced" });
+        Assert.True(comment.GetProperty("ok").GetBoolean(), comment.ToString());
 
         // Alice uploads a multipart attachment
         using var form = new MultipartFormDataContent();
@@ -201,8 +272,16 @@ public sealed class WebIntegrationTests
         // Alice exports her workspace JSON
         var exportA = await userA.GetAsync("/api/workspaces/export");
         Assert.Equal(HttpStatusCode.OK, exportA.StatusCode);
-        var exportJson = await exportA.Content.ReadAsStringAsync();
-        Assert.Contains("Alice Secret Task", exportJson);
+        var exportJson = await exportA.Content.ReadFromJsonAsync<JsonElement>();
+        var exportedTask = Assert.Single(exportJson.GetProperty("tasks").EnumerateArray());
+        Assert.Equal("Alice Secret Task", exportedTask.GetProperty("title").GetString());
+        Assert.Equal(["Incident", "Urgent"], exportedTask.GetProperty("tags").EnumerateArray()
+            .Select(tag => tag.GetString()).Order());
+        Assert.Equal(["Investigate", "Resolve"], exportedTask.GetProperty("checklist").EnumerateArray()
+            .Select(step => step.GetProperty("text").GetString()));
+        Assert.Equal("Reproduced", Assert.Single(exportedTask.GetProperty("comments").EnumerateArray())
+            .GetProperty("commentText").GetString());
+        Assert.NotEmpty(exportedTask.GetProperty("history").EnumerateArray());
 
         // Alice reads OKF knowledge index over HTTP
         var okfRes = await userA.GetAsync("/api/okf/index.md");
@@ -404,7 +483,7 @@ public sealed class WebIntegrationTests
         var db = scope.ServiceProvider.GetRequiredService<Ligare.Core.Data.AppDbContext>();
         var workspaceService = scope.ServiceProvider.GetRequiredService<Ligare.Core.Services.WorkspaceService>();
 
-        var workspace = await db.Workspaces.FirstAsync();
+        var workspace = await db.Workspaces.SingleAsync();
         var initialLists = await db.TaskLists.IgnoreQueryFilters().Where(l => l.WorkspaceId == workspace.Id).ToListAsync();
         Assert.Single(initialLists);
         Assert.Equal(Ligare.Core.Services.TaskListService.DefaultListName, initialLists[0].Name);
@@ -457,24 +536,43 @@ public sealed class WebIntegrationTests
         return await res.Content.ReadFromJsonAsync<JsonElement>();
     }
 
-    private static WebApplicationFactory<Program> CreateFactory(
+    private WebApplicationFactory<Program> CreateFactory(
         string deploymentMode,
         string registrationMode,
-        Dictionary<string, string?>? extraConfig = null)
+        Dictionary<string, string?>? extraConfig = null) =>
+        new TestServerFactory(output, deploymentMode, registrationMode, extraConfig);
+
+    private sealed class TestServerFactory(
+        ITestOutputHelper output,
+        string deploymentMode,
+        string registrationMode,
+        Dictionary<string, string?>? extraConfig) : WebApplicationFactory<Program>
     {
-        var dbFile = Path.Combine(Path.GetTempPath(), $"ligare-test-{Guid.NewGuid():N}.db");
-        return new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        private readonly string dbFile = Path.Combine(Path.GetTempPath(), $"ligare-test-{Guid.NewGuid():N}.db");
+
+        protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.UseEnvironment("Development");
+            builder.ConfigureLogging(logging =>
+            {
+                logging.ClearProviders();
+                logging.AddProvider(new TestOutputLoggerProvider(output));
+            });
+            builder.ConfigureServices(services =>
+                services.ConfigureDbContext<AppDbContext>(options =>
+                    options.ConfigureWarnings(warnings => warnings.Throw(
+                        RelationalEventId.MultipleCollectionIncludeWarning,
+                        CoreEventId.FirstWithoutOrderByAndFilterWarning))));
             builder.ConfigureAppConfiguration((_, config) =>
             {
                 var settings = new Dictionary<string, string?>
                 {
+                    ["Logging:LogLevel:Default"] = "Warning",
                     ["Deployment:Mode"] = deploymentMode,
                     ["Auth:RegistrationMode"] = registrationMode,
                     ["Auth:EnableLocalLogin"] = "true",
                     ["Database:Provider"] = "Sqlite",
-                    ["Database:ConnectionString"] = $"Data Source={dbFile}",
+                    ["Database:ConnectionString"] = $"Data Source={dbFile};Pooling=False",
                     ["Database:AutoMigrateOnStartup"] = "true"
                 };
                 if (extraConfig is not null)
@@ -486,6 +584,14 @@ public sealed class WebIntegrationTests
                 }
                 config.AddInMemoryCollection(settings);
             });
-        });
+        }
+
+        public override async ValueTask DisposeAsync()
+        {
+            await base.DisposeAsync();
+            File.Delete(dbFile);
+            File.Delete(dbFile + "-wal");
+            File.Delete(dbFile + "-shm");
+        }
     }
 }

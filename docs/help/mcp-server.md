@@ -14,12 +14,12 @@ Ligare exposes a built-in **Streamable HTTP Model Context Protocol (MCP)** serve
 ## 2. Connect Your MCP Client
 
 Configure your client with:
-- **Transport:** Streamable HTTP
+- **Transport:** Stateless Streamable HTTP. Send the bearer token on every request so the server can resolve workspace membership and permissions.
 - **URL:** `https://<your-host>/mcp` (or `http://localhost:5000/mcp` locally)
 - **Header:** `Authorization: Bearer <your-token>`
 
 ## 3. OKF Knowledge Resources
 
-Ligare also serves its Operational Knowledge Framework (OKF) guides:
+Ligare also serves its Open Knowledge Format (OKF) guides:
 - As MCP resources (`okf://todo/index.md` and related schema/lifecycle pages)
 - Over HTTP at `GET /api/okf/index.md`

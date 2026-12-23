@@ -286,7 +286,6 @@
   let trashUndoTimer = null
   const selectedTaskIds = new Set()
   const helpDocumentCache = new Map()
-  let helpRuntimeContextPromise = null
 
   function createMessageId() {
     if (window.crypto && window.crypto.randomUUID) {
@@ -589,33 +588,6 @@
 
   function getErrorMessage(error, fallback) {
     return error && error.message ? error.message : fallback
-  }
-
-  function getHelpRuntimeContext() {
-    if (!helpRuntimeContextPromise) {
-      helpRuntimeContextPromise = sendBridgeMessage('help.runtimeContext.get', {})
-        .catch(function (error) {
-          helpRuntimeContextPromise = null
-          throw error
-        })
-    }
-
-    return helpRuntimeContextPromise
-  }
-
-  async function prepareHelpMarkdown(topic, markdown) {
-    if (topic !== 'okf-layer' && topic !== 'mcp-server') {
-      return markdown
-    }
-
-    const context = await getHelpRuntimeContext()
-    return markdown
-      .split('{{LIGARE_OPERATING_SYSTEM}}').join(context.operatingSystem)
-      .split('{{LIGARE_OKF_ENTRY_PATH}}').join(context.okfEntryPath)
-      .split('{{LIGARE_DATABASE_PATH}}').join(context.databasePath)
-      .split('{{LIGARE_MCP_CONFIG_PATH}}').join(context.mcpConfigPath)
-      .split('{{LIGARE_MCP_CONFIG_JSON}}').join(context.mcpConfigJson)
-      .split('{{LIGARE_MCP_LAUNCH_DESCRIPTION}}').join(context.mcpLaunchDescription)
   }
 
   async function copyTextToClipboard(text) {
@@ -1268,9 +1240,9 @@
           <div class="app-brand">
             <div class="app-brand-copy">
               <h1 id="app-title">Ligare</h1>
-              <span class="app-brand-tagline">Local task system</span>
+              <span class="app-brand-tagline">Task workspace</span>
               <nav class="app-brand-links" aria-label="Project links">
-                <a class="app-brand-link" href="https://github.com/__UPSTREAM_LIGARE__" target="_blank" rel="noopener noreferrer">GitHub</a>
+                <a class="app-brand-link" href="https://github.com/dalby-md/Ligare" target="_blank" rel="noopener noreferrer">GitHub</a>
                 <a class="app-brand-link" href="https://dalby.md" target="_blank" rel="noopener noreferrer">dalby.md</a>
               </nav>
             </div>
@@ -8631,7 +8603,7 @@ dotnet user-secrets set "Auth:EntraId:ClientSecret" "YOUR_CLIENT_SECRET" --proje
 
     const response = await window.fetch(`${helpTopics[topic]}?v=${Date.now()}`, { cache: 'no-store' })
     if (!response.ok) throw new Error(`Help request failed with status ${response.status}.`)
-    const markdown = await prepareHelpMarkdown(topic, await response.text())
+    const markdown = await response.text()
     const html = await window.Editor.renderMarkdown(markdown)
     helpDocumentCache.set(topic, html)
     return html

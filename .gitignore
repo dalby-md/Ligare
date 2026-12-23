@@ -89,3 +89,4 @@ __pycache__/
 *.db-shm
 *.db-wal
 Ligare.Web/data/
+tests/playwright/test-results/

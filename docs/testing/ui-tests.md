@@ -1,52 +1,50 @@
-# Browser and desktop UI tests
+# Testing Ligare
 
-The UI tests live under `Ligare.Tests/Ui` (`Category=Ui`) and run as part of `Ligare.Tests`. Headless browser tests exercise the compiled `wwwroot` assets from `Ligare/bin/<Configuration>/net10.0/wwwroot` in Microsoft Edge (`msedge` channel on Windows) through Playwright, wired to the real `BridgeMessageHandler`, services, EF Core model, and a disposable SQLite database.
+Use the .NET suite for domain rules, database constraints and HTTP contracts. Use Playwright for behaviour that depends on a browser. The same browser tests run headlessly in CI and interactively during development.
 
-Two `Category=DesktopSmoke` tests in `Ligare.Tests` also launch the compiled desktop executable (`Ligare.exe`):
+## Reproduce the Windows CI run
 
-- `DesktopStartupSmokeTests` (`Category=DesktopSmoke`) verifies native startup, static asset serving, and process liveness.
-- `PhotinoDesktopSmokeUiTests` (`Category=Ui` and `Category=DesktopSmoke`) isolates `WEBVIEW2_USER_DATA_FOLDER`, attaches Playwright to the live Photino WebView2 window over CDP, and exercises native `window.external.sendMessage`, per-database single-instance mutex scoping, `app://image/<id>` custom scheme streaming under CSP, attachments, TinyMCE input, **Unsaved changes** prompts, function-key shortcuts (`F1`, `F9`, `Escape`), live Help path substitution, and window-close preference persistence.
-
-Every test run uses disposable temporary databases, preferences (`--preferences-path`), and hashed single-instance mutexes, so your personal Ligare window can remain open during any command below.
-
-## Common test commands
-
-Run the complete built-code suite (services, SQLite, all 40 stdio MCP tools, headless Playwright UI, and Photino `DesktopSmoke`):
+Install the .NET 10 SDK, Node.js 24 and Microsoft Edge. Run from the repository root in PowerShell.
 
 ```powershell
-dotnet test .\Ligare.Tests\Ligare.Tests.csproj -c Release
+dotnet build Ligare.slnx -c Release -warnaserror
+dotnet test Ligare.slnx -c Release --no-build
+npm ci --prefix tests/playwright
+npm --prefix tests/playwright test
 ```
 
-Run only fast non-UI service, SQLite, packaging, OKF-drift, and 40-tool MCP tests:
+Playwright publishes the Release build under `Ligare.Web/obj/playwright/<port>`, then starts the published app on loopback with a fresh SQLite file. Rebuild after changing C# or web assets. Each scenario registers a new local user. Preferences and SQLite files stay in the ignored build directory. The test server refuses to reuse a running app. Set `$env:LIGARE_TEST_PORT = '5110'` if port 5109 is busy.
+
+## Reading the test output
+
+xUnit attaches server warnings and errors to the test that triggered them. Failed tests include this output. To see it for passing tests too, run
 
 ```powershell
-dotnet test .\Ligare.Tests\Ligare.Tests.csproj -c Release --filter "Category!=Ui&Category!=DesktopSmoke"
+dotnet test Ligare.slnx -c Release --logger "console;verbosity=detailed"
 ```
 
-Run only headless Playwright browser UI tests (without opening a Photino window):
+The MCP tests deliberately try a read-only write, a missing task, an invalid lookup and invalid patches. The server logs those rejections as errors. The tests verify each response and check that later requests still work. The web integration tests also treat EF Core warnings about unspecified collection loading and unordered, unfiltered `First` queries as failures.
 
-```powershell
-dotnet test .\Ligare.Tests\Ligare.Tests.csproj -c Release --filter "Category=Ui&Category!=DesktopSmoke"
-```
+## Coverage by feature
 
-Run only the two real Photino desktop smoke tests:
+| Area | .NET tests | Edge scenarios |
+| --- | --- | --- |
+| Registration, sign-in and workspace access | Personal and invite-only policies, CSRF, tenant isolation, roles and last-owner protection | Sign in and out, invalid password, switch workspaces and accept a viewer invitation in a second browser context |
+| Task lists and triage | List ordering, moving, undo, deletion, filters, Unicode search and deadlines across time zones | Create and assign lists, search, priority filtering and keyboard shortcuts |
+| Task lifecycle | Waiting targets, completion, cancellation, reopening, star, trash, restore and permanent deletion | Confirm waiting, complete, reopen, restore, bulk operations and undo |
+| Task detail | Lookup validation, tags, comments, relationships, attachments, images and HTML sanitization | Checklists, comments, attachment download, unsaved edits and JSON export |
+| Editors and help | Markdown preservation, image URLs and published help content | HTML, Markdown and WYSIWYG round trips, tables, Danish text, uploaded images and the help dialog |
+| MCP and OKF | Authenticated HTTP calls to every advertised tool, invalid requests, read-only token, OKF index and revocation via the bridge | Create a scoped token and check the displayed endpoint |
+| Storage and startup | Migrated SQLite constraints, default-list recovery, sample data, SQL Server and PostgreSQL model or script checks | Published web server with SQLite |
 
-```powershell
-dotnet test .\Ligare.Tests\Ligare.Tests.csproj -c Release --filter "Category=DesktopSmoke"
-```
+The service tests in `Ligare.Tests` use a workspace-scoped in-memory SQLite fixture. HTTP tests use `WebApplicationFactory` with isolated migrated files. The browser specs live in `tests/playwright`. See [interactive checks](interactive-repository-check.md) for running one scenario at a time.
 
-To point `PhotinoDesktopSmokeUiTests` at a staged or installed directory instead of `bin/Release/net10.0`, set `LIGARE_INSTALL_DIR` to the directory (or set `LIGARE_TEST_APPLICATION_PATH` to the full `Ligare.exe` file path, which both `DesktopSmoke` tests accept):
+## CI and release checks
 
-```powershell
-$env:LIGARE_INSTALL_DIR = "$PWD\artifacts\installer\staging\core"
-dotnet test .\Ligare.Tests\Ligare.Tests.csproj -c Release --filter "FullyQualifiedName~PhotinoDesktopApp_"
-Remove-Item Env:LIGARE_INSTALL_DIR
-```
+The CI workflow runs the .NET suite on Ubuntu and Windows, runs Edge on Windows and calls the OKF workflow to compare the bundle with a migrated database. The OKF job also proves that a broken link and a changed column fail validation.
 
-## Waiting for the app in Playwright tests
+After those jobs pass, CI publishes the web app, checks that runtime data was excluded, starts it with a disposable database and requests readiness, login, JavaScript and help. Successful main builds upload a framework-dependent `Ligare.Web` artifact. Deployment requires a separate target.
 
-Most UI actions complete asynchronously across bridge calls (loading editors, relationships, checklists, attachments, and Timeline). The frontend sets `data-app-idle="true"` on `<body>` only when no bridge request, task load, list reload, save, or lifecycle transition is in flight.
+## Limits
 
-- Call `WaitForAppStartedAsync(page)` after opening the page.
-- Call `WaitForAppIdleAsync(page)` after any action that triggers bridge or lifecycle work before asserting DOM or SQLite state.
-- Wait on a specific DOM element directly only for purely client-side transitions with no bridge work in flight (such as focus movement or opening a local menu).
+The OKF-Todo desktop installer, Photino and stdio tests have no direct web equivalent. The browser suite covers selected workflows. Live external sign-in, SignalR delivery between sessions, filesystem attachment storage and live PostgreSQL and SQL Server instances are outside these automated checks.

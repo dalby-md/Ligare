@@ -167,10 +167,8 @@ public static class BridgeEndpoints
             var lists = await dbContext.TaskLists.AsNoTracking().OrderBy(l => l.SortOrder).ToListAsync(ct);
             var tasks = await dbContext.TaskItems
                 .AsNoTracking()
-                .Include(t => t.ChecklistItems)
-                .Include(t => t.Comments)
-                .Include(t => t.Tags).ThenInclude(tt => tt.TaskTag)
-                .Include(t => t.LogEntries)
+                // Read the four projected collections separately to avoid multiplying rows.
+                .AsSplitQuery()
                 .OrderBy(t => t.Id)
                 .Select(t => new
                 {

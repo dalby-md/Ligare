@@ -2,11 +2,11 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.dalby-md/ligare",
   "title": "Ligare",
-  "description": "Local desktop task manager. AI assistants propose tasks you approve before anything is saved.",
-  "websiteUrl": "https://dalby.md/projects/ligare",
+  "description": "Self-hosted task workspaces with scoped access over Streamable HTTP.",
+  "websiteUrl": "https://github.com/dalby-md/Ligare",
   "repository": {
-    "url": "https://github.com/__UPSTREAM_LIGARE__",
+    "url": "https://github.com/dalby-md/Ligare",
     "source": "github"
   },
-  "version": "1.0.5"
+  "version": "2.0.0"
 }

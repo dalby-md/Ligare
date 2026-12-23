@@ -2,55 +2,29 @@
 type: Application Command Interface
 title: Task Application Command Interface
 description: Defines the supported command path for agents that consume the OKF bundle and need to read or mutate tasks.
-resource: https://github.com/__UPSTREAM_LIGARE__/blob/main/Ligare/Services/ApplicationCommandService.cs
+resource: https://github.com/dalby-md/Ligare/blob/main/Ligare.Core/Services/ApplicationCommandService.cs
 tags:
   - okf
   - todo
   - commands
 generated:
   by: "process:compile-okf-context"
-  at: "2026-12-21T00:00:00Z"
+  at: "2026-12-23T18:36:20Z"
 ---
 
 # Task Application Command Interface
 
 ## Purpose
 
-OKF describes the application and does not execute commands. This reference defines the `--okf-command` adapter, one way for an authorized assistant to read and change task data. MCP provides another application-service route. Direct SQLite access is also possible when the user explicitly approves that route and the exact change; see [Direct SQLite capability and boundary](#direct-sqlite-capability-and-boundary).
-
-The adapter and the Photino JavaScript bridge both dispatch through `ApplicationCommandService`. Task mutations therefore use the same validation, lifecycle, timestamp, relationship, and automatic history-log behavior as the desktop UI.
-
-When using the command or MCP route, perform approved mutations through that interface rather than switching to raw SQL. Approval of a task change through application tools does not by itself authorize bypassing those tools with direct database writes.
+Ligare exposes task commands through the authenticated `POST /api/bridge` endpoint. The web UI and the `/mcp` tools dispatch through `ApplicationCommandService`. Use the intended workspace and verify membership and write scope before making changes.
 
 ## Invocation
 
-Pass one JSON command envelope on standard input:
+Send a JSON command envelope with a workspace-scoped bearer token. Cookie sessions require the CSRF token from `/api/auth/me` in the `X-CSRF-TOKEN` header.
 
 ```powershell
-$request = @'
-{"messageId":"okf-1","type":"task.get","payload":{"id":42}}
-'@
-
-$request | dotnet run -c Release --no-build --project .\Ligare\Ligare.csproj -- --okf-command
+Invoke-RestMethod -Method Post -Uri "$baseUrl/api/bridge" -Headers @{ Authorization = "Bearer $env:LIGARE_TOKEN" } -ContentType "application/json" -Body '{"messageId":"okf-1","type":"task.get","payload":{"id":42}}'
 ```
-
-The adapter writes one JSON response envelope to standard output and diagnostic logs to standard error.
-
-By default, commands use the same personal database as the desktop application. For isolated automation or testing, pass an absolute database file path with `--okf-database-path`:
-
-```powershell
-$request | dotnet run -c Release --no-build --project .\Ligare\Ligare.csproj -- `
-  --okf-command `
-  --okf-database-path C:\Temp\okf-command-test.db
-```
-
-`--okf-database-path` is accepted only together with `--okf-command`. The application creates the parent directory when necessary, applies any staged restore or reset, runs pending migrations, seeds empty lookup tables, and ensures at least one concrete task list exists before executing the command.
-
-Exit codes:
-
-- `0`: the command succeeded and the response has `"ok": true`.
-- `1`: validation or application command processing failed and the response has `"ok": false`.
-- `2`: standard input did not contain a command.
 
 ## Command Envelope
 
@@ -101,7 +75,7 @@ Task creation accepts optional `taskListId` and optional `contextTaskId`. Task u
 4. Otherwise use the first list ordered by `SortOrder`, then `Id`.
 5. If no list exists, transactionally insert `Default list` with `SortOrder` 10 and current UTC `CreatedAt` and `UpdatedAt` values, then use its generated ID.
 
-For direct SQLite work, resolve and store the concrete `TaskLists.Id` in `TaskItems.TaskListId` inside the same transaction as the task write. `All lists` is a synthetic desktop scope and must never be inserted into `TaskLists`.
+For direct SQLite work, resolve and store the concrete `TaskLists.Id` in `TaskItems.TaskListId` inside the same transaction as the task write. `All lists` is a synthetic scope and must never be inserted into `TaskLists`.
 
 ## Core task command contracts
 
@@ -265,7 +239,6 @@ Direct SQL is not equivalent to an application command. It bypasses filename nor
 
 ## Sources
 
-- [Ligare/Program.cs](https://github.com/__UPSTREAM_LIGARE__/blob/main/Ligare/Program.cs)
-- [Ligare/Services/ApplicationCommandService.cs](https://github.com/__UPSTREAM_LIGARE__/blob/main/Ligare/Services/ApplicationCommandService.cs)
-- [Ligare/Services/OkfCommandRunner.cs](https://github.com/__UPSTREAM_LIGARE__/blob/main/Ligare/Services/OkfCommandRunner.cs)
-- [Ligare/Bridge/BridgeMessageHandler.cs](https://github.com/__UPSTREAM_LIGARE__/blob/main/Ligare/Bridge/BridgeMessageHandler.cs)
+- [Ligare.Web/Program.cs](https://github.com/dalby-md/Ligare/blob/main/Ligare.Web/Program.cs)
+- [Ligare.Core/Services/ApplicationCommandService.cs](https://github.com/dalby-md/Ligare/blob/main/Ligare.Core/Services/ApplicationCommandService.cs)
+- [Ligare.Core/Bridge/BridgeMessageHandler.cs](https://github.com/dalby-md/Ligare/blob/main/Ligare.Core/Bridge/BridgeMessageHandler.cs)

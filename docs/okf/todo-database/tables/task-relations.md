@@ -2,7 +2,7 @@
 type: SQLite Table
 title: TaskRelations
 description: Stores directed typed relationships between distinct tasks.
-resource: https://github.com/__UPSTREAM_LIGARE__/blob/main/Ligare/Data/AppDbContext.cs
+resource: https://github.com/dalby-md/Ligare/blob/main/Ligare.Core/Data/AppDbContext.cs
 tags:
   - sqlite
   - todo
@@ -10,7 +10,6 @@ generated:
   by: "process:compile-okf-context"
   at: "2026-07-25T00:00:00Z"
 ---
-
 
 # TaskRelations
 
@@ -52,5 +51,5 @@ Structural facts are generated from the inspected SQLite database. Application b
 
 ## Sources
 
-- [Data model](https://github.com/__UPSTREAM_LIGARE__/blob/main/docs/DATA_MODEL.md)
-- `Ligare/Data/AppDbContext.cs`
+- [Data model](https://github.com/dalby-md/Ligare/blob/main/docs/DATA_MODEL.md)
+- `Ligare.Core/Data/AppDbContext.cs`

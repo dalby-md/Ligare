@@ -1,14 +1,17 @@
 ---
 name: Bug report
-about: Report unexpected behavior in the Ligare desktop app, MCP server, or CLI
+about: Report unexpected behavior in the Ligare web app, API, or MCP server
 labels: bug, needs-triage
 ---
 
 ## Environment
 
-- Ligare version (Microsoft Store, Windows installer, or commit hash):
-- Operating system:
-- Surface (Desktop UI, MCP server, `--okf-command`, or direct SQLite/OKF bundle):
+- Ligare version or commit hash:
+- Browser and operating system or MCP client:
+- Deployment (local, Docker, IIS, or other) and database provider:
+- Affected area (web UI, API, MCP, or OKF documentation):
+
+Remove credentials, tokens, and private task data before posting.
 
 ## Steps to reproduce
 

@@ -1,28 +1,26 @@
-# Manual native desktop checks
+# Interactive Playwright checks
 
-Automated Playwright and CDP `DesktopSmoke` / `DesktopShowcase` suites verify UI workflows, WebView2 bridge calls, custom `app://image/<id>` rendering, and single-instance mutex scoping, while native Win32 shell integration still benefits from a quick interactive spot check before major desktop changes.
-
-## 1. Launch an isolated desktop workspace
-
-Run from the repository root in PowerShell. Passing both `--database-path` and `--preferences-path` isolates task data, preferences, and the single-instance mutex so your personal Ligare window and settings are untouched:
+Run the [Release build and dependency setup](ui-tests.md) first. From the repository root, open Playwright UI mode.
 
 ```powershell
-dotnet build .\Ligare\Ligare.csproj -c Release
-$checkDir = Join-Path $PWD ('artifacts\manual-check-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
-New-Item -ItemType Directory -Path $checkDir -Force | Out-Null
-$checkDb = Join-Path $checkDir 'ligare-check.db'
-$checkPrefs = Join-Path $checkDir 'app-preferences.json'
-dotnet run --project .\Ligare\Ligare.csproj -c Release --no-build -- --database-path $checkDb --preferences-path $checkPrefs
+npm --prefix tests/playwright run test:ui
 ```
 
-## 2. Native OS boundaries to check
+Choose a test in `editor.spec.js` or `workspace.spec.js`. Run it, select a step and inspect the page snapshot, locator and network requests. Rerunning the test creates another account in the isolated test app.
 
-1. **Native file dialogs (Backup, Restore, Export, Attachments):**
-   - Choose **Explore with sample data** on first launch.
-   - Under **Settings → Data & maintenance**, test **Create backup** (verify cancelling creates no file, then save a backup into `$checkDir`), **Change folder** for automatic backups, and **Restore from a file** (close and rerun the `dotnet run` line above to confirm the staged restore applies cleanly).
-   - In the task queue, select **Export → Export Markdown** and confirm the native save picker remembers the chosen folder and writes UTF-8 Markdown.
-   - Use **Add file** and attachment download on a task to verify native open/save pickers.
-2. **External OS rich-text clipboard paste:**
-   - Select **Export → Copy as HTML** and paste into an external rich-text application (such as Word, Outlook, or Teams) and a plain-text editor to confirm both the styled HTML table and Markdown fallback arrive intact.
-3. **Multi-monitor and DPI placement:**
-   - Resize and move the window on a scaled display (for example 125% or 150%), close, and relaunch with the same `$checkDb` and `$checkPrefs` to confirm window bounds stay within the monitor work area above the taskbar with the right-edge task-details scrollbar visible.
+To watch a scenario in a visible Edge window, run one of these commands.
+
+```powershell
+npm --prefix tests/playwright run test:headed -- --grep "uploaded image"
+npm --prefix tests/playwright run test:headed -- --grep "invited viewer"
+npm --prefix tests/playwright run test:headed -- --grep "bulk star"
+```
+
+For a release check, inspect the following while stepping through the tests.
+
+- **Uploaded image** — The image appears after reopening the task and the browser can load its `/api/images/<id>` URL.
+- **Invited viewer** — The second browser context shows the invited workspace with the Viewer role and its shared task.
+- **Bulk star** — Both selected tasks regain their stars after undoing the move to Trash.
+- **Help** — The workspace bar leaves the close button clickable at 1280 × 800.
+
+Close UI mode before starting a second run on the same port. Use the headless command from [Testing Ligare](ui-tests.md) to reproduce the CI run.

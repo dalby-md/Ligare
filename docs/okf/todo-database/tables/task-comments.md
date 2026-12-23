@@ -2,15 +2,14 @@
 type: SQLite Table
 title: TaskComments
 description: Stores human-written comments owned by tasks.
-resource: https://github.com/__UPSTREAM_LIGARE__/blob/main/Ligare/Data/AppDbContext.cs
+resource: https://github.com/dalby-md/Ligare/blob/main/Ligare.Core/Data/AppDbContext.cs
 tags:
   - sqlite
   - todo
 generated:
   by: "process:compile-okf-context"
-  at: "2026-07-25T00:00:00Z"
+  at: "2026-12-23T18:36:20Z"
 ---
-
 
 # TaskComments
 
@@ -25,6 +24,8 @@ Stores human-written comments owned by tasks.
 | `Id` | `INTEGER` | No | `-` | primary key position 1 |
 | `TaskId` | `INTEGER` | No | `-` | foreign key to TaskItems.Id |
 | `CommentText` | `TEXT` | No | `-` | value |
+| `AuthorUserId` | `TEXT` | Yes | `-` | value |
+| `AuthorName` | `TEXT` | Yes | `-` | value |
 | `CreatedAt` | `TEXT` | No | `-` | value |
 | `UpdatedAt` | `TEXT` | Yes | `-` | value |
 
@@ -46,5 +47,5 @@ Structural facts are generated from the inspected SQLite database. Application b
 
 ## Sources
 
-- [Data model](https://github.com/__UPSTREAM_LIGARE__/blob/main/docs/DATA_MODEL.md)
-- `Ligare/Data/AppDbContext.cs`
+- [Data model](https://github.com/dalby-md/Ligare/blob/main/docs/DATA_MODEL.md)
+- `Ligare.Core/Data/AppDbContext.cs`

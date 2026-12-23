@@ -1,6 +1,6 @@
 # Issue tracker: GitHub
 
-Issues and specs live in GitHub Issues for `__UPSTREAM_LIGARE__`.
+Issues and specs live in GitHub Issues for `dalby-md/Ligare`.
 Use the `gh` CLI from this repository.
 
 ## Operations
@@ -17,7 +17,7 @@ UTF-8 file and pass it with `--body-file`.
 
 Before the first issue creation in a session, verify the target with
 `gh repo view --json nameWithOwner`. The expected repository is
-`__UPSTREAM_LIGARE__`.
+`dalby-md/Ligare`.
 
 Use native sub-issues and issue dependencies when supported. Otherwise,
 put `Part of #<parent>` and `Blocked by: #<number>` at the top of the

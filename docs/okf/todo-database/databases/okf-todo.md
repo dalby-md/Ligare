@@ -2,30 +2,24 @@
 type: SQLite Database
 title: Ligare SQLite Database
 description: Describes the local SQLite database and its ownership boundary.
-resource: https://github.com/__UPSTREAM_LIGARE__/blob/main/Ligare/Data/DatabasePathProvider.cs
+resource: https://github.com/dalby-md/Ligare/blob/main/Ligare.Data.Sqlite/SqliteDatabaseExtensions.cs
 tags:
   - sqlite
   - todo
 generated:
   by: "process:compile-okf-context"
-  at: "2026-12-21T00:00:00Z"
+  at: "2026-12-23T18:36:20Z"
 ---
 
 # Ligare SQLite Database
 
 ## Purpose
 
-The application owns one local SQLite database under the operating system's per-user application-data directory. It stores task lists, tasks, controlled lookups, history, relationships, tags, attachments, and image BLOBs.
-
-The path is resolved by `DatabasePathProvider` using these platform rules:
-
-- Windows: `%LOCALAPPDATA%\Ligare\ligare.db`.
-- macOS: `~/Library/Application Support/Ligare/ligare.db`.
-- Linux: `$XDG_DATA_HOME/Ligare/ligare.db` when `XDG_DATA_HOME` is an absolute path; otherwise `~/.local/share/Ligare/ligare.db`.
+Ligare stores personal and shared workspaces in the same server database. The SQLite provider uses `Database:ConnectionString` (default `Data Source=data/ligare.db`). Users access tasks through their [workspace memberships](../tables/workspace-members.md).
 
 ## Contents
 
-The database currently contains 19 physical application tables. Browse them through the [table index](../tables/index.md).
+The database currently contains 31 physical application tables. Browse them through the [table index](../tables/index.md).
 
 ## Integrity
 

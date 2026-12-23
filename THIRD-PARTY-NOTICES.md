@@ -4,35 +4,35 @@ Ligare bundles and depends on open-source software components that retain their 
 
 ---
 
-## Bundled Frontend Components (`Ligare/wwwroot`)
+## Bundled Frontend Components (`Ligare.Web/wwwroot`)
 
 ### TinyMCE 6.8.6
 
-- Location: `Ligare/wwwroot/tinymce/`
+- Location: `Ligare.Web/wwwroot/tinymce/`
 - Copyright (c) 2022 Ephox Corporation DBA Tiny Technologies, Inc.
-- License: MIT (see also `Ligare/wwwroot/tinymce/license.txt` and `notices.txt`)
+- License: MIT (see also `Ligare.Web/wwwroot/tinymce/license.txt` and `notices.txt`)
 
 ### jQuery 3.7.1
 
-- Location: `Ligare/wwwroot/js/jquery.min.js`
+- Location: `Ligare.Web/wwwroot/js/jquery.min.js`
 - Copyright OpenJS Foundation and other contributors, https://openjsf.org/
 - License: MIT
 
 ### Select2 4.0.13
 
-- Location: `Ligare/wwwroot/js/select2.min.js`, `Ligare/wwwroot/css/select2.min.css`
+- Location: `Ligare.Web/wwwroot/js/select2.min.js`, `Ligare.Web/wwwroot/css/select2.min.css`
 - Copyright (c) 2012-2017 Kevin Brown, Igor Vaynberg, and Select2 contributors
 - License: MIT
 
 ### CodeMirror 5.65.16
 
-- Location: `Ligare/wwwroot/codemirror/`
+- Location: `Ligare.Web/wwwroot/codemirror/`
 - Copyright (C) 2017 by Marijn Haverbeke <marijn@haverbeke.nl> and others
 - License: MIT
 
 ### TOAST UI Editor 2.5.4
 
-- Location: `Ligare/wwwroot/toastui/`
+- Location: `Ligare.Web/wwwroot/toastui/`
 - Copyright (c) NHN Corp. <dl_javascript@nhn.com>
 - License: MIT
 - Bundled third-party modules inside `toastui-editor.js`:
@@ -44,7 +44,7 @@ Ligare bundles and depends on open-source software components that retain their 
 
 ### DOMPurify 3.5.1
 
-- Location: `Ligare/wwwroot/js/purify.min.js`
+- Location: `Ligare.Web/wwwroot/js/purify.min.js`
 - Copyright 2025 Dr.-Ing. Mario Heiderich, Cure53
 - License: Dual-licensed under Apache License 2.0 or Mozilla Public License 2.0; distributed in Ligare under Apache License 2.0.
 
@@ -52,11 +52,11 @@ Ligare bundles and depends on open-source software components that retain their 
 
 ## .NET Runtime Dependencies (NuGet)
 
-- **Photino.NET 3.2.3**, **Photino.Native 3.2.3**, and **Photino.NET.Server 3.0.11** — Copyright (c) TryPhotino — Apache License 2.0
+- **Npgsql.EntityFrameworkCore.PostgreSQL 10.0.1** — Copyright (c) 2025 The Npgsql Development Team — [PostgreSQL License](https://licenses.nuget.org/PostgreSQL)
 - **HtmlSanitizer (`Ganss.Xss`) 9.2.1039** — Copyright (c) Michael Ganss and contributors — MIT License
 - **AngleSharp 1.7.2** and **AngleSharp.Css 1.0.2** (transitive runtime dependencies of `HtmlSanitizer`) — Copyright (c) AngleSharp — MIT License
-- **ModelContextProtocol 1.3.0** and **ModelContextProtocol.Core 1.3.0** — Copyright (c) Model Context Protocol contributors — MIT License
-- **Microsoft.EntityFrameworkCore.Sqlite 10.0.16** and **Microsoft.Extensions.\* 10.0.16** — Copyright (c) .NET Foundation and Contributors — MIT License
+- **ModelContextProtocol 1.3.0**, **ModelContextProtocol.Core 1.3.0** and **ModelContextProtocol.AspNetCore 1.3.0** — Copyright (c) Model Context Protocol contributors — MIT License
+- **Microsoft.EntityFrameworkCore.Sqlite 10.0.16**, **Microsoft.EntityFrameworkCore.SqlServer 10.0.16** and **Microsoft.Extensions.\* 10.0.16** — Copyright (c) .NET Foundation and Contributors — MIT License
 - **SQLitePCLRaw.bundle_e_sqlite3 2.1.14** — Copyright (c) Eric Sink — Apache License 2.0 (bundles public-domain SQLite)
 
 ---

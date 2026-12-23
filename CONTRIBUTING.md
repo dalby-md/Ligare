@@ -5,9 +5,11 @@ Thank you for contributing to **Ligare**!
 ## Development Workflow
 
 1. Clone the repository and ensure the **.NET 10 SDK** is installed.
-2. Run tests before and after your changes:
+2. Run the [.NET and Edge tests](docs/testing/ui-tests.md) before and after your changes.
    ```bash
-   dotnet test Ligare.slnx
+   dotnet test Ligare.slnx -c Release
+   npm ci --prefix tests/playwright
+   npm --prefix tests/playwright test
    ```
 3. Keep changes clean and focused:
    - Domain logic, entities, and MCP tools belong in `Ligare.Core`.

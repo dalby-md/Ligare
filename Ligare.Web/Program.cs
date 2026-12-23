@@ -254,7 +254,8 @@ builder.Services
             Read the OKF knowledge bundle via MCP Resources (okf://todo/index.md) for schema and lifecycle conventions.
             """;
     })
-    .WithHttpTransport()
+    // Share the HTTP request scope populated by WorkspaceResolutionMiddleware.
+    .WithHttpTransport(options => options.Stateless = true)
     .WithToolsFromAssembly(typeof(TaskTools).Assembly)
     .WithResourcesFromAssembly(typeof(OkfMcpResources).Assembly);
 

@@ -1,22 +1,21 @@
 ---
 type: SQLite Table
 title: TaskAttachments
-description: Stores task-owned attachment metadata and content BLOBs.
-resource: https://github.com/__UPSTREAM_LIGARE__/blob/main/Ligare/Data/AppDbContext.cs
+description: Stores task attachment metadata, with content or a storage key.
+resource: https://github.com/dalby-md/Ligare/blob/main/Ligare.Core/Data/AppDbContext.cs
 tags:
   - sqlite
   - todo
 generated:
   by: "process:compile-okf-context"
-  at: "2026-07-25T00:00:00Z"
+  at: "2026-12-23T18:36:20Z"
 ---
-
 
 # TaskAttachments
 
 ## Purpose
 
-Stores task-owned attachment metadata and content BLOBs.
+Stores task attachment metadata, with content or a storage key.
 
 ## Schema
 
@@ -29,6 +28,7 @@ Stores task-owned attachment metadata and content BLOBs.
 | `FileSize` | `INTEGER` | No | `-` | value |
 | `Sha256Hash` | `TEXT` | Yes | `-` | value |
 | `ContentBlob` | `BLOB` | No | `-` | value |
+| `StorageKey` | `TEXT` | Yes | `-` | value |
 | `Description` | `TEXT` | Yes | `-` | value |
 | `CreatedAt` | `TEXT` | No | `-` | value |
 
@@ -50,5 +50,5 @@ Structural facts are generated from the inspected SQLite database. Application b
 
 ## Sources
 
-- [Data model](https://github.com/__UPSTREAM_LIGARE__/blob/main/docs/DATA_MODEL.md)
-- `Ligare/Data/AppDbContext.cs`
+- [Data model](https://github.com/dalby-md/Ligare/blob/main/docs/DATA_MODEL.md)
+- `Ligare.Core/Data/AppDbContext.cs`

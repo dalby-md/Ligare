@@ -41,7 +41,7 @@ These are planning actions. No rollback has happened, no release is scheduled, a
 
 ## Lookup and field checks
 
-- Discover the demonstration database's actual lists and active lookup values. Do not invent IDs or assume display names are stable codes.
+- Discover the demonstration workspace's actual lists and active lookup values. Do not invent IDs or assume display names are stable codes.
 - A reasonable available task type is acceptable if explained and reviewed.
 - If the application requires/defaults a priority or status, identify that as an application default or reviewed choice. It is not a priority stated in the spreadsheet.
 - Owner, responsible person, and deadline stay unset unless the presenter explicitly supplies them.
@@ -66,7 +66,7 @@ These are planning actions. No rollback has happened, no release is scheduled, a
 
 Use this checklist to verify a completed demonstration run (compare with [sample saved data](evidence/saved-result.json) for structure):
 
-- [ ] The selected database is the isolated demonstration database.
+- [ ] The selected workspace is **Promotion demo** and the list is **Workbook demo**.
 - [ ] The final approved proposal contains two tasks covering all six source notes.
 - [ ] Both tasks exist once in the reviewed existing list, with recorded IDs.
 - [ ] Saved titles, bodies, types, priorities, and statuses match the proposal.

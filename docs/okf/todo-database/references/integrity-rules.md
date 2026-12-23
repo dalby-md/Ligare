@@ -2,13 +2,13 @@
 type: Database Integrity Rules
 title: Database Integrity Rules
 description: Summarizes database-enforced and service-level integrity rules.
-resource: https://github.com/__UPSTREAM_LIGARE__/blob/main/docs/DATA_MODEL.md
+resource: https://github.com/dalby-md/Ligare/blob/main/docs/DATA_MODEL.md
 tags:
   - sqlite
   - todo
 generated:
   by: "process:compile-okf-context"
-  at: "2026-12-21T00:00:00Z"
+  at: "2026-12-23T18:36:20Z"
 ---
 
 # Database Integrity Rules
@@ -19,8 +19,8 @@ generated:
 - Lookup and retained-history references use restricted deletion where configured.
 - Lookup `Code` values are unique per lookup table, and `AppDbContext` normalizes lookup saves so at most one row per lookup table has `IsSelected = 1`.
 - Every task has one required `TaskListId`; deleting a referenced list is restricted until application services move its tasks.
-- `TaskLists.Name` is unique with SQLite `NOCASE` collation.
-- Tag `Value` is unique with SQLite `NOCASE` collation.
+- `TaskLists.Name` is unique per workspace with SQLite `NOCASE` collation.
+- Tag `Value` is unique per workspace with SQLite `NOCASE` collation.
 - `TaskTaskTags` uses `(TaskId, TaskTagId)` as its composite key.
 - `TaskWaitingFors` has a filtered unique index allowing at most one unresolved row per task.
 - `Images` requires exactly one owner: an issue or a task.

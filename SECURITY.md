@@ -2,7 +2,7 @@
 
 ## Reporting a Vulnerability
 
-If you discover a security vulnerability in **Ligare**, please do **not** open a public issue. Instead, report it privately via GitHub Security Advisories on `dalby-md/Ligare` or contact the maintainer directly.
+If you discover a security vulnerability in **Ligare**, [report it privately on GitHub](https://github.com/dalby-md/Ligare/security/advisories/new). Keep the details out of public issues and discussions.
 
 ## Security Architecture Highlights
 

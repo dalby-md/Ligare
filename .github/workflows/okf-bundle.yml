@@ -7,24 +7,7 @@
 name: OKF bundle
 
 on:
-  push:
-    paths:
-      - "docs/okf/**"
-      - "docs/DATA_MODEL.md"
-      - "Ligare/Data/**"
-      - "Ligare/Migrations/**"
-      - "Ligare/Ligare.csproj"
-      - ".agents/skills/compile-okf-context/scripts/**"
-      - ".github/workflows/okf-bundle.yml"
-  pull_request:
-    paths:
-      - "docs/okf/**"
-      - "docs/DATA_MODEL.md"
-      - "Ligare/Data/**"
-      - "Ligare/Migrations/**"
-      - "Ligare/Ligare.csproj"
-      - ".agents/skills/compile-okf-context/scripts/**"
-      - ".github/workflows/okf-bundle.yml"
+  workflow_call:
   workflow_dispatch:
 
 permissions:
@@ -35,13 +18,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: "10.0.x"
 
@@ -68,10 +51,9 @@ jobs:
 
       - name: Build Ligare and verify OKF bundle matches live EF Core SQLite schema
         run: |
-          dotnet build ./Ligare/Ligare.csproj -c Release
+          dotnet tool restore
           live_db="$RUNNER_TEMP/okf-live-schema.db"
-          printf '%s\n' '{"messageId":"ci-schema","type":"task.lookups.get","payload":{}}' \
-            | dotnet ./Ligare/bin/Release/net10.0/Ligare.dll --okf-command --okf-database-path "$live_db" > /dev/null
+          dotnet ef database update --project Ligare.Data.Sqlite --configuration Release --connection "Data Source=$live_db"
           python -B .agents/skills/compile-okf-context/scripts/check_okf_schema_drift.py \
             --database "$live_db" \
             --bundle docs/okf/todo-database
