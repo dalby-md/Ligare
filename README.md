@@ -2,13 +2,20 @@
 
 **Ligare** *(Latin: "to bind, connect")* is a keyboard-first, self-hosted, multi-user task workspace server forked from [OKF Todo](https://github.com/dalby-md/OKF-Todo).
 
-It runs as an **ASP.NET Core 10** web application with:
+## Minimal hosting requirements
+
+Run Ligare as one ASP.NET Core 10 application behind HTTPS with a writable, persistent data directory. SQLite, database-backed attachments and local accounts work out of the box. A self-contained build includes the .NET runtime.
+
+The browser and all 40 MCP tools use ordinary HTTP requests and responses. The host can buffer responses. Ligare needs no WebSockets, SignalR, server-sent events, background worker, container or separate database service. See [minimum host and deployment](docs/DEPLOYMENT.md#minimum-host).
+
+## Features
+
 - **Multi-database support:** **SQLite** out of the box, **PostgreSQL**, and **SQL Server (MSSQL)** with separate EF Core migration assemblies.
 - **Flexible deployment & authentication:** `Personal` (single-owner) or `MultiUser` (shared workspaces + RBAC roles `Owner` / `Editor` / `Viewer`), with Local Identity, **Google OAuth**, and **Microsoft Entra ID (OIDC)**.
 - **Built-in OAuth setup guidance:** `appsettings.json` keeps simple `Enabled` (`true` / `false`) flags for Google and Entra ID, while **Settings → General → External sign-in** lets System Admins toggle whether setup instructions appear on `/login.html` (on by default).
 - **Browser-safe keyboard navigation & searchable help:** Editor-safe `Ctrl/Cmd+S`, `Ctrl+Shift+F`, and `Alt+<key>` shortcuts everywhere, paired with a searchable **Keyboard shortcuts** modal (`?`).
 - **Remote AI / MCP integration:** Scoped Personal Access Tokens (`Bearer`) and a Streamable HTTP MCP endpoint (`/mcp`) with **Open Knowledge Format (OKF)** resources (`okf://todo/index.md` and `GET /api/okf/index.md`).
-- **PWA & live updates:** Installable Progressive Web App with SignalR workspace updates and JSON export.
+- **Workspace updates:** The visible tab checks for changes every 10 seconds. It refreshes the task lists and leaves the open editor alone. You can install the web app and export a workspace as JSON.
 
 ---
 
@@ -65,7 +72,7 @@ See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for full Google OAuth, Microsoft En
 
 | Project / Folder | Purpose |
 | :--- | :--- |
-| `Ligare.Web` | ASP.NET Core 10 web server, static SPA (`wwwroot`), auth endpoints, SignalR hub, `/mcp` endpoint |
+| `Ligare.Web` | ASP.NET Core 10 web server, static SPA (`wwwroot`), auth endpoints, workspace revision checks, `/mcp` endpoint |
 | `Ligare.Core` | Shared domain entities, EF Core `AppDbContext`, multi-tenant services, and 40 MCP tools |
 | `Ligare.Data.Sqlite` | SQLite EF Core provider extensions & migrations |
 | `Ligare.Data.Postgres` | PostgreSQL (Npgsql) EF Core provider extensions & migrations |

@@ -1,4 +1,14 @@
-# Implementation Plan — Local Developer/Internal Support Task System
+# Ligare implementation plan
+
+## Keep hosting requirements minimal
+
+The [minimum installation](DEPLOYMENT.md#minimum-host) is the baseline for each release. Keep it working as features change. [ADR 0004](adr-0004-minimal-hosting.md) records the decision.
+
+- Run the .NET integration tests with SQLite. Check workspace isolation, successful and failed writes, and JSON replies from `/mcp`.
+- Run the browser tests against the published app. A change from another request must reach the task list without replacing unsaved edits.
+- When changing hosting or publishing, run a self-contained build on the target architecture. Verify readiness, local sign-in and an authenticated MCP tool call. Verify the actual provider separately before claiming compatibility.
+
+## Desktop implementation history
 
 > This plan records the desktop history inherited from [OKF Todo](https://github.com/dalby-md/OKF-Todo). For the current web application, see the [Ligare documentation](README.md).
 

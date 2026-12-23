@@ -5,6 +5,7 @@
     csrfToken: null,
     user: null,
     activeWorkspaceId: null,
+    workspaceRevision: null,
     activeRole: null,
     isPersonalMode: false,
     workspaces: [],
@@ -30,6 +31,7 @@
 
     state.user = data.user;
     state.activeWorkspaceId = data.activeWorkspaceId;
+    state.workspaceRevision = data.workspaceRevision;
     state.activeRole = data.activeRole;
     state.workspaces = data.workspaces || [];
     renderWebShellBar();
@@ -545,6 +547,46 @@
     btn.addEventListener('click', onClick);
     return btn;
   }
+
+  // Check only while visible. A failed check must not interrupt an edit or sign the user out.
+  state.watchWorkspace = function (refresh) {
+    if (!state.activeWorkspaceId || !state.workspaceRevision) return;
+    let timer;
+    let checking = false;
+
+    function schedule() {
+      if (!document.hidden) timer = window.setTimeout(check, 10000);
+    }
+
+    async function check() {
+      if (checking || document.hidden) return;
+      checking = true;
+      try {
+        const response = await fetch('/api/workspaces/revision', {
+          credentials: 'same-origin',
+          headers: { 'X-Workspace-Id': state.activeWorkspaceId },
+          cache: 'no-store',
+          signal: AbortSignal.timeout(10000)
+        });
+        if (!response.ok) return;
+        const { revision } = await response.json();
+        if (revision && revision !== state.workspaceRevision && !document.hidden && await refresh()) {
+          state.workspaceRevision = revision;
+        }
+      } catch (error) {
+        console.warn('Workspace refresh failed. Will retry.', error);
+      } finally {
+        checking = false;
+        schedule();
+      }
+    }
+
+    document.addEventListener('visibilitychange', function () {
+      window.clearTimeout(timer);
+      if (!document.hidden) check();
+    });
+    schedule();
+  };
 
   window.okfWebState = state;
 })();

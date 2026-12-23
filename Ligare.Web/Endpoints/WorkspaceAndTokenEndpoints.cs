@@ -13,6 +13,15 @@ public static class WorkspaceAndTokenEndpoints
     {
         var wsGroup = app.MapGroup("/api/workspaces").RequireAuthorization();
 
+        wsGroup.MapGet("/revision", (
+            HttpResponse response, ICurrentUserContext user, WorkspaceRevisions revisions) =>
+        {
+            response.Headers.CacheControl = "no-store";
+            return user.WorkspaceId is Guid id
+                ? Results.Ok(new { revision = revisions.Get(id) })
+                : Results.Forbid();
+        });
+
         wsGroup.MapGet("/", async (HttpCurrentUserContext currentUser, WorkspaceService workspaceService, CancellationToken ct) =>
         {
             if (currentUser.UserId is not Guid userId) return Results.Unauthorized();

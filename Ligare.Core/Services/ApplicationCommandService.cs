@@ -4,7 +4,7 @@ using Ligare.Core.Data;
 
 namespace Ligare.Core.Services;
 
-public sealed class ApplicationCommandService(IServiceProvider scopedServices)
+public sealed class ApplicationCommandService(IServiceProvider scopedServices, WorkspaceRevisions revisions)
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
@@ -51,7 +51,7 @@ public sealed class ApplicationCommandService(IServiceProvider scopedServices)
             throw new UnauthorizedAccessException("You have read-only (Viewer) access in this workspace.");
         }
 
-        return command.Type switch
+        object result = command.Type switch
         {
             "issue.get" => await scopedServices.GetRequiredService<IssueService>()
                 .GetOrCreateAsync(GetPayload<IssueGetRequest>(command).Id, cancellationToken),
@@ -213,6 +213,14 @@ public sealed class ApplicationCommandService(IServiceProvider scopedServices)
                 "InvalidMessage",
                 $"Unsupported application command type '{command.Type}'.")
         };
+
+        // Both HTTP bridge and MCP writes pass through this point.
+        if (currentUser?.WorkspaceId is Guid workspaceId && IsMutatingCommand(command.Type))
+        {
+            revisions.MarkChanged(workspaceId);
+        }
+
+        return result;
     }
 
     private static TPayload GetPayload<TPayload>(ApplicationCommand command)

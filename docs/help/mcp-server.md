@@ -14,7 +14,7 @@ Ligare exposes a built-in **Streamable HTTP Model Context Protocol (MCP)** serve
 ## 2. Connect Your MCP Client
 
 Configure your client with:
-- **Transport:** Stateless Streamable HTTP. Send the bearer token on every request so the server can resolve workspace membership and permissions.
+- **Transport:** Stateless Streamable HTTP. Ligare returns one JSON response per request. Choose Streamable HTTP in the client and use `/mcp`. No separate event stream is needed. Send the bearer token on every request so the server can resolve workspace membership and permissions.
 - **URL:** `https://<your-host>/mcp` (or `http://localhost:5000/mcp` locally)
 - **Header:** `Authorization: Bearer <your-token>`
 

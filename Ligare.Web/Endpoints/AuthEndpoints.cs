@@ -107,6 +107,7 @@ public static class AuthEndpoints
             HttpContext httpContext,
             ICurrentUserContext currentUser,
             WorkspaceService workspaceService,
+            WorkspaceRevisions revisions,
             IAntiforgery antiforgery,
             IOptions<DeploymentOptions> deployment,
             CancellationToken ct) =>
@@ -138,6 +139,7 @@ public static class AuthEndpoints
                     isSystemAdmin = currentUser.IsSystemAdmin
                 },
                 activeWorkspaceId = currentUser.WorkspaceId,
+                workspaceRevision = currentUser.WorkspaceId is Guid id ? revisions.Get(id) : (Guid?)null,
                 activeRole = currentUser.WorkspaceRole,
                 workspaces
             });

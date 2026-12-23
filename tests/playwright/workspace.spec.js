@@ -28,6 +28,28 @@ test.describe('Signed-in workspace', () => {
     await ensureSignedIn(page);
   });
 
+  test('ordinary HTTP refreshes the list without replacing an unsaved edit', async ({ page }) => {
+    await createTask(page, 'My task');
+    await page.locator('#task-title').fill('Still typing');
+    const me = await (await page.request.get('/api/auth/me')).json();
+    const send = async (type, payload) => {
+      const response = await page.request.post('/api/bridge', {
+        headers: { 'X-CSRF-TOKEN': me.csrfToken, 'X-Workspace-Id': me.activeWorkspaceId },
+        data: { messageId: randomUUID(), type, payload }
+      });
+      const result = await response.json();
+      expect(result.ok).toBe(true);
+      return result.payload;
+    };
+    const [list] = await send('taskList.list', {});
+    const lookups = await send('task.lookups.get', {});
+    await send('task.create', {
+      title: 'Added remotely', taskListId: list.id, taskTypeCode: lookups.taskTypes[0].code
+    });
+    await expect(page.locator('#task-list')).toContainText('Added remotely', { timeout: 25000 });
+    await expect(page.locator('#task-title')).toHaveValue('Still typing');
+  });
+
   test('keyboard shortcuts open, validate and dismiss the new task dialog', async ({ page }) => {
     await page.keyboard.press('Alt+n');
     await expect(page.locator('#new-task-title-input')).toBeFocused();

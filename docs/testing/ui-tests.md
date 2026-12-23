@@ -34,6 +34,7 @@ The MCP tests deliberately try a read-only write, a missing task, an invalid loo
 | Task lifecycle | Waiting targets, completion, cancellation, reopening, star, trash, restore and permanent deletion | Confirm waiting, complete, reopen, restore, bulk operations and undo |
 | Task detail | Lookup validation, tags, comments, relationships, attachments, images and HTML sanitization | Checklists, comments, attachment download, unsaved edits and JSON export |
 | Editors and help | Markdown preservation, image URLs and published help content | HTML, Markdown and WYSIWYG round trips, tables, Danish text, uploaded images and the help dialog |
+| Minimal hosting | JSON-only MCP replies, empty notification acknowledgements and isolated workspace revisions | A remote write refreshes the task list while the editor keeps an unsaved title |
 | MCP and OKF | Authenticated HTTP calls to every advertised tool, invalid requests, read-only token, OKF index and revocation via the bridge | Create a scoped token and check the displayed endpoint |
 | Storage and startup | Migrated SQLite constraints, default-list recovery, sample data, SQL Server and PostgreSQL model or script checks | Published web server with SQLite |
 
@@ -47,4 +48,4 @@ After those jobs pass, CI publishes the web app, checks that runtime data was ex
 
 ## Limits
 
-The OKF-Todo desktop installer, Photino and stdio tests have no direct web equivalent. The browser suite covers selected workflows. Live external sign-in, SignalR delivery between sessions, filesystem attachment storage and live PostgreSQL and SQL Server instances are outside these automated checks.
+The OKF-Todo desktop installer, Photino and stdio tests have no direct web equivalent. The browser suite covers selected workflows. Live external sign-in, provider-specific IIS settings, filesystem attachment storage and live PostgreSQL and SQL Server instances are outside these automated checks.

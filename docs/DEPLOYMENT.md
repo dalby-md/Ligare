@@ -2,6 +2,27 @@
 
 **Ligare** is an ASP.NET Core 10 multi-user web server forked from [OKF Todo](https://github.com/dalby-md/OKF-Todo) supporting **SQLite**, **PostgreSQL**, and **SQL Server (MSSQL)**, pluggable **Local / Google / Microsoft Entra ID** authentication, **Personal** and **MultiUser** deployment modes, **PWA** installation, and a remote **Streamable HTTP MCP** server (`/mcp`).
 
+## Minimum host
+
+Run one instance of Ligare. The host must be able to start the ASP.NET Core application, serve HTTPS and preserve writable storage across deployments. Use a self-contained build for the host's operating system and CPU if the runtime is unavailable. IIS still needs the ASP.NET Core Module. A static file host cannot run Ligare.
+
+1. Choose a persistent directory outside `wwwroot`. Give the app write access and back up the directory. SQLite defaults to `data/ligare.db` and stores attachments in the database. Keep the data when replacing application files. Set `Database__ConnectionString` to an absolute `Data Source=...` path if the deployment replaces the application directory.
+2. Allow ordinary HTTP methods and forward the `Authorization` header. Protect the public address with HTTPS. Response buffering is fine, including on `POST /mcp`. No WebSocket upgrade, SSE, background job, extra public port or sticky session is required for this single instance.
+3. Restrict access during setup. The first account becomes System Admin. Create it before opening the site to others. The default allows open registration. Set `Auth__RegistrationMode=InviteOnly` for a private team.
+4. Check `/health/ready`, sign in, create a task and confirm a second visible browser session sees the list change. Use a read-only token to check `tools/list` and `task_list_lists` at `/mcp`.
+
+Docker, external sign-in, PostgreSQL and SQL Server are optional.
+
+### Self-contained IIS example
+
+For a 32-bit Windows host, publish on your development machine from the repository root.
+
+```powershell
+dotnet publish Ligare.Web/Ligare.Web.csproj -c Release -r win-x86 --self-contained true
+```
+
+Deploy the contents of `Ligare.Web/bin/Release/net10.0/win-x86/publish/` to the site's own directory. Ligare publishes with `OutOfProcess` hosting. If IIS shares one application pool between several ASP.NET Core sites, check that every site uses out-of-process hosting. Use the runtime identifier your provider specifies. See [Simply.com's deployment guide](https://www.simply.com/en/support/faq/asp/361-deploy-net-with-self-contained-deployment-scd/) and [shared pool guidance](https://www.simply.com/en/support/faq/asp/827-multiple-asp-net-core-5-apps-on-the-same-web-hosting/).
+
 ## Quick Start (Docker)
 
 ### Option A — SQLite (Personal or Small Team)

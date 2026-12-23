@@ -10575,6 +10575,13 @@ dotnet user-secrets set "Auth:EntraId:ClientSecret" "YOUR_CLIENT_SECRET" --proje
       await loadDatabaseStatus()
       await loadTasks({ selectFirst: true })
       scheduleEditorPreload()
+      window.okfWebState?.watchWorkspace(async function () {
+        // Refresh lists only. The open editor may contain work that has not been saved.
+        if (appActivitiesInProgress || document.querySelector('.modal-overlay:not([hidden])')) return false
+        await loadTaskLists({ keepCurrentScope: true })
+        await loadTasks({ keepSelection: true })
+        return true
+      })
     } catch (error) {
       showFatalError(error)
     } finally {

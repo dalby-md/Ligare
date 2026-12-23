@@ -14,7 +14,6 @@ using Ligare.Data.Sqlite;
 using Ligare.Data.SqlServer;
 using Ligare.Data.Postgres;
 using Ligare.Web.Endpoints;
-using Ligare.Web.Hubs;
 using Ligare.Web.Mcp;
 using Ligare.Web.Security;
 using Ligare.Core.Bridge;
@@ -192,9 +191,7 @@ builder.Services.AddRateLimiter(options =>
 // Health checks
 builder.Services.AddHealthChecks();
 
-// SignalR
-builder.Services.AddSignalR();
-builder.Services.AddSingleton<IWorkspaceChangeNotifier, SignalRWorkspaceChangeNotifier>();
+builder.Services.AddSingleton<WorkspaceRevisions>();
 
 // Core Ligare services (scoped so every service shares the request's AppDbContext & ICurrentUserContext)
 builder.Services.AddSingleton(TimeProvider.System);
@@ -296,7 +293,7 @@ app.Use(async (context, next) =>
     context.Response.Headers["X-Frame-Options"] = "SAMEORIGIN";
     context.Response.Headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
     context.Response.Headers["Content-Security-Policy"] =
-        "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ws: wss:;";
+        "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self';";
     await next();
 });
 
@@ -337,8 +334,8 @@ app.MapGet("/health/ready", async (AppDbContext db, CancellationToken ct) =>
 app.MapAuthEndpoints();
 app.MapBridgeAndFileEndpoints();
 app.MapWorkspaceAndTokenEndpoints();
-app.MapHub<WorkspaceHub>("/hubs/workspace");
-app.MapMcp("/mcp").RequireAuthorization().RequireRateLimiting("mcp");
+app.MapMcp("/mcp").RequireAuthorization().RequireRateLimiting("mcp")
+    .Add(McpJsonResponse.Wrap);
 
 app.Run();
 

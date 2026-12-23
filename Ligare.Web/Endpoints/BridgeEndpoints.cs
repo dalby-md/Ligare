@@ -4,7 +4,6 @@ using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Ligare.Core.Options;
-using Ligare.Web.Hubs;
 using Ligare.Web.Security;
 using Ligare.Core.Bridge;
 using Ligare.Core.Data;
@@ -22,7 +21,6 @@ public static class BridgeEndpoints
             HttpContext httpContext,
             BridgeMessageHandler handler,
             HttpCurrentUserContext currentUser,
-            IWorkspaceChangeNotifier notifier,
             IAntiforgery antiforgery,
             CancellationToken ct) =>
         {
@@ -44,27 +42,7 @@ public static class BridgeEndpoints
             using var reader = new StreamReader(httpContext.Request.Body, Encoding.UTF8);
             var rawBody = await reader.ReadToEndAsync(ct);
 
-            string? commandType = null;
-            try
-            {
-                var req = JsonSerializer.Deserialize<BridgeRequest>(rawBody, JsonOptions);
-                commandType = req?.Type;
-            }
-            catch
-            {
-                // Let BridgeMessageHandler return structured InvalidMessage error
-            }
-
             var responseJson = await handler.HandleAsync(rawBody, ct);
-
-            if (commandType is not null
-                && ApplicationCommandService.IsMutatingCommand(commandType)
-                && currentUser.WorkspaceId is Guid workspaceId
-                && responseJson.Contains("\"ok\":true", StringComparison.OrdinalIgnoreCase))
-            {
-                await notifier.NotifyWorkspaceChangedAsync(workspaceId, commandType, null, ct);
-            }
-
             return Results.Content(responseJson, "application/json", Encoding.UTF8);
         }).RequireAuthorization();
 
@@ -89,7 +67,7 @@ public static class BridgeEndpoints
             HttpRequest request,
             TaskAttachmentService attachmentService,
             HttpCurrentUserContext currentUser,
-            IWorkspaceChangeNotifier notifier,
+            WorkspaceRevisions revisions,
             IOptions<AttachmentOptions> attachmentOptions,
             CancellationToken ct) =>
         {
@@ -129,7 +107,7 @@ public static class BridgeEndpoints
 
             if (currentUser.WorkspaceId is Guid wsId)
             {
-                await notifier.NotifyWorkspaceChangedAsync(wsId, "task.attachment.create", new { taskId }, ct);
+                revisions.MarkChanged(wsId);
             }
 
             return Results.Ok(list);

@@ -1,4 +1,12 @@
-# PRD — Local Developer/Internal Support Task System
+# Ligare product requirements
+
+## Core requirement: minimal hosting
+
+An operator must be able to run the browser workspace and all MCP tools on a single ASP.NET Core application with HTTPS and persistent local storage. The default installation uses SQLite and local sign-in. A host that buffers HTTP responses must support the same task workflows. Extra infrastructure must remain optional. See [ADR 0004](adr-0004-minimal-hosting.md).
+
+## Inherited desktop requirements
+
+The remaining sections describe the original OKF Todo desktop product. For the current web application, use the [Ligare documentation](README.md).
 
 ## Purpose
 

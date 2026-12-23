@@ -2,11 +2,15 @@
 
 **Ligare** is an ASP.NET Core 10 multi-user web task workspace server (forked from [OKF Todo](https://github.com/dalby-md/OKF-Todo)), powered by the Open Knowledge Format (OKF).
 
+## Core requirement: minimal hosting
+
+Keep the browser and MCP usable on one ASP.NET Core instance with ordinary HTTPS, local accounts and SQLite on writable persistent storage. Do not require streaming, WebSockets, SignalR, extra public ports, worker services, containers or an external database. Keep alternatives optional. Cover this path in the HTTP and browser tests and document any change to the minimum in [ADR 0004](docs/adr-0004-minimal-hosting.md).
+
 ## Architecture
 
 - `Ligare.Core` — Domain entities (`TaskItem`, `TaskList`, `Workspace`, `WorkspaceMember`, `WorkspaceInvite`, `ApiToken`, etc.), `AppDbContext` (EF Core `IdentityDbContext` with global `WorkspaceId` query filters), services, options (`AppOptions.cs`), and 40 MCP tools.
 - `Ligare.Data.Sqlite`, `Ligare.Data.Postgres` & `Ligare.Data.SqlServer` — Provider-specific EF Core configuration and migrations. Always keep all three providers in sync via `./tools/add-migration.sh <Name>`.
-- `Ligare.Web` — ASP.NET Core 10 host (`Program.cs`), Minimal API endpoints (`AuthEndpoints`, `BridgeEndpoints`, `WorkspaceAndTokenEndpoints`), SignalR `WorkspaceHub`, Streamable HTTP MCP endpoint (`/mcp`), and static SPA (`wwwroot/`).
+- `Ligare.Web` — ASP.NET Core 10 host (`Program.cs`), Minimal API endpoints (`AuthEndpoints`, `BridgeEndpoints`, `WorkspaceAndTokenEndpoints`), workspace revision polling, JSON replies on the Streamable HTTP MCP endpoint (`/mcp`), and static SPA (`wwwroot/`).
 - `Ligare.Tests` — Integration tests using `WebApplicationFactory<Program>`.
 
 ## Key Conventions
