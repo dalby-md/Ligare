@@ -9,4 +9,4 @@
 | `wontfix` | Reviewed and deliberately declined. |
 
 Use these exact label strings when a skill names a triage role.
-The Git ownership rule in AGENTS.md applies in every state.
+At every stage, leave changes uncommitted for Søren to review, commit and push.

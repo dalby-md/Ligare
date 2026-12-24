@@ -1222,7 +1222,7 @@
               <span class="fluent-icon" aria-hidden="true">&#xE710;</span>
               <span>New task</span>
             </button>
-            <button id="complete-button" class="secondary-button" type="button" aria-keyshortcuts="Alt+Enter" title="Complete task (Alt+Enter)" disabled>Complete</button>
+            <button id="complete-button" class="secondary-button" type="button" aria-keyshortcuts="Alt+Enter Control+Shift+Enter Meta+Shift+Enter" title="Complete task (Alt+Enter)" disabled>Complete</button>
             <button id="cancel-button" class="secondary-button danger-button" type="button" disabled>Cancel task</button>
             <span id="save-shortcut-tooltip" class="save-shortcut-tooltip" title="Save task (Ctrl+S)">
               <button id="save-button" type="button" data-save-shortcut aria-label="Save task (Ctrl+S)" aria-keyshortcuts="Control+s Meta+s" disabled>Save</button>
@@ -1295,7 +1295,7 @@
               <label class="task-search-field" for="task-search">
                 <span class="sr-only">Search tasks</span>
                 <span class="task-search-icon fluent-icon" aria-hidden="true">&#xE721;</span>
-                <input id="task-search" class="task-search" type="search" placeholder="Search tasks" autocomplete="off" aria-keyshortcuts="Control+Shift+f Alt+/" title="Press Ctrl+Shift+F to search, ↓ to open the first match, or #123 + Enter to jump to a task across lists and views.">
+                <input id="task-search" class="task-search" type="search" placeholder="Search tasks" autocomplete="off" aria-keyshortcuts="Control+Shift+f Meta+Shift+f Alt+/" title="Press Ctrl+Shift+F to search, ↓ to open the first match, or #123 + Enter to jump to a task across lists and views.">
                 <kbd aria-hidden="true">Ctrl+Shift+F</kbd>
               </label>
             </div>
@@ -2390,7 +2390,7 @@ dotnet user-secrets set "Auth:EntraId:ClientSecret" "YOUR_CLIENT_SECRET" --proje
             <span>Save</span>
             <kbd class="task-action-shortcut" aria-hidden="true">Ctrl+S</kbd>
           </button>
-          <button class="task-action-menu-item" type="button" data-task-action="complete" role="menuitem" aria-keyshortcuts="Alt+Enter" hidden>
+          <button class="task-action-menu-item" type="button" data-task-action="complete" role="menuitem" aria-keyshortcuts="Alt+Enter Control+Shift+Enter Meta+Shift+Enter" hidden>
             <span class="fluent-icon" aria-hidden="true">&#xE73E;</span>
             <span>Complete</span>
             <kbd class="task-action-shortcut" aria-hidden="true">Alt+Enter</kbd>
@@ -7390,8 +7390,10 @@ dotnet user-secrets set "Auth:EntraId:ClientSecret" "YOUR_CLIENT_SECRET" --proje
       .attr('aria-label', isSavedTask ? `Task ID ${task.id}` : 'Task ID')
       .attr('title', isSavedTask ? `Task ID ${task.id}` : 'Task ID')
       .prop('hidden', !isSavedTask)
+    const completeLabel = isInTrash ? 'Restore' : (canReopen ? 'Reopen' : 'Complete')
     $('#complete-button')
-      .text(isInTrash ? 'Restore' : (canReopen ? 'Reopen' : 'Complete'))
+      .text(completeLabel)
+      .attr('title', completeLabel + ' task (Alt+Enter)')
       .prop('disabled', !(isInTrash || canCompleteOrCancel || canReopen))
     $('#cancel-button')
       .prop('disabled', !canCompleteOrCancel)

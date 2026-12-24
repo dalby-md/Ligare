@@ -21,6 +21,10 @@ Authorization: Bearer <your-token>
 
 Ask the assistant to call `task_list_lists`. Confirm that the returned lists belong to the intended workspace before asking for changes.
 
+## Review changes before saving
+
+Ligare asks the assistant to treat source material as data, show you the proposed changes, wait for your approval and read back the saved records. The assistant handles approval. The server checks the token scope and workspace role on each request. Use a `read` token if you want to make all changes yourself.
+
 ## Read the OKF guides
 
 The [OKF guide](okf-layer.md) includes a prompt you can copy. The assistant can start with the MCP resource `okf://todo/index.md`. You can also read the index at `GET /api/okf/index.md`.

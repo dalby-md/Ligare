@@ -62,9 +62,15 @@ public sealed class WorkspaceResolutionMiddleware(RequestDelegate next)
                     if (requestedWorkspaceId is Guid reqId)
                     {
                         selected = memberships.FirstOrDefault(m => m.WorkspaceId == reqId);
-                        if (selected is null)
+                        if (selected is null && CanResetWorkspaceCookie(context.Request))
                         {
-                            // Explicit request for a workspace the user does not belong to -> 403
+                            // A removed membership must not prevent the browser from reopening the app.
+                            context.Response.Cookies.Delete(WorkspaceCookieName);
+                            selected = memberships.FirstOrDefault();
+                        }
+                        else if (selected is null)
+                        {
+                            // Never redirect a workspace operation to a different workspace.
                             context.Response.StatusCode = StatusCodes.Status403Forbidden;
                             await context.Response.WriteAsJsonAsync(new
                             {
@@ -89,6 +95,19 @@ public sealed class WorkspaceResolutionMiddleware(RequestDelegate next)
         }
 
         await next(context);
+    }
+
+    private static bool CanResetWorkspaceCookie(HttpRequest request)
+    {
+        if (request.Headers.ContainsKey(WorkspaceHeaderName))
+        {
+            return false;
+        }
+
+        return (HttpMethods.IsGet(request.Method)
+                && (request.Path == "/" || request.Path == "/index.html"
+                    || request.Path == "/login.html" || request.Path == "/api/auth/me"))
+            || (HttpMethods.IsPost(request.Method) && request.Path == "/api/auth/logout");
     }
 
     private static Guid? TryReadRequestedWorkspaceId(HttpContext context)

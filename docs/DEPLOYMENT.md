@@ -118,7 +118,7 @@ For local user secrets, start the app in the Development environment with `ASPNE
 | `Deployment__Mode` | `Personal` \| `MultiUser` | `Personal` enforces single-owner mode and hides workspace/team UI. |
 | `Database__Provider` | `Sqlite` \| `Postgres` \| `SqlServer` | Selects the EF Core database provider and migration assembly. |
 | `Database__ConnectionString` | Connection string | SQLite file path, PostgreSQL connection string, or SQL Server connection string. |
-| `Database__AutoMigrateOnStartup` | `true` \| `false` | Defaults to `true`. Set `false` if you apply migrations separately. Use the migrations for the configured provider (SQLite, SQL Server or PostgreSQL). |
+| `Database__AutoMigrateOnStartup` | `true` \| `false` | Defaults to `true`. If you set `false`, apply the provider’s migrations before starting Ligare. In both modes Ligare seeds empty lookup tables and creates a default list for each workspace without lists. |
 | `Attachments__Storage` | `Database` \| `FileSystem` | Stores attachments in DB blobs (default) or on disk under `Attachments__FileSystemRoot`. |
 | `Auth__RegistrationMode` | `SingleUser` \| `InviteOnly` \| `Open` | Controls who can register after the initial admin account is created. |
 | `Auth__EnableLocalLogin` | `true` \| `false` | Enables email/password sign-in. |

@@ -14,6 +14,8 @@ Use Ligare in your browser to track tasks on your own or with a team.
 
 While this tab is visible, Ligare checks for changes every ten seconds. It also checks when you return to the tab. The task list refreshes without replacing an open edit. Save or discard your changes before reopening a task to see its latest details.
 
+If you lose access to the selected workspace, reload the page to return to your personal workspace. Copy any unsaved edits you want to keep before reloading.
+
 ## Find a topic
 
 Select a link to jump to that part of this guide. Keyboard users can Tab to a link and press Enter; focus follows the section heading.
@@ -53,13 +55,13 @@ Press **?** or select the keyboard icon beside **Help** to open **Keyboard short
 | Toggle selection mode | **Alt** + **X** |
 | Open or close the task menu | **Alt** + **M** |
 | Save changes or create a task | **Ctrl** + **S** / **Cmd** + **S** |
-| Complete, reopen or restore a task | **Alt** + **Enter** |
+| Complete, reopen or restore a task | **Alt** + **Enter**, **Ctrl** + **Shift** + **Enter** or **Cmd** + **Shift** + **Enter** |
 
 ### Task search
 
 | Action | Keys |
 | --- | --- |
-| Focus search and select the text | **Ctrl** + **Shift** + **F** or **Alt** + **/** |
+| Focus search and select the text | **Ctrl** + **Shift** + **F**, **Cmd** + **Shift** + **F** or **Alt** + **/** |
 | Start searching from the queue | **Type** |
 | Open the first match | **↓** or **Enter** |
 | Jump to a task by number | **#123** then **Enter** |

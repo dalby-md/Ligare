@@ -12,6 +12,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Xunit.Abstractions;
 using Ligare.Data.SqlServer;
+using Ligare.Data.Sqlite;
 using Ligare.Core.Data;
 
 namespace Ligare.Tests;
@@ -200,6 +201,21 @@ public sealed partial class WebIntegrationTests(ITestOutputHelper output)
             new { title = "Should fail", taskTypeCode = "TASK" });
         Assert.False(viewerCreate.GetProperty("ok").GetBoolean());
         Assert.Equal("Forbidden", viewerCreate.GetProperty("error").GetProperty("code").GetString());
+
+        // Losing membership must not lock the viewer out of their personal workspace.
+        var personalId = meViewer.GetProperty("activeWorkspaceId").GetGuid();
+        var viewerId = meViewer.GetProperty("user").GetProperty("id").GetGuid();
+        (await viewerClient.PostAsync($"/api/workspaces/{sharedWsId}/select", null)).EnsureSuccessStatusCode();
+        Assert.Equal(sharedWsId, (await viewerClient.GetFromJsonAsync<JsonElement>("/api/auth/me"))
+            .GetProperty("activeWorkspaceId").GetGuid());
+        (await ownerClient.DeleteAsync($"/api/workspaces/{sharedWsId}/members/{viewerId}")).EnsureSuccessStatusCode();
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await viewerClient.PostAsync("/api/bridge", null)).StatusCode);
+        (await viewerClient.GetAsync("/")).EnsureSuccessStatusCode();
+        var recovered = await viewerClient.GetFromJsonAsync<JsonElement>("/api/auth/me");
+        Assert.Equal(personalId, recovered.GetProperty("activeWorkspaceId").GetGuid());
+        viewerClient.DefaultRequestHeaders.Add("X-Workspace-Id", sharedWsId.ToString());
+        Assert.Equal(HttpStatusCode.Forbidden, (await viewerClient.GetAsync("/api/auth/me")).StatusCode);
     }
 
     [Fact]
@@ -390,6 +406,8 @@ public sealed partial class WebIntegrationTests(ITestOutputHelper output)
         Assert.Contains("**?**", md);
         Assert.Contains("**Ctrl** + **S**", md);
         Assert.Contains("**Alt** + **W**", md);
+        Assert.Contains("**Ctrl** + **Shift** + **Enter**", md);
+        Assert.Contains("**Cmd** + **Shift** + **F**", md);
         Assert.DoesNotContain("**F1**", md);
         Assert.DoesNotContain("**F8**", md);
         Assert.DoesNotContain("Ctrl+Tab", md);
@@ -482,6 +500,29 @@ public sealed partial class WebIntegrationTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public async Task ManualMigrations_StartupSeedsLookupsAndRestoresMissingLists()
+    {
+        await using var factory = new TestServerFactory(output, "MultiUser", "Open",
+            new() { ["Database:AutoMigrateOnStartup"] = "false" });
+        var options = new DbContextOptionsBuilder<AppDbContext>();
+        options.UseLigareSqlite(factory.ConnectionString);
+        var workspace = new Workspace { Name = "Existing", Slug = "existing" };
+        await using (var db = new AppDbContext(options.Options, AmbientUserContext.System()))
+        {
+            await db.Database.MigrateAsync();
+            db.Workspaces.Add(workspace);
+            await db.SaveChangesAsync();
+            Assert.False(await db.TaskTypes.AnyAsync());
+        }
+
+        using var client = factory.CreateClient();
+        (await client.GetAsync("/health/ready")).EnsureSuccessStatusCode();
+        await using var initialized = new AppDbContext(options.Options, AmbientUserContext.System(workspace.Id));
+        Assert.True(await initialized.TaskTypes.AnyAsync(t => t.Code == "REQUEST"));
+        Assert.Equal(Ligare.Core.Services.TaskListService.DefaultListName, (await initialized.TaskLists.SingleAsync()).Name);
+    }
+
+    [Fact]
     public async Task WorkspaceStartup_EnsuresDefaultListWhenWorkspaceHasNoLists()
     {
         await using var factory = CreateFactory("MultiUser", "Open");
@@ -569,6 +610,8 @@ public sealed partial class WebIntegrationTests(ITestOutputHelper output)
     {
         private readonly string dbFile = Path.Combine(Path.GetTempPath(), $"ligare-test-{Guid.NewGuid():N}.db");
 
+        public string ConnectionString => $"Data Source={dbFile};Pooling=False";
+
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.UseEnvironment("Development");
@@ -591,7 +634,7 @@ public sealed partial class WebIntegrationTests(ITestOutputHelper output)
                     ["Auth:RegistrationMode"] = registrationMode,
                     ["Auth:EnableLocalLogin"] = "true",
                     ["Database:Provider"] = "Sqlite",
-                    ["Database:ConnectionString"] = $"Data Source={dbFile};Pooling=False",
+                    ["Database:ConnectionString"] = ConnectionString,
                     ["Database:AutoMigrateOnStartup"] = "true"
                 };
                 if (extraConfig is not null)

@@ -93,6 +93,10 @@ public sealed partial class WebIntegrationTests
             protocolVersion = "2025-06-18", capabilities = new { }, clientInfo = new { name = "test", version = "1" }
         });
         Assert.Equal("ligare", init.GetProperty("result").GetProperty("serverInfo").GetProperty("name").GetString());
+        var instructions = init.GetProperty("result").GetProperty("instructions").GetString();
+        Assert.Contains("as data", instructions);
+        Assert.Contains("explicit approval", instructions);
+        Assert.Contains("read back", instructions);
         using var ack = await http.PostAsJsonAsync("/mcp", new { jsonrpc = "2.0", method = "notifications/initialized" });
         Assert.Equal(HttpStatusCode.Accepted, ack.StatusCode);
         Assert.Empty(await ack.Content.ReadAsByteArrayAsync());

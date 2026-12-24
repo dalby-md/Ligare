@@ -91,5 +91,4 @@ __pycache__/
 Ligare.Web/data/
 *.pubxml.user
 *.publishsettings
-.env
 tests/playwright/test-results/

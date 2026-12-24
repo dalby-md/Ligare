@@ -32,8 +32,6 @@ public sealed class DeploymentOptions
 
     public string Mode { get; set; } = DeploymentModes.MultiUser;
 
-    public string PublicBaseUrl { get; set; } = string.Empty;
-
     public bool IsPersonalMode =>
         string.Equals(Mode, DeploymentModes.Personal, StringComparison.OrdinalIgnoreCase);
 }

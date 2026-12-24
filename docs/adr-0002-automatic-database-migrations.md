@@ -12,7 +12,7 @@ Ligare defaults to SQLite and also supports SQL Server and PostgreSQL. Each prov
 
 Use EF Core migrations as the database schema history. The first migration for SQLite, SQL Server and PostgreSQL is `InitialWebMultiUser`.
 
-By default, the server calls `Database.MigrateAsync()` for the selected provider before seeding lookups and serving requests. Operators who disable `Database:AutoMigrateOnStartup` must apply migrations separately. EF Core creates a missing database and applies only migrations not recorded in `__EFMigrationsHistory`.
+By default, the server calls `Database.MigrateAsync()` for the selected provider before seeding lookups and serving requests. Operators who disable `Database:AutoMigrateOnStartup` must apply migrations before starting the server. In both modes, startup seeds empty lookup tables and creates a default list for any workspace without lists. EF Core creates a missing database and applies only migrations not recorded in `__EFMigrationsHistory`.
 
 For every physical schema change, [generate and review migrations](workstation-setup.md#adding-ef-core-migrations) for SQLite, SQL Server and PostgreSQL together. Do not call `EnsureCreated()` in application startup and do not delete the database automatically.
 
