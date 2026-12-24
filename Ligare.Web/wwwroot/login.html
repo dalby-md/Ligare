@@ -6,109 +6,77 @@
   <link rel="icon" href="/favicon.ico">
   <link rel="manifest" href="/manifest.webmanifest">
   <title>Sign in — Ligare</title>
-  <style>
-    :root { color-scheme: light dark; --bg: #0f172a; --card: #1e293b; --text: #f8fafc; --muted: #94a3b8; --border: #334155; --accent: #3b82f6; --danger: #ef4444; }
-    * { box-sizing: border-box; }
-    body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; display: grid; place-items: center; padding: 1.5rem; }
-    .card { width: 100%; max-width: 480px; background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 2rem; box-shadow: 0 20px 50px rgba(0,0,0,.35); }
-    .card.split { max-width: 880px; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); gap: 2rem; align-items: start; }
-    .auth-primary { min-width: 0; }
-    .sso-panel { min-width: 0; }
-    .card.split .sso-panel { border-left: 1px solid var(--border); padding-left: 2rem; align-self: stretch; display: flex; flex-direction: column; justify-content: center; }
-    .brand { display: flex; align-items: center; gap: .75rem; margin-bottom: 1rem; }
-    .brand img { width: 36px; height: 36px; border-radius: 8px; }
-    .brand h1 { font-size: 1.35rem; margin: 0; }
-    .brand-sub { font-size: .78rem; color: var(--muted); margin: 2px 0 0; }
-    .subtitle { color: var(--muted); font-size: .9rem; margin: 0 0 1rem; }
-    .tabs { display: flex; gap: .5rem; margin-bottom: 1rem; }
-    .tabs button { flex: 1; padding: .55rem; border: 1px solid var(--border); background: transparent; color: var(--muted); border-radius: 8px; cursor: pointer; font-weight: 600; }
-    .tabs button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
-    label { display: block; font-size: .85rem; color: var(--muted); margin: .65rem 0 .25rem; }
-    input { width: 100%; padding: .62rem .75rem; border-radius: 8px; border: 1px solid var(--border); background: #0f172a; color: var(--text); font-size: .95rem; }
-    .password-wrap { position: relative; display: flex; align-items: center; }
-    .password-wrap input { padding-right: 4.2rem; }
-    .pw-toggle { position: absolute; right: 6px; padding: .3rem .55rem; border: 1px solid var(--border); border-radius: 6px; background: rgba(30,41,59,.9); color: var(--muted); font-size: .76rem; font-weight: 600; cursor: pointer; }
-    .pw-toggle:hover { color: var(--text); border-color: var(--accent); }
-    .btn { width: 100%; margin-top: 1rem; padding: .7rem; border: none; border-radius: 8px; background: var(--accent); color: #fff; font-weight: 600; font-size: .95rem; cursor: pointer; }
-    .btn:disabled { opacity: .6; cursor: not-allowed; }
-    .btn-sso { background: transparent; border: 1px solid var(--border); color: var(--text); margin-top: .5rem; }
-    .btn-sso:hover { background: rgba(255,255,255,.06); }
-    .divider { text-align: center; color: var(--muted); font-size: .8rem; margin: 1.25rem 0 .5rem; }
-    .card.split .divider { margin: 0 0 .75rem; text-align: left; font-size: .76rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
-    .alert { padding: .65rem .8rem; border-radius: 8px; font-size: .85rem; margin-bottom: .85rem; background: rgba(239,68,68,.15); border: 1px solid rgba(239,68,68,.4); color: #fecaca; display: none; }
-    .info { padding: .65rem .8rem; border-radius: 8px; font-size: .85rem; margin-bottom: .85rem; background: rgba(59,130,246,.15); border: 1px solid rgba(59,130,246,.4); color: #bfdbfe; display: none; }
-    .sso-info { margin-top: .6rem; border: 1px dashed var(--border); border-radius: 10px; background: rgba(15,23,42,.55); font-size: .82rem; color: var(--muted); }
-    .sso-info summary { cursor: pointer; padding: .6rem .8rem; font-weight: 600; color: var(--text); list-style: none; display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
-    .sso-info summary::-webkit-details-marker { display: none; }
-    .sso-info summary::after { content: 'Setup guide ▸'; font-size: .75rem; font-weight: 500; color: var(--accent); }
-    .sso-info[open] summary::after { content: 'Hide ▾'; }
-    .sso-info-body { padding: 0 .85rem .85rem; border-top: 1px solid rgba(51,65,85,.6); line-height: 1.48; }
-    .sso-info-body p { margin: .6rem 0; }
-    .sso-info-body pre { margin: .45rem 0; padding: .6rem .7rem; border-radius: 6px; background: #0b1220; border: 1px solid var(--border); color: #e2e8f0; font-size: .74rem; overflow-x: auto; white-space: pre; }
-    .sso-info-body code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .78rem; color: #e2e8f0; }
-    .sso-info-body a { color: #93c5fd; }
-    .sso-warn { color: #fde68a; }
-    .hidden { display: none !important; }
-    @media (max-width: 780px) {
-      .card.split { max-width: 480px; grid-template-columns: 1fr; gap: 0; }
-      .card.split .sso-panel { border-left: none; padding-left: 0; justify-content: flex-start; }
-      .card.split .divider { margin: 1.25rem 0 .5rem; text-align: center; font-size: .8rem; font-weight: 400; letter-spacing: normal; text-transform: none; }
-    }
-  </style>
+  <link rel="stylesheet" href="/css/app.css">
+  <link rel="stylesheet" href="/css/dark-theme.css" id="dark-theme-stylesheet" disabled>
+  <link rel="stylesheet" href="/css/login.css">
+  <script src="/js/theme-startup.js"></script>
 </head>
 <body>
-  <main id="authCard" class="card">
-    <div class="auth-primary">
-      <div class="brand">
-        <img src="/icons/icon-512.png" alt="Ligare">
-        <div>
+  <main id="authCard" class="web-shell-modal">
+    <header class="web-shell-modal-header">
+      <div class="app-brand">
+        <img src="/icons/icon-512.png" width="38" height="38" alt="">
+        <div class="app-brand-copy">
           <h1>Ligare</h1>
-          <p class="brand-sub">Task workspaces, powered by OKF</p>
+          <span class="app-brand-tagline">Task workspace</span>
         </div>
       </div>
-      <p id="subtitle" class="subtitle">Sign in to your workspace.</p>
-      <div id="infoBox" class="info"></div>
-      <div id="errorBox" class="alert"></div>
+      <nav class="app-brand-links" aria-label="Project links">
+        <a href="https://github.com/dalby-md/Ligare" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://dalby.md" target="_blank" rel="noopener noreferrer">dalby.md</a>
+      </nav>
+    </header>
 
-      <div id="modeTabs" class="tabs">
-        <button type="button" id="tabLogin" class="active">Sign in</button>
-        <button type="button" id="tabRegister">Create account</button>
+    <div class="auth-primary web-shell-modal-body">
+      <h2 id="subtitle" class="hidden">Sign in to your workspace</h2>
+      <div id="modeTabs" class="preferences-segmented-control hidden" role="group" aria-label="Account access">
+        <button type="button" class="preference-choice" id="tabLogin">Sign in</button>
+        <button type="button" class="preference-choice" id="tabRegister">Create account</button>
       </div>
 
-      <form id="authForm">
-        <div id="nameGroup" class="hidden">
+      <p id="infoBox" class="web-shell-modal-desc" role="status"></p>
+      <p id="errorBox" class="web-shell-modal-error" role="alert"></p>
+
+      <form id="authForm" class="hidden">
+        <div id="nameGroup" class="web-shell-modal-field hidden">
           <label for="displayName">Display name</label>
           <input id="displayName" type="text" autocomplete="name" placeholder="Your name">
         </div>
-        <label for="email">Email</label>
-        <input id="email" type="email" required autocomplete="email" placeholder="you@example.com">
-        <label for="password">Password</label>
-        <div class="password-wrap">
-          <input id="password" type="password" required minlength="8" autocomplete="current-password" placeholder="At least 8 characters">
-          <button type="button" class="pw-toggle" data-toggle-password="password" aria-label="Show password" aria-pressed="false">Show</button>
+        <div class="web-shell-modal-field">
+          <label for="email">Email</label>
+          <input id="email" type="email" required autocomplete="email" placeholder="you@example.com">
         </div>
-        <div id="confirmPasswordGroup" class="hidden">
+        <div class="web-shell-modal-field">
+          <label for="password">Password</label>
+          <div class="password-wrap">
+            <input id="password" type="password" required minlength="8" autocomplete="current-password">
+            <button type="button" class="pw-toggle" data-toggle-password="password" aria-label="Show password" aria-pressed="false">Show</button>
+          </div>
+        </div>
+        <div id="confirmPasswordGroup" class="web-shell-modal-field hidden">
           <label for="confirmPassword">Confirm password</label>
           <div class="password-wrap">
             <input id="confirmPassword" type="password" minlength="8" autocomplete="new-password" placeholder="Re-enter your password">
             <button type="button" class="pw-toggle" data-toggle-password="confirmPassword" aria-label="Show confirm password" aria-pressed="false">Show</button>
           </div>
         </div>
-        <div id="inviteGroup" class="hidden">
+        <div id="inviteGroup" class="web-shell-modal-field hidden">
           <label for="inviteToken">Invite code</label>
-          <input id="inviteToken" type="text" placeholder="Paste invite token">
+          <input id="inviteToken" type="text" placeholder="Paste invite code">
         </div>
-        <button type="submit" id="submitBtn" class="btn">Sign in</button>
+        <button type="submit" id="submitBtn" class="web-shell-btn-primary">Sign in</button>
       </form>
     </div>
 
-    <aside id="ssoSection" class="sso-panel hidden" aria-label="External sign-in">
-      <div id="ssoDivider" class="divider">or continue with</div>
-      <button type="button" id="googleBtn" class="btn btn-sso hidden">Continue with Google</button>
-      <button type="button" id="entraBtn" class="btn btn-sso hidden">Continue with Microsoft Entra ID</button>
+    <aside id="ssoSection" class="sso-panel web-shell-modal-body hidden" aria-label="Sign-in options and setup">
+      <h2 id="ssoDivider" class="hidden">Other sign-in options</h2>
+      <button type="button" id="googleBtn" class="web-shell-btn-secondary hidden">Continue with Google</button>
+      <button type="button" id="entraBtn" class="web-shell-btn-secondary hidden">Continue with Microsoft Entra ID</button>
+
+      <h2 id="setupHeading" class="hidden">Server setup guides</h2>
 
       <details id="googleInfo" class="sso-info hidden">
-        <summary>Google sign-in available</summary>
+        <summary>Google sign-in</summary>
         <div class="sso-info-body">
           <p id="googleInfoIntro"></p>
           <p>1. Create an OAuth 2.0 Web Client in Google Cloud Console with redirect URI:<br>
@@ -122,7 +90,7 @@ dotnet user-secrets set "Auth:Google:ClientSecret" "YOUR_CLIENT_SECRET" --projec
       </details>
 
       <details id="entraInfo" class="sso-info hidden">
-        <summary>Microsoft Entra ID sign-in available</summary>
+        <summary>Microsoft Entra ID sign-in</summary>
         <div class="sso-info-body">
           <p id="entraInfoIntro"></p>
           <p>1. Register a Web app in Microsoft Entra ID with redirect URI:<br>
@@ -177,11 +145,6 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
 
       function showError(msg) {
         errorBox.textContent = msg;
-        errorBox.style.display = msg ? 'block' : 'none';
-      }
-      function showInfo(msg) {
-        infoBox.textContent = msg;
-        infoBox.style.display = msg ? 'block' : 'none';
       }
 
       if (urlInvite) {
@@ -194,9 +157,6 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
         external_failed: 'External sign-in was cancelled or failed.',
         missing_claims: 'Your identity provider did not return an email address.'
       };
-      if (urlError && errorMap[urlError]) {
-        showError(errorMap[urlError]);
-      }
 
       const confirmPasswordGroup = document.getElementById('confirmPasswordGroup');
       const passwordInput = document.getElementById('password');
@@ -218,19 +178,25 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
         mode = nextMode;
         showError('');
         const isRegister = mode === 'register';
-        tabLogin.classList.toggle('active', !isRegister);
-        tabRegister.classList.toggle('active', isRegister);
+        tabLogin.classList.toggle('is-selected', !isRegister);
+        tabRegister.classList.toggle('is-selected', isRegister);
+        tabLogin.setAttribute('aria-pressed', String(!isRegister));
+        tabRegister.setAttribute('aria-pressed', String(isRegister));
+        if (config.hasAnyUsers) {
+          document.title = isRegister ? 'Create account — Ligare' : 'Sign in — Ligare';
+        }
         nameGroup.classList.toggle('hidden', !isRegister);
         confirmPasswordGroup.classList.toggle('hidden', !isRegister);
         confirmPasswordInput.required = isRegister;
         passwordInput.autocomplete = isRegister ? 'new-password' : 'current-password';
+        passwordInput.placeholder = isRegister ? 'At least 8 characters' : 'Enter your password';
         if (!isRegister) {
           confirmPasswordInput.value = '';
         }
-        const needsInvite = isRegister && config.hasAnyUsers && config.registrationMode === 'InviteOnly';
-        inviteGroup.classList.toggle('hidden', !needsInvite && !urlInvite);
+        const needsInvite = config.hasAnyUsers && config.registrationMode === 'InviteOnly';
+        inviteGroup.classList.toggle('hidden', !isRegister || (!needsInvite && !urlInvite));
         submitBtn.textContent = isRegister
-          ? (!config.hasAnyUsers ? 'Create Admin Account' : 'Create account')
+          ? (!config.hasAnyUsers ? 'Create admin account' : 'Create account')
           : 'Sign in';
       }
 
@@ -239,30 +205,28 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
 
       try {
         const res = await fetch('/api/auth/config');
+        if (!res.ok) throw new Error();
         config = await res.json();
       } catch {
         showError('Unable to reach server.');
         return;
       }
 
-      if (!config.hasAnyUsers) {
-        modeTabs.classList.add('hidden');
-        document.title = 'First-run setup — Ligare';
-        subtitle.textContent = 'Set up your Ligare server.';
-        showInfo('First-run setup: create the initial System Admin account.');
-        setMode('register');
-      } else if (urlInvite) {
-        showInfo('You have an invitation. Create your account or sign in with SSO below.');
-        setMode('register');
-      } else if (config.registrationMode === 'SingleUser') {
-        modeTabs.classList.add('hidden');
-        setMode('login');
-      }
+      const firstRun = !config.hasAnyUsers;
+      const canSwitch = config.enableLocalLogin && !firstRun && (Boolean(urlInvite) || config.registrationMode !== 'SingleUser');
+      modeTabs.classList.toggle('hidden', !canSwitch);
+      subtitle.classList.toggle('hidden', canSwitch);
+      authForm.classList.toggle('hidden', !config.enableLocalLogin);
 
-      if (!config.enableLocalLogin) {
-        authForm.classList.add('hidden');
-        modeTabs.classList.add('hidden');
+      if (firstRun) {
+        document.title = 'First-run setup — Ligare';
+        subtitle.textContent = 'Set up Ligare';
+        infoBox.textContent = 'The first account becomes the system administrator.';
+      } else if (urlInvite) {
+        infoBox.textContent = 'You’ve been invited to join a workspace.';
       }
+      setMode(firstRun || (urlInvite && config.enableLocalLogin) ? 'register' : 'login');
+      if (urlError && errorMap[urlError]) showError(errorMap[urlError]);
 
       const ssoSection = document.getElementById('ssoSection');
       const ssoDivider = document.getElementById('ssoDivider');
@@ -276,17 +240,18 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
       const showGoogleInfo = !config.googleEnabled && (showExternalInfo || config.googleMissingCredentials);
       const showEntraInfo = !config.entraIdEnabled && (showExternalInfo || config.entraIdMissingCredentials);
       const showDbInfo = showExternalInfo;
-      const hasAnySsoUi = config.googleEnabled || config.entraIdEnabled || showGoogleInfo || showEntraInfo || showDbInfo;
+      const hasProvider = config.googleEnabled || config.entraIdEnabled;
+      const hasGuides = showGoogleInfo || showEntraInfo || showDbInfo;
 
-      if (hasAnySsoUi) {
+      if (hasProvider || hasGuides) {
         ssoSection.classList.remove('hidden');
+        ssoDivider.classList.toggle('hidden', !hasProvider || !config.enableLocalLogin);
+        document.getElementById('setupHeading').classList.toggle('hidden', !hasGuides);
         if (config.enableLocalLogin) {
           authCard.classList.add('split');
         }
-        if (!config.googleEnabled && !config.entraIdEnabled) {
-          ssoDivider.textContent = 'server & sign-in options';
-        }
       }
+      if (!config.enableLocalLogin && !hasProvider) showError('No sign-in method is configured. Contact your administrator.');
 
       if (config.googleEnabled) {
         googleBtn.classList.remove('hidden');

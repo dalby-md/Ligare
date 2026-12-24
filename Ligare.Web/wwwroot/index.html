@@ -13,17 +13,7 @@
       document.write(`<link id="app-stylesheet" rel="stylesheet" href="/css/app.css?v=${encodeURIComponent(startupVersion)}">`)
       document.write(`<link id="dark-theme-stylesheet" rel="stylesheet" href="/css/dark-theme.css?v=${encodeURIComponent(startupVersion)}" disabled>`)
     </script>
-    <script>
-      try {
-        if (window.localStorage.getItem('ligare-color-scheme') === 'DARK') {
-          document.documentElement.classList.add('theme-dark')
-          document.documentElement.style.colorScheme = 'dark'
-          document.getElementById('dark-theme-stylesheet').disabled = false
-        }
-      } catch {
-        // The bridge preference is loaded after startup.
-      }
-    </script>
+    <script src="/js/theme-startup.js"></script>
   </head>
   <body>
     <div id="app">

@@ -1,0 +1,208 @@
+/* The workspace scrolls inside its panels. Account forms scroll with the page. */
+html,
+body {
+  height: auto;
+  min-height: 100%;
+  overflow: visible;
+  background: var(--surface-canvas);
+}
+
+body {
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: clamp(12px, 3vw, 32px);
+}
+
+.hidden,
+#infoBox:empty,
+#errorBox:empty {
+  display: none !important;
+}
+
+#authCard {
+  --gutter: clamp(18px, 3vw, 30px);
+  width: min(100%, 28rem);
+  margin: auto;
+  box-shadow: 0 12px 40px rgb(3 14 24 / 10%);
+}
+
+#authCard.split {
+  display: grid;
+  width: min(100%, 50rem);
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+}
+
+.web-shell-modal-header {
+  grid-column: 1 / -1;
+  padding: 18px var(--gutter);
+}
+
+.app-brand {
+  align-items: center;
+  gap: 10px;
+}
+
+.app-brand h1 {
+  font-size: 1.12rem;
+}
+
+.app-brand-tagline,
+.app-brand-links {
+  font-size: 0.76rem;
+}
+
+.app-brand-links {
+  gap: 4px 14px;
+  justify-content: flex-end;
+  margin: 0;
+}
+
+.web-shell-modal-body {
+  min-width: 0;
+  padding: var(--gutter);
+}
+
+.auth-primary,
+#authForm {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+h2 {
+  font-size: 1.05rem;
+  font-weight: 700;
+  white-space: normal;
+}
+
+#modeTabs {
+  grid-auto-columns: minmax(0, 1fr);
+}
+
+#modeTabs .preference-choice {
+  padding-inline: 5px;
+  font-size: 0.85rem;
+}
+
+.password-wrap {
+  position: relative;
+}
+
+.password-wrap input {
+  padding-right: 4.25rem;
+}
+
+#authForm input::placeholder {
+  color: var(--text-muted);
+}
+
+.pw-toggle:focus-visible,
+.sso-info summary:focus-visible,
+#modeTabs .preference-choice:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -4px;
+}
+
+.pw-toggle,
+.pw-toggle:hover:not(:disabled) {
+  position: absolute;
+  inset: 4px 4px 4px auto;
+  background: transparent;
+  color: var(--accent-teal);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.pw-toggle:hover:not(:disabled) {
+  background: var(--accent-teal-soft);
+}
+
+#submitBtn,
+.sso-panel button {
+  min-height: 40px;
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-weight: 600;
+}
+
+#submitBtn {
+  margin-top: 4px;
+  background: var(--accent-teal);
+  color: #fff;
+}
+
+.theme-dark #submitBtn {
+  color: #241006;
+}
+
+.split .sso-panel {
+  background: var(--surface-subtle);
+  border-left: 1px solid var(--line-subtle);
+}
+
+#authCard:not(.split) .sso-panel {
+  padding-top: 0;
+}
+
+.sso-panel button:hover:not(:disabled) {
+  background: var(--accent-teal-soft);
+  color: var(--accent-teal);
+}
+
+.sso-panel button:not(.hidden) ~ #setupHeading {
+  margin-top: 12px;
+}
+
+.sso-info {
+  border: 1px solid var(--line-subtle);
+  border-radius: 8px;
+  background: var(--surface-panel);
+  font-size: 0.85rem;
+}
+
+.sso-info summary {
+  padding: 13px 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sso-info summary::marker,
+.sso-info summary:hover,
+.sso-info a {
+  color: var(--accent-teal);
+}
+
+.sso-info-body {
+  padding: 0 14px;
+  border-top: 1px solid var(--line-subtle);
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+
+.sso-info-body pre {
+  overflow-x: auto;
+  padding: 10px;
+  border-radius: 6px;
+  background: var(--surface-subtle);
+}
+
+.sso-info-body code,
+.sso-info-body pre {
+  font: 0.8rem/1.5 ui-monospace, Consolas, monospace;
+}
+
+.sso-warn {
+  color: var(--theme-warning, #854d0e);
+}
+
+@media (max-width: 44rem) {
+  #authCard.split {
+    display: flex;
+    width: min(100%, 28rem);
+  }
+
+  .split .sso-panel {
+    border-left: none;
+    border-top: 1px solid var(--line-subtle);
+  }
+}
