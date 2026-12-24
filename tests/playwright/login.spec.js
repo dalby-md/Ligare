@@ -1,4 +1,39 @@
 const { test, expect } = require('@playwright/test');
+const { randomUUID } = require('node:crypto');
+const { readFile, unlink, utimes, writeFile } = require('node:fs/promises');
+const path = require('node:path');
+
+test('ordinary navigation picks up updated login HTML and CSS at the same URLs', async ({ page }, testInfo) => {
+  // Playwright routing disables the browser cache. Serve copies from the test publish directory instead.
+  const root = testInfo.config.metadata.publishedWebRoot;
+  const name = 'login-' + randomUUID();
+  const htmlFile = path.join(root, name + '.html');
+  const cssFile = path.join(root, name + '.css');
+  const login = await readFile(path.join(root, 'login.html'), 'utf8');
+  const html = login.replace('/css/login.css', '/' + name + '.css');
+  const url = '/' + name + '.html';
+  const yesterday = new Date(Date.now() - 86400000);
+  try {
+    await writeFile(htmlFile, html);
+    await writeFile(cssFile, 'h1 { color: red !important }');
+    // Let browsers that use heuristic freshness treat the old files as cacheable.
+    await utimes(htmlFile, yesterday, yesterday);
+    await utimes(cssFile, yesterday, yesterday);
+    await page.goto(url);
+    const heading = page.locator('h1');
+    await expect(heading).toHaveText('Ligare');
+    await expect(heading).toHaveCSS('color', 'rgb(255, 0, 0)');
+
+    await page.goto('about:blank');
+    await writeFile(htmlFile, html.replace('<h1>Ligare</h1>', '<h1>Ligare updated</h1>'));
+    await writeFile(cssFile, 'h1 { color: blue !important }');
+    await page.goto(url);
+    await expect(heading).toHaveText('Ligare updated');
+    await expect(heading).toHaveCSS('color', 'rgb(0, 0, 255)');
+  } finally {
+    await Promise.all([unlink(htmlFile), unlink(cssFile)]);
+  }
+});
 
 // Vary deployment settings independently of which test registered the first user.
 async function openAccountPage(page, settings, query = '') {

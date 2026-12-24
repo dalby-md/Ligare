@@ -11,6 +11,7 @@ const dbPath = path.join(publishDir, 'data', `suite-${Date.now()}.db`);
 
 module.exports = defineConfig({
   testDir: '.',
+  metadata: { publishedWebRoot: path.join(publishDir, 'wwwroot') },
   timeout: 60000,
   expect: { timeout: 10000 },
   fullyParallel: false,

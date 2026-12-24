@@ -61,13 +61,9 @@
 
   const allowedUriPattern = /^(?:(?:https?|mailto|app|blob):|data:image\/(?:png|jpe?g|gif|webp);base64,|[^a-z]|[a-z+.\-]+(?:[^a-z+.\-:]|$))/i
 
-  const tinyMceAssetVersion = '6.8.6'
-  const toastUiAssetVersion = '20261219-2'
-  const domPurifyAssetVersion = '3.5.1'
-
   async function ensureDomPurifyLoaded() {
     if (!window.DOMPurify) {
-      await loadScript(`/js/purify.min.js?v=${domPurifyAssetVersion}`)
+      await loadScript('/js/purify.min.js')
     }
   }
 
@@ -108,25 +104,25 @@
 
   async function ensureToastUiLoaded() {
     await ensureDomPurifyLoaded()
-    ensureStyle(`/codemirror/codemirror.css?v=${toastUiAssetVersion}`)
-    ensureStyle(`/toastui/toastui-editor.css?v=${toastUiAssetVersion}`)
+    ensureStyle('/codemirror/codemirror.css')
+    ensureStyle('/toastui/toastui-editor.css')
 
     if (!window.CodeMirror) {
-      await loadScript(`/codemirror/codemirror.js?v=${toastUiAssetVersion}`)
+      await loadScript('/codemirror/codemirror.js')
     }
 
-    await loadScript(`/codemirror/xml.js?v=${toastUiAssetVersion}`)
-    await loadScript(`/codemirror/markdown.js?v=${toastUiAssetVersion}`)
-    await loadScript(`/codemirror/gfm.js?v=${toastUiAssetVersion}`)
+    await loadScript('/codemirror/xml.js')
+    await loadScript('/codemirror/markdown.js')
+    await loadScript('/codemirror/gfm.js')
 
     if (!window.toastui || !window.toastui.Editor) {
-      await loadScript(`/toastui/toastui-editor.js?v=${toastUiAssetVersion}`)
+      await loadScript('/toastui/toastui-editor.js')
     }
   }
 
   async function ensureTinyMceLoaded() {
     if (!window.tinymce) {
-      await loadScript(`/tinymce/tinymce.min.js?v=${tinyMceAssetVersion}`)
+      await loadScript('/tinymce/tinymce.min.js')
     }
   }
 
@@ -426,7 +422,6 @@
           target: textarea,
           base_url: options.baseUrl || '/tinymce',
           suffix: '.min',
-          cache_suffix: `?v=${tinyMceAssetVersion}`,
           menubar: false,
           branding: false,
           promotion: false,

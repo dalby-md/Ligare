@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using ModelContextProtocol.AspNetCore;
@@ -283,7 +284,7 @@ app.UseMiddleware<WorkspaceResolutionMiddleware>();
 app.UseAuthorization();
 
 app.UseDefaultFiles();
-app.UseStaticFiles();
+app.UseStaticFiles(new StaticFileOptions { OnPrepareResponse = RevalidateUiFile });
 
 var helpStaticDir = new[]
 {
@@ -296,7 +297,8 @@ if (helpStaticDir is not null)
     app.UseStaticFiles(new StaticFileOptions
     {
         FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(helpStaticDir),
-        RequestPath = "/help"
+        RequestPath = "/help",
+        OnPrepareResponse = RevalidateUiFile
     });
 }
 
@@ -318,5 +320,10 @@ app.MapMcp("/mcp").RequireAuthorization().RequireRateLimiting("mcp")
     .Add(McpJsonResponse.Wrap);
 
 app.Run();
+
+// Stable UI URLs can change between deployments. Keep the browser's copy but
+// require a check against the static file middleware's ETag before reuse.
+static void RevalidateUiFile(StaticFileResponseContext file) =>
+    file.Context.Response.Headers.CacheControl = "no-cache";
 
 public partial class Program;

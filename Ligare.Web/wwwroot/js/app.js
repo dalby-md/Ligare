@@ -8196,7 +8196,7 @@ dotnet user-secrets set "Auth:EntraId:ClientSecret" "YOUR_CLIENT_SECRET" --proje
   async function getHelpHtml(topic, forceReload = false) {
     if (!forceReload && helpDocumentCache.has(topic)) return helpDocumentCache.get(topic)
 
-    const response = await window.fetch(`${helpTopics[topic]}?v=${Date.now()}`, { cache: 'no-store' })
+    const response = await window.fetch(helpTopics[topic], { cache: 'no-cache' })
     if (!response.ok) throw new Error(`Help request failed with status ${response.status}.`)
     const markdown = await response.text()
     const html = await window.Editor.renderMarkdown(markdown)

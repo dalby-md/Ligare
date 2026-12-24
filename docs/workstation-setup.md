@@ -17,6 +17,8 @@ dotnet run --project Ligare.Web
 
 By default, Ligare starts on `http://localhost:5000` with SQLite (`Ligare.Web/data/ligare.db`), applies EF Core migrations automatically, and seeds lookup data.
 
+After a UI update, reload the page normally. Ligare sends `Cache-Control: no-cache` for static files, including the account pages and Help. Browsers check with the server before reusing a file and can keep the cached copy when the server returns `304 Not Modified`. Preserve these headers if you run Ligare behind a reverse proxy.
+
 ## Run Tests
 
 The [test guide](testing/ui-tests.md) covers Node.js, Microsoft Edge and interactive Playwright runs. For the .NET suite alone, run the following command.

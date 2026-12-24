@@ -15,6 +15,8 @@ async function ensureSignedIn(page) {
 async function waitForEditorReady(page, expectedMode) {
   await page.waitForFunction((mode) => {
     try {
+      // The title and mode can change before the selected task's body is loaded.
+      if (document.querySelector('#task-form[aria-busy="true"]')) return false;
       if (!window.Editor || window.Editor.getMode() !== mode) return false;
       const val = mode === 'markdown' ? window.Editor.getMarkdown() : window.Editor.getHtml();
       return typeof val === 'string';

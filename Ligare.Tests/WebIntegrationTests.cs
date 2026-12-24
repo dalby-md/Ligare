@@ -390,6 +390,36 @@ public sealed partial class WebIntegrationTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public async Task BrowserAssets_RevalidateOnNavigationAndReuseUnchangedFiles()
+    {
+        await using var factory = CreateFactory("Personal", "SingleUser");
+        using var client = factory.CreateClient();
+
+        string[] paths =
+        [
+            "/", "/index.html", "/login.html", "/css/app.css", "/css/login.css", "/css/dark-theme.css",
+            "/js/theme-startup.js", "/js/transport.js", "/js/editor.js", "/js/app.js",
+            "/help/using-ligare.md", "/manifest.webmanifest"
+        ];
+        foreach (var path in paths)
+        {
+            using var stale = new HttpRequestMessage(HttpMethod.Get, path);
+            stale.Headers.IfNoneMatch.Add(new EntityTagHeaderValue("\"older-deployment\""));
+            using var refreshed = await client.SendAsync(stale);
+            Assert.Equal(HttpStatusCode.OK, refreshed.StatusCode);
+            Assert.True(refreshed.Headers.CacheControl?.NoCache, $"Expected revalidation for {path}");
+            Assert.NotNull(refreshed.Headers.ETag);
+            Assert.NotEmpty(await refreshed.Content.ReadAsByteArrayAsync());
+
+            using var current = new HttpRequestMessage(HttpMethod.Get, path);
+            current.Headers.IfNoneMatch.Add(refreshed.Headers.ETag);
+            using var unchanged = await client.SendAsync(current);
+            Assert.Equal(HttpStatusCode.NotModified, unchanged.StatusCode);
+            Assert.Empty(await unchanged.Content.ReadAsByteArrayAsync());
+        }
+    }
+
+    [Fact]
     public async Task KeyboardHelpGuide_IsServedWithBrowserSafeShortcuts()
     {
         await using var factory = CreateFactory("Personal", "SingleUser");
