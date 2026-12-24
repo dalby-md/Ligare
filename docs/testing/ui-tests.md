@@ -17,6 +17,8 @@ After installing the browser test dependencies, run [the PowerShell script](../.
 
 Playwright publishes the Release build under `Ligare.Web/obj/playwright/<port>`, then starts the published app on loopback with a fresh SQLite file. Rebuild after changing C# or web assets. Workspace scenarios register a new local user. The account layout tests override the browser's auth configuration response to exercise mobile setup, dark mode, invitations and external-only sign-in. Preferences and SQLite files stay in the ignored build directory. The test server refuses to reuse a running app. Set `$env:LIGARE_TEST_PORT = '5110'` if port 5109 is busy.
 
+The disposable Playwright host sets `Auth__RequestsPerMinute=60` because the suite can make more than 30 registration and sign-in requests in one minute. HTTP tests verify the default limit of 30 and the test host limit of 60.
+
 ## Reproduce the Ubuntu PostgreSQL tests
 
 The Ubuntu job starts a disposable PostgreSQL 17 service. To run the same .NET tests locally, use a dedicated test instance and a role with permission to create databases. Each fixture creates and migrates a unique `ligare_test_<guid>` database and drops it on disposal. The fixture replaces any database name in the connection string.

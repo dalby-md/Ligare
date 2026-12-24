@@ -173,7 +173,7 @@ builder.Services.AddRateLimiter(options =>
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     options.AddFixedWindowLimiter("auth", limiter =>
     {
-        limiter.PermitLimit = 30;
+        limiter.PermitLimit = builder.Configuration.GetValue("Auth:RequestsPerMinute", 30);
         limiter.Window = TimeSpan.FromMinutes(1);
     });
     options.AddFixedWindowLimiter("uploads", limiter =>

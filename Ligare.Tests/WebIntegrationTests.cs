@@ -21,6 +21,25 @@ public sealed partial class WebIntegrationTests(ITestOutputHelper output)
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     [Theory]
+    [InlineData(null, 30)]
+    [InlineData("60", 60)]
+    public async Task LocalAuth_EnforcesTheConfiguredMinuteLimit(string? configured, int expected)
+    {
+        await using var factory = CreateFactory("MultiUser", "Open",
+            configured is null ? null : new() { ["Auth:RequestsPerMinute"] = configured });
+        using var client = factory.CreateClient();
+        var invalid = new { email = "", password = "" };
+        for (var i = 0; i < expected; i++)
+        {
+            using var response = await client.PostAsJsonAsync("/api/auth/register", invalid);
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        }
+
+        using var limited = await client.PostAsJsonAsync("/api/auth/login", invalid);
+        Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
+    }
+
+    [Theory]
     [InlineData("Owner", true, true, true)]
     [InlineData("editor", true, true, false)]
     [InlineData("VIEWER", true, false, false)]

@@ -343,7 +343,10 @@ test.describe('Signed-in workspace', () => {
       await viewer.locator('#email').fill(email);
       await viewer.locator('#password').fill('Password123!');
       await viewer.locator('#confirmPassword').fill('Password123!');
+      const registration = viewer.waitForResponse(response =>
+        response.url().endsWith('/api/auth/register') && response.request().method() === 'POST');
       await viewer.locator('#submitBtn').click();
+      expect((await registration).status(), 'Invited viewer registration').toBe(200);
       const workspace = viewer.locator('#okf-workspace-select');
       await expect(workspace.locator('option')).toHaveCount(2);
       if (await workspace.inputValue() !== await page.locator('#okf-workspace-select').inputValue()) {
