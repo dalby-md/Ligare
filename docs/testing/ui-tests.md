@@ -17,6 +17,32 @@ After installing the browser test dependencies, run [the PowerShell script](../.
 
 Playwright publishes the Release build under `Ligare.Web/obj/playwright/<port>`, then starts the published app on loopback with a fresh SQLite file. Rebuild after changing C# or web assets. Workspace scenarios register a new local user. The account layout tests override the browser's auth configuration response to exercise mobile setup, dark mode, invitations and external-only sign-in. Preferences and SQLite files stay in the ignored build directory. The test server refuses to reuse a running app. Set `$env:LIGARE_TEST_PORT = '5110'` if port 5109 is busy.
 
+## Reproduce the Ubuntu PostgreSQL tests
+
+The Ubuntu job starts a disposable PostgreSQL 17 service. To run the same .NET tests locally, use a dedicated test instance and a role with permission to create databases. Each fixture creates and migrates a unique `ligare_test_<guid>` database and drops it on disposal. The fixture replaces any database name in the connection string.
+
+The following PowerShell example uses the same image and Unicode locale as CI. It requires Docker and a free loopback port 55432.
+
+```powershell
+$previous = $env:LIGARE_TEST_POSTGRES
+$container = docker run --detach --rm --publish 127.0.0.1:55432:5432 --env POSTGRES_PASSWORD=ligare-ci --env 'POSTGRES_INITDB_ARGS=--encoding=UTF8 --locale-provider=builtin --builtin-locale=C.UTF-8' postgres:17-alpine
+if ($LASTEXITCODE -ne 0) { throw 'Could not start PostgreSQL' }
+try {
+    for ($i = 0; $i -lt 60; $i++) {
+        docker exec $container pg_isready -q -h 127.0.0.1 -U postgres
+        if ($LASTEXITCODE -eq 0) { break }
+        Start-Sleep -Seconds 1
+    }
+    if ($LASTEXITCODE -ne 0) { throw 'PostgreSQL did not become ready' }
+    $env:LIGARE_TEST_POSTGRES = 'Host=127.0.0.1;Port=55432;Username=postgres;Password=ligare-ci'
+    dotnet test Ligare.slnx -c Release
+    if ($LASTEXITCODE -ne 0) { throw 'PostgreSQL tests failed' }
+} finally {
+    $env:LIGARE_TEST_POSTGRES = $previous
+    docker stop $container
+}
+```
+
 ## Reading the test output
 
 xUnit attaches server warnings and errors to the test that triggered them. Failed tests include this output. To see it for passing tests too, run
@@ -38,13 +64,13 @@ The MCP tests deliberately try a read-only write, a missing task, an invalid loo
 | Editors and help | Markdown preservation, image URLs and published help content | HTML, Markdown and WYSIWYG round trips, tables, Danish text, uploaded images and the help dialog |
 | Minimal hosting | JSON-only MCP replies, empty notification acknowledgements and isolated workspace revisions | A remote write refreshes the task list while the editor keeps an unsaved title |
 | MCP and OKF | Authenticated HTTP calls to every advertised tool, invalid requests, read-only token, OKF index and revocation via the bridge | Create a scoped token and check the displayed endpoint |
-| Storage and startup | Migrated SQLite constraints, default-list recovery, sample data, SQL Server and PostgreSQL model or script checks | Published web server with SQLite |
+| Storage and startup | SQLite and PostgreSQL migrations and constraints, default-list recovery, sample data, SQL Server script checks | Published web server with SQLite |
 
-The service tests in `Ligare.Tests` use a workspace-scoped in-memory SQLite fixture. HTTP tests use `WebApplicationFactory` with isolated migrated files. The browser specs live in `tests/playwright`. See [interactive checks](interactive-repository-check.md) for running one scenario at a time.
+With `LIGARE_TEST_POSTGRES` unset, service tests use in-memory SQLite and HTTP and MCP tests use isolated SQLite files. Setting the variable switches all three to PostgreSQL. The browser specs live in `tests/playwright`. See [interactive checks](interactive-repository-check.md) for running one scenario at a time.
 
 ## CI and release checks
 
-CI validates the Compose configuration for SQLite, SQL Server and PostgreSQL. It runs the .NET suite on Ubuntu and Windows, runs Edge on Windows and calls the OKF workflow to compare the bundle with a migrated database. The OKF job also proves that a broken link and a changed column fail validation.
+CI validates the Compose configuration for SQLite, SQL Server and PostgreSQL. It runs the .NET suite with PostgreSQL on Ubuntu and SQLite on Windows, runs Edge on Windows and compares the OKF bundle with a migrated SQLite database. The OKF job also proves that a broken link and a changed column fail validation.
 
 After those jobs pass, CI publishes the web app, checks that runtime data was excluded, starts it with a disposable database and requests readiness, login, JavaScript and help. Successful main builds upload a framework-dependent `Ligare.Web` artifact. Deployment requires a separate target.
 

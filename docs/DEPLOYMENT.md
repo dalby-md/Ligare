@@ -42,6 +42,8 @@ docker compose --profile sqlite up -d --build
 Open `http://localhost:8080` and create the initial System Admin account.
 
 ### Option B — PostgreSQL
+Use a locale with Unicode case conversion so case-insensitive search handles Danish letters. CI uses PostgreSQL 17 with the built-in `C.UTF-8` locale. The plain `C` locale only folds ASCII letters.
+
 ```bash
 docker compose --profile postgres up -d --build
 ```

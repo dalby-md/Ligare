@@ -290,7 +290,7 @@ public sealed class TaskServiceTests
         }, CancellationToken.None);
         var second = await database.Tasks.CreateAsync(CreateRequest("Second tagged task") with
         {
-            Tags = ["Alpha"]
+            Tags = ["alpha"]
         }, CancellationToken.None);
         var unusedTask = await database.Tasks.CreateAsync(CreateRequest("Unused tag task") with
         {
@@ -309,6 +309,9 @@ public sealed class TaskServiceTests
         Assert.Equal(2, alpha.UsageCount);
         Assert.Equal(1, beta.UsageCount);
         Assert.Equal(0, orphan.UsageCount);
+
+        await Assert.ThrowsAsync<ValidationException>(() => database.Tasks.RenameTagAsync(
+            new TagRenameRequest(orphan.Id, "ALPHA"), CancellationToken.None));
 
         settings = await database.Tasks.RenameTagAsync(
             new TagRenameRequest(orphan.Id, " Unused "),

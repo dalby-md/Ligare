@@ -12,7 +12,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Xunit.Abstractions;
 using Ligare.Data.SqlServer;
-using Ligare.Data.Sqlite;
 using Ligare.Core.Data;
 
 namespace Ligare.Tests;
@@ -456,7 +455,7 @@ public sealed partial class WebIntegrationTests(ITestOutputHelper output)
             Assert.True(initialCfg.GetProperty("showExternalAuthInfo").GetBoolean());
             Assert.False(initialCfg.GetProperty("googleEnabled").GetBoolean());
             Assert.False(initialCfg.GetProperty("entraIdEnabled").GetBoolean());
-            Assert.Equal("Sqlite", initialCfg.GetProperty("databaseProvider").GetString());
+            Assert.Equal(factory.Store.Provider, initialCfg.GetProperty("databaseProvider").GetString());
 
             var loginHtml = await adminClient.GetStringAsync("/login.html");
             Assert.Contains("googleInfo", loginHtml);
@@ -534,10 +533,8 @@ public sealed partial class WebIntegrationTests(ITestOutputHelper output)
     {
         await using var factory = new TestServerFactory(output, "MultiUser", "Open",
             new() { ["Database:AutoMigrateOnStartup"] = "false" });
-        var options = new DbContextOptionsBuilder<AppDbContext>();
-        options.UseLigareSqlite(factory.ConnectionString);
         var workspace = new Workspace { Name = "Existing", Slug = "existing" };
-        await using (var db = new AppDbContext(options.Options, AmbientUserContext.System()))
+        await using (var db = factory.Store.CreateContext())
         {
             await db.Database.MigrateAsync();
             db.Workspaces.Add(workspace);
@@ -547,7 +544,7 @@ public sealed partial class WebIntegrationTests(ITestOutputHelper output)
 
         using var client = factory.CreateClient();
         (await client.GetAsync("/health/ready")).EnsureSuccessStatusCode();
-        await using var initialized = new AppDbContext(options.Options, AmbientUserContext.System(workspace.Id));
+        await using var initialized = factory.Store.CreateContext(workspace.Id);
         Assert.True(await initialized.TaskTypes.AnyAsync(t => t.Code == "REQUEST"));
         Assert.Equal(Ligare.Core.Services.TaskListService.DefaultListName, (await initialized.TaskLists.SingleAsync()).Name);
     }
@@ -626,7 +623,7 @@ public sealed partial class WebIntegrationTests(ITestOutputHelper output)
         return await res.Content.ReadFromJsonAsync<JsonElement>();
     }
 
-    private WebApplicationFactory<Program> CreateFactory(
+    private TestServerFactory CreateFactory(
         string deploymentMode,
         string registrationMode,
         Dictionary<string, string?>? extraConfig = null) =>
@@ -638,9 +635,7 @@ public sealed partial class WebIntegrationTests(ITestOutputHelper output)
         string registrationMode,
         Dictionary<string, string?>? extraConfig) : WebApplicationFactory<Program>
     {
-        private readonly string dbFile = Path.Combine(Path.GetTempPath(), $"ligare-test-{Guid.NewGuid():N}.db");
-
-        public string ConnectionString => $"Data Source={dbFile};Pooling=False";
+        public TestStore Store { get; } = new(sharedAcrossRequests: true);
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
@@ -663,8 +658,8 @@ public sealed partial class WebIntegrationTests(ITestOutputHelper output)
                     ["Deployment:Mode"] = deploymentMode,
                     ["Auth:RegistrationMode"] = registrationMode,
                     ["Auth:EnableLocalLogin"] = "true",
-                    ["Database:Provider"] = "Sqlite",
-                    ["Database:ConnectionString"] = ConnectionString,
+                    ["Database:Provider"] = Store.Provider,
+                    ["Database:ConnectionString"] = Store.ConnectionString,
                     ["Database:AutoMigrateOnStartup"] = "true"
                 };
                 if (extraConfig is not null)
@@ -681,9 +676,7 @@ public sealed partial class WebIntegrationTests(ITestOutputHelper output)
         public override async ValueTask DisposeAsync()
         {
             await base.DisposeAsync();
-            File.Delete(dbFile);
-            File.Delete(dbFile + "-wal");
-            File.Delete(dbFile + "-shm");
+            await Store.DisposeAsync();
         }
     }
 }

@@ -1,4 +1,3 @@
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Ligare.Core.Data;
@@ -273,12 +272,12 @@ public sealed class TaskLifecycleServiceTests
 
 internal sealed class TestDatabase : IAsyncDisposable
 {
-    private readonly SqliteConnection connection;
+    private readonly TestStore store;
     private readonly ILoggerFactory loggerFactory;
 
-    private TestDatabase(SqliteConnection connection, AppDbContext dbContext, ILoggerFactory loggerFactory, TimeProvider? clock)
+    private TestDatabase(TestStore store, AppDbContext dbContext, ILoggerFactory loggerFactory, TimeProvider? clock)
     {
-        this.connection = connection;
+        this.store = store;
         this.loggerFactory = loggerFactory;
         DbContext = dbContext;
         Lifecycle = new TaskLifecycleService(DbContext, loggerFactory.CreateLogger<TaskLifecycleService>());
@@ -299,26 +298,20 @@ internal sealed class TestDatabase : IAsyncDisposable
 
     public static async Task<TestDatabase> CreateAsync(TimeProvider? clock = null)
     {
-        var connection = new SqliteConnection(
-            "Data Source=:memory:;Foreign Keys=True;Pooling=False");
-        await connection.OpenAsync();
-
-        var options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseSqlite(connection)
-            .Options;
-
+        var store = new TestStore();
+        var (dbContext, _) = await store.CreateWorkspaceAsync();
         var loggerFactory = LoggerFactory.Create(_ => { });
-        var workspace = new Workspace { Name = "Test", Slug = "test" };
-        var dbContext = new AppDbContext(options, AmbientUserContext.System(workspace.Id));
-        await dbContext.Database.EnsureCreatedAsync();
-        dbContext.Workspaces.Add(workspace);
-        await dbContext.SaveChangesAsync();
-
-        var database = new TestDatabase(connection, dbContext, loggerFactory, clock);
-        await database.SeedAsync();
-        await database.TaskLists.EnsureDefaultListAsync();
-
-        return database;
+        var database = new TestDatabase(store, dbContext, loggerFactory, clock);
+        try
+        {
+            await database.SeedAsync();
+            return database;
+        }
+        catch
+        {
+            await database.DisposeAsync();
+            throw;
+        }
     }
 
     public async Task SeedAsync()
@@ -361,7 +354,7 @@ internal sealed class TestDatabase : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await DbContext.DisposeAsync();
-        await connection.DisposeAsync();
+        await store.DisposeAsync();
         loggerFactory.Dispose();
     }
 }

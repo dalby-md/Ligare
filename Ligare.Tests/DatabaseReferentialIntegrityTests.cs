@@ -1,7 +1,7 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Ligare.Core.Data;
-using Ligare.Core.Services;
+using Npgsql;
 
 namespace Ligare.Tests;
 
@@ -11,27 +11,21 @@ public sealed class DatabaseReferentialIntegrityTests
     public async Task FreshDatabase_EnablesForeignKeyEnforcement()
     {
         await using var database = await FreshDatabase.CreateAsync();
-        await using var command = database.Connection.CreateCommand();
-        command.CommandText = "PRAGMA foreign_keys;";
-
-        var enabled = Convert.ToInt64(await command.ExecuteScalarAsync());
-
-        Assert.Equal(1, enabled);
+        var db = database.DbContext;
+        await db.Database.OpenConnectionAsync();
+        await using var command = db.Database.GetDbConnection().CreateCommand();
+        command.CommandText = db.IsPostgresProvider ? "SHOW session_replication_role" : "PRAGMA foreign_keys";
+        Assert.Equal(db.IsPostgresProvider ? "origin" : "1", Convert.ToString(await command.ExecuteScalarAsync()));
     }
 
     [Fact]
     public async Task FreshDatabase_RejectsOrphanedTaskComment()
     {
         await using var database = await FreshDatabase.CreateAsync();
-        await using var command = database.Connection.CreateCommand();
-        command.CommandText = """
+        await database.AssertViolationAsync(PostgresErrorCodes.ForeignKeyViolation, $"""
             INSERT INTO "TaskComments" ("TaskId", "CommentText", "CreatedAt")
             VALUES (999999, 'orphan', '2026-07-13T00:00:00Z');
-            """;
-
-        var exception = await Assert.ThrowsAsync<SqliteException>(() => command.ExecuteNonQueryAsync());
-
-        Assert.Equal(19, exception.SqliteErrorCode);
+            """);
     }
 
     [Fact]
@@ -62,19 +56,9 @@ public sealed class DatabaseReferentialIntegrityTests
         database.DbContext.TaskItems.Add(task);
         await database.DbContext.SaveChangesAsync();
 
-        var lookupDelete = database.Connection.CreateCommand();
-        lookupDelete.CommandText = "DELETE FROM \"TaskTypes\" WHERE \"Id\" = $id;";
-        lookupDelete.Parameters.AddWithValue("$id", taskType.Id);
-        await using (lookupDelete)
-        {
-            var exception = await Assert.ThrowsAsync<SqliteException>(() => lookupDelete.ExecuteNonQueryAsync());
-            Assert.Equal(19, exception.SqliteErrorCode);
-        }
-
-        await using var taskDelete = database.Connection.CreateCommand();
-        taskDelete.CommandText = "DELETE FROM \"TaskItems\" WHERE \"Id\" = $id;";
-        taskDelete.Parameters.AddWithValue("$id", task.Id);
-        await taskDelete.ExecuteNonQueryAsync();
+        await database.AssertViolationAsync(PostgresErrorCodes.ForeignKeyViolation,
+            $"DELETE FROM \"TaskTypes\" WHERE \"Id\" = {taskType.Id}");
+        await database.DbContext.Database.ExecuteSqlAsync($"DELETE FROM \"TaskItems\" WHERE \"Id\" = {task.Id}");
 
         database.DbContext.ChangeTracker.Clear();
         Assert.False(await database.DbContext.TaskComments.AnyAsync(comment => comment.TaskId == task.Id));
@@ -112,29 +96,15 @@ public sealed class DatabaseReferentialIntegrityTests
         database.DbContext.AddRange(task, relationType);
         await database.DbContext.SaveChangesAsync();
 
-        await using var duplicateWaitingTarget = database.Connection.CreateCommand();
-        duplicateWaitingTarget.CommandText = """
+        await database.AssertViolationAsync(PostgresErrorCodes.UniqueViolation, $"""
             INSERT INTO "TaskWaitingFors" ("TaskId", "Label", "WaitingSince", "CreatedAt", "UpdatedAt")
-            VALUES ($taskId, 'Second target', $now, $now, $now);
-            """;
-        duplicateWaitingTarget.Parameters.AddWithValue("$taskId", task.Id);
-        duplicateWaitingTarget.Parameters.AddWithValue("$now", now);
+            VALUES ({task.Id}, 'Second target', {now}, {now}, {now});
+            """);
 
-        var uniqueException = await Assert.ThrowsAsync<SqliteException>(
-            () => duplicateWaitingTarget.ExecuteNonQueryAsync());
-        Assert.Equal(19, uniqueException.SqliteErrorCode);
-
-        await using var selfRelation = database.Connection.CreateCommand();
-        selfRelation.CommandText = """
+        await database.AssertViolationAsync(PostgresErrorCodes.CheckViolation, $"""
             INSERT INTO "TaskRelations" ("SourceTaskId", "TargetTaskId", "TaskRelationTypeId", "CreatedAt")
-            VALUES ($taskId, $taskId, $relationTypeId, $now);
-            """;
-        selfRelation.Parameters.AddWithValue("$taskId", task.Id);
-        selfRelation.Parameters.AddWithValue("$relationTypeId", relationType.Id);
-        selfRelation.Parameters.AddWithValue("$now", now);
-
-        var checkException = await Assert.ThrowsAsync<SqliteException>(() => selfRelation.ExecuteNonQueryAsync());
-        Assert.Equal(19, checkException.SqliteErrorCode);
+            VALUES ({task.Id}, {task.Id}, {relationType.Id}, {now});
+            """);
     }
 
     private static TLookup CreateLookup<TLookup>(string code, string name, DateTime now)
@@ -151,44 +121,31 @@ public sealed class DatabaseReferentialIntegrityTests
         };
     }
 
-    private sealed class FreshDatabase : IAsyncDisposable
+    private sealed class FreshDatabase(TestStore store, AppDbContext dbContext, int defaultTaskListId) : IAsyncDisposable
     {
-        private FreshDatabase(SqliteConnection connection, AppDbContext dbContext, int defaultTaskListId)
+        public AppDbContext DbContext { get; } = dbContext;
+        public int DefaultTaskListId { get; } = defaultTaskListId;
+
+        public async Task AssertViolationAsync(string postgresCode, FormattableString sql)
         {
-            Connection = connection;
-            DbContext = dbContext;
-            DefaultTaskListId = defaultTaskListId;
+            Task Execute() => DbContext.Database.ExecuteSqlAsync(sql);
+            if (DbContext.IsPostgresProvider)
+                Assert.Equal(postgresCode, (await Assert.ThrowsAsync<PostgresException>(Execute)).SqlState);
+            else
+                Assert.Equal(19, (await Assert.ThrowsAsync<SqliteException>(Execute)).SqliteErrorCode);
         }
-
-        public SqliteConnection Connection { get; }
-
-        public AppDbContext DbContext { get; }
-
-        public int DefaultTaskListId { get; }
 
         public static async Task<FreshDatabase> CreateAsync()
         {
-            var connection = new SqliteConnection(
-                "Data Source=:memory:;Foreign Keys=True;Pooling=False");
-            await connection.OpenAsync();
-
-            var options = new DbContextOptionsBuilder<AppDbContext>()
-                .UseSqlite(connection, sqlite => sqlite.MigrationsAssembly(typeof(Ligare.Data.Sqlite.SqliteDatabaseExtensions).Assembly.FullName))
-                .Options;
-            var workspace = new Workspace { Name = "Test", Slug = "test" };
-            var dbContext = new AppDbContext(options, AmbientUserContext.System(workspace.Id));
-            await dbContext.Database.MigrateAsync();
-            dbContext.Workspaces.Add(workspace);
-            await dbContext.SaveChangesAsync();
-            var defaultTaskList = await new TaskListService(dbContext).EnsureDefaultListAsync();
-
-            return new FreshDatabase(connection, dbContext, defaultTaskList.Id);
+            var store = new TestStore();
+            var (dbContext, defaultListId) = await store.CreateWorkspaceAsync();
+            return new FreshDatabase(store, dbContext, defaultListId);
         }
 
         public async ValueTask DisposeAsync()
         {
             await DbContext.DisposeAsync();
-            await Connection.DisposeAsync();
+            await store.DisposeAsync();
         }
     }
 }

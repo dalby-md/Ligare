@@ -203,6 +203,8 @@ public sealed class AppDbContext : IdentityDbContext<AppUser, IdentityRole<Guid>
         base.OnModelCreating(modelBuilder);
 
         var isSqlite = IsSqliteProvider;
+        // PostgreSQL folds unquoted identifiers to lowercase in raw SQL expressions.
+        string Column(string name) => IsPostgresProvider ? $"\"{name}\"" : name;
 
         if (isSqlite)
         {
@@ -315,7 +317,7 @@ public sealed class AppDbContext : IdentityDbContext<AppUser, IdentityRole<Guid>
 
             entity.ToTable(table => table.HasCheckConstraint(
                 "CK_Images_OneOwner",
-                $"({nameof(ImageAsset.IssueId)} IS NOT NULL AND {nameof(ImageAsset.TaskId)} IS NULL) OR ({nameof(ImageAsset.IssueId)} IS NULL AND {nameof(ImageAsset.TaskId)} IS NOT NULL)"));
+                $"({Column(nameof(ImageAsset.IssueId))} IS NOT NULL AND {Column(nameof(ImageAsset.TaskId))} IS NULL) OR ({Column(nameof(ImageAsset.IssueId))} IS NULL AND {Column(nameof(ImageAsset.TaskId))} IS NOT NULL)"));
 
             entity.HasOne(image => image.Issue)
                 .WithMany(issue => issue.Images)
@@ -347,6 +349,14 @@ public sealed class AppDbContext : IdentityDbContext<AppUser, IdentityRole<Guid>
         modelBuilder.Entity<TaskItem>(entity =>
         {
             entity.Property(task => task.Title).HasMaxLength(500).IsRequired();
+            if (IsPostgresProvider)
+            {
+                // Deadlines are calendar dates. Store midnight UTC in timestamptz without
+                // shifting the date, and restore the timezone-free value on read.
+                entity.Property(task => task.Deadline).HasConversion(
+                    date => DateTime.SpecifyKind(date!.Value, DateTimeKind.Utc),
+                    date => DateTime.SpecifyKind(date, DateTimeKind.Unspecified));
+            }
             entity.Property(task => task.SourceReference).HasMaxLength(500);
             entity.Property(task => task.SourceUrl).HasMaxLength(2000);
             entity.Property(task => task.Owner).HasMaxLength(200);
@@ -421,7 +431,7 @@ public sealed class AppDbContext : IdentityDbContext<AppUser, IdentityRole<Guid>
 
             entity.HasIndex(waitingFor => waitingFor.TaskId)
                 .IsUnique()
-                .HasFilter($"{nameof(TaskWaitingFor.ResolvedAt)} IS NULL");
+                .HasFilter($"{Column(nameof(TaskWaitingFor.ResolvedAt))} IS NULL");
 
             entity.HasQueryFilter(w =>
                 BypassTenantFilter || w.Task!.WorkspaceId == CurrentWorkspaceId);
@@ -564,7 +574,7 @@ public sealed class AppDbContext : IdentityDbContext<AppUser, IdentityRole<Guid>
 
             entity.ToTable(table => table.HasCheckConstraint(
                 "CK_TaskRelations_SourceTarget_Different",
-                $"{nameof(TaskRelation.SourceTaskId)} <> {nameof(TaskRelation.TargetTaskId)}"));
+                $"{Column(nameof(TaskRelation.SourceTaskId))} <> {Column(nameof(TaskRelation.TargetTaskId))}"));
 
             entity.HasOne(relation => relation.SourceTask)
                 .WithMany(task => task.SourceRelations)

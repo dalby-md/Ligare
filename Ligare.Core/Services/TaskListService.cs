@@ -69,10 +69,7 @@ public sealed class TaskListService(AppDbContext dbContext)
             }
         }
 
-        var defaultList = await dbContext.TaskLists
-            .FirstOrDefaultAsync(
-                taskList => taskList.Name == DefaultListName,
-                cancellationToken);
+        var defaultList = await ListsNamed(DefaultListName).FirstOrDefaultAsync(cancellationToken);
         if (defaultList is not null)
         {
             return defaultList;
@@ -341,14 +338,17 @@ public sealed class TaskListService(AppDbContext dbContext)
             ?? throw new ValidationException("Task list was not found.", "listId");
     }
 
+    private IQueryable<TaskList> ListsNamed(string name) =>
+        dbContext.IsPostgresProvider
+            ? dbContext.TaskLists.Where(list => list.Name.ToLower() == name.ToLowerInvariant())
+            : dbContext.TaskLists.Where(list => list.Name == name);
+
     private async Task EnsureUniqueNameAsync(
         string name,
         int? exceptId,
         CancellationToken cancellationToken)
     {
-        if (await dbContext.TaskLists.AnyAsync(
-                taskList => taskList.Name == name && taskList.Id != exceptId,
-                cancellationToken))
+        if (await ListsNamed(name).AnyAsync(list => list.Id != exceptId, cancellationToken))
         {
             throw new ValidationException("Task list names must be unique.", "name");
         }

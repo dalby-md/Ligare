@@ -605,7 +605,7 @@ namespace Ligare.Data.Postgres.Migrations
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_Images", x => x.Id);
-                    table.CheckConstraint("CK_Images_OneOwner", "(IssueId IS NOT NULL AND TaskId IS NULL) OR (IssueId IS NULL AND TaskId IS NOT NULL)");
+                    table.CheckConstraint("CK_Images_OneOwner", "(\"IssueId\" IS NOT NULL AND \"TaskId\" IS NULL) OR (\"IssueId\" IS NULL AND \"TaskId\" IS NOT NULL)");
                     table.ForeignKey(
                         name: "FK_Images_Issues_IssueId",
                         column: x => x.IssueId,
@@ -743,7 +743,7 @@ namespace Ligare.Data.Postgres.Migrations
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_TaskRelations", x => x.Id);
-                    table.CheckConstraint("CK_TaskRelations_SourceTarget_Different", "SourceTaskId <> TargetTaskId");
+                    table.CheckConstraint("CK_TaskRelations_SourceTarget_Different", "\"SourceTaskId\" <> \"TargetTaskId\"");
                     table.ForeignKey(
                         name: "FK_TaskRelations_TaskItems_SourceTaskId",
                         column: x => x.SourceTaskId,
@@ -1034,7 +1034,7 @@ namespace Ligare.Data.Postgres.Migrations
                 table: "TaskWaitingFors",
                 column: "TaskId",
                 unique: true,
-                filter: "ResolvedAt IS NULL");
+                filter: "\"ResolvedAt\" IS NULL");
 
             migrationBuilder.CreateIndex(
                 name: "IX_WorkspaceInvites_Email_AcceptedUtc",

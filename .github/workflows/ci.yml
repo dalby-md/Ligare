@@ -11,9 +11,22 @@ permissions:
 
 jobs:
   linux:
-    name: Build & test (Ubuntu)
+    name: Build & test (Ubuntu + PostgreSQL)
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: ligare-ci
+          POSTGRES_INITDB_ARGS: --encoding=UTF8 --locale-provider=builtin --builtin-locale=C.UTF-8
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
     steps:
       - uses: actions/checkout@v5
       - name: Validate SQLite, SQL Server and PostgreSQL profiles
@@ -22,7 +35,10 @@ jobs:
         with:
           dotnet-version: "10.0.x"
       - run: dotnet build Ligare.slnx -c Release -warnaserror
-      - run: dotnet test Ligare.slnx -c Release --no-build
+      - name: Run .NET tests against PostgreSQL
+        env:
+          LIGARE_TEST_POSTGRES: Host=127.0.0.1;Port=${{ job.services.postgres.ports[5432] }};Username=postgres;Password=ligare-ci
+        run: dotnet test Ligare.slnx -c Release --no-build
 
   windows:
     name: Build & test (Windows + Playwright UI)

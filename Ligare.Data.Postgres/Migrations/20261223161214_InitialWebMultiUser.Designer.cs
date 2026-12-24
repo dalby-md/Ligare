@@ -262,7 +262,7 @@ namespace Ligare.Data.Postgres.Migrations
 
                     b.ToTable("Images", t =>
                         {
-                            t.HasCheckConstraint("CK_Images_OneOwner", "(IssueId IS NOT NULL AND TaskId IS NULL) OR (IssueId IS NULL AND TaskId IS NOT NULL)");
+                            t.HasCheckConstraint("CK_Images_OneOwner", "(\"IssueId\" IS NOT NULL AND \"TaskId\" IS NULL) OR (\"IssueId\" IS NULL AND \"TaskId\" IS NOT NULL)");
                         });
                 });
 
@@ -789,7 +789,7 @@ namespace Ligare.Data.Postgres.Migrations
 
                     b.ToTable("TaskRelations", t =>
                         {
-                            t.HasCheckConstraint("CK_TaskRelations_SourceTarget_Different", "SourceTaskId <> TargetTaskId");
+                            t.HasCheckConstraint("CK_TaskRelations_SourceTarget_Different", "\"SourceTaskId\" <> \"TargetTaskId\"");
                         });
                 });
 
@@ -1101,7 +1101,7 @@ namespace Ligare.Data.Postgres.Migrations
 
                     b.HasIndex("TaskId")
                         .IsUnique()
-                        .HasFilter("ResolvedAt IS NULL");
+                        .HasFilter("\"ResolvedAt\" IS NULL");
 
                     b.ToTable("TaskWaitingFors");
                 });

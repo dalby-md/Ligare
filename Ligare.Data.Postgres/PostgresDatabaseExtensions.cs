@@ -10,16 +10,9 @@ public static class PostgresDatabaseExtensions
         this DbContextOptionsBuilder optionsBuilder,
         string connectionString)
     {
-        return optionsBuilder.UseNpgsql(
-            connectionString,
-            npgsql =>
-            {
-                npgsql.MigrationsAssembly(typeof(PostgresDatabaseExtensions).Assembly.FullName);
-                npgsql.EnableRetryOnFailure(
-                    maxRetryCount: 5,
-                    maxRetryDelay: TimeSpan.FromSeconds(10),
-                    errorCodesToAdd: null);
-            });
+        // Ligare owns explicit transactions. Retrying individual statements inside them is unsafe.
+        return optionsBuilder.UseNpgsql(connectionString,
+            npgsql => npgsql.MigrationsAssembly(typeof(PostgresDatabaseExtensions).Assembly.FullName));
     }
 }
 

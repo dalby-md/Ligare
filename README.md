@@ -79,7 +79,7 @@ See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for Google OAuth, Microsoft Entra I
 | `Ligare.Data.Sqlite` | SQLite EF Core provider extensions & migrations |
 | `Ligare.Data.Postgres` | PostgreSQL (Npgsql) EF Core provider extensions & migrations |
 | `Ligare.Data.SqlServer` | SQL Server (MSSQL) EF Core provider extensions & migrations |
-| `Ligare.Tests` | Domain, SQLite, HTTP and MCP tests |
+| `Ligare.Tests` | Domain, database, HTTP and MCP tests with PostgreSQL on Ubuntu and SQLite on Windows |
 | `tests/playwright` | Headless and interactive Microsoft Edge tests against the published app |
 | `docs/` | Deployment, data model, workstation setup, AI assistant guides, and in-app help |
 

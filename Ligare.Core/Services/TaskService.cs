@@ -34,6 +34,11 @@ public sealed class TaskService(
             .ToListAsync(cancellationToken);
     }
 
+    private IQueryable<TaskTag> TagsNamed(string value) =>
+        dbContext.IsPostgresProvider
+            ? dbContext.TaskTags.Where(tag => tag.Value.ToLower() == value.ToLowerInvariant())
+            : dbContext.TaskTags.Where(tag => tag.Value == value);
+
     public async Task<IReadOnlyCollection<TagSettingsItemDto>> RenameTagAsync(
         TagRenameRequest request,
         CancellationToken cancellationToken)
@@ -43,9 +48,7 @@ public sealed class TaskService(
             .SingleOrDefaultAsync(item => item.Id == request.TagId, cancellationToken)
             ?? throw new ValidationException("Tag was not found.", "tagId");
 
-        if (await dbContext.TaskTags.AnyAsync(
-            item => item.Id != tag.Id && item.Value == value,
-            cancellationToken))
+        if (await TagsNamed(value).AnyAsync(item => item.Id != tag.Id, cancellationToken))
         {
             throw new ValidationException("A tag with this value already exists. Merge the tags instead.", "value");
         }
@@ -356,7 +359,7 @@ public sealed class TaskService(
     {
         var view = string.IsNullOrWhiteSpace(request.View) ? "active" : request.View.Trim().ToLowerInvariant();
         var search = string.IsNullOrWhiteSpace(request.Search) ? null : request.Search.Trim();
-        var tags = NormalizeFilterValues(request.Tags);
+        var tags = NormalizeFilterValues(request.Tags, uppercase: dbContext.IsPostgresProvider);
         var taskTypeCodes = NormalizeFilterValues(request.TaskTypeCodes, uppercase: true);
         var taskStatusCodes = NormalizeFilterValues(request.TaskStatusCodes, uppercase: true);
         var taskPriorityCodes = NormalizeFilterValues(request.TaskPriorityCodes, uppercase: true);
@@ -469,8 +472,9 @@ public sealed class TaskService(
 
         if (tags.Count > 0)
         {
-            query = query.Where(task => task.Tags.Any(taskTag =>
-                taskTag.TaskTag != null && tags.Contains(taskTag.TaskTag.Value)));
+            query = dbContext.IsPostgresProvider
+                ? query.Where(task => task.Tags.Any(link => link.TaskTag != null && tags.Contains(link.TaskTag.Value.ToUpper())))
+                : query.Where(task => task.Tags.Any(link => link.TaskTag != null && tags.Contains(link.TaskTag.Value)));
         }
 
         if (taskTypeCodes.Count > 0)
@@ -1370,8 +1374,7 @@ public sealed class TaskService(
 
         foreach (var value in values.Where(value => !current.Contains(value)))
         {
-            var tag = await dbContext.TaskTags
-                .SingleOrDefaultAsync(existing => existing.Value == value, cancellationToken);
+            var tag = await TagsNamed(value).SingleOrDefaultAsync(cancellationToken);
 
             if (tag is null)
             {
