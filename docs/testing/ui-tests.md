@@ -45,6 +45,16 @@ try {
 }
 ```
 
+## Run the SQL Server tests
+
+CI uses SQL Server 2022 Developer in a disposable Ubuntu service container. For a local Windows run, use a dedicated SQL Server test instance or LocalDB. The login must be able to create and drop databases. Each fixture replaces the database name with a unique `ligare_test_<guid>`, applies the SQL Server migrations and drops the database on disposal.
+
+With LocalDB installed and `LIGARE_TEST_POSTGRES` unset, run this from the repository root.
+
+```powershell
+dotnet test Ligare.slnx -c Release --environment 'LIGARE_TEST_SQLSERVER=Server=(localdb)\MSSQLLocalDB;Integrated Security=True;TrustServerCertificate=True'
+```
+
 ## Reading the test output
 
 xUnit attaches server warnings and errors to the test that triggered them. Failed tests include this output. To see it for passing tests too, run
@@ -66,13 +76,13 @@ The MCP tests deliberately try a read-only write, a missing task, an invalid loo
 | Editors and help | Markdown preservation, image URLs and published help content | HTML, Markdown and WYSIWYG round trips, tables, Danish text, uploaded images and the help dialog |
 | Minimal hosting | JSON-only MCP replies, empty notification acknowledgements and isolated workspace revisions | A remote write refreshes the task list while the editor keeps an unsaved title |
 | MCP and OKF | Authenticated HTTP calls to every advertised tool, invalid requests, read-only token, OKF index and revocation via the bridge | Create a scoped token and check the displayed endpoint |
-| Storage and startup | SQLite and PostgreSQL migrations and constraints, default-list recovery, sample data, SQL Server script checks | Published web server with SQLite |
+| Storage and startup | SQLite, PostgreSQL and SQL Server migrations and constraints, default-list recovery, sample data | Published web server with SQLite |
 
-With `LIGARE_TEST_POSTGRES` unset, service tests use in-memory SQLite and HTTP and MCP tests use isolated SQLite files. Setting the variable switches all three to PostgreSQL. The browser specs live in `tests/playwright`. See [interactive checks](interactive-repository-check.md) for running one scenario at a time.
+By default, service tests use in-memory SQLite and HTTP and MCP tests use isolated SQLite files. Set either `LIGARE_TEST_POSTGRES` or `LIGARE_TEST_SQLSERVER` to run these tests against that provider. Setting both fails the run. The browser specs live in `tests/playwright`. See [interactive checks](interactive-repository-check.md) for running one scenario at a time.
 
 ## CI and release checks
 
-CI validates the Compose configuration for SQLite, SQL Server and PostgreSQL. It runs the .NET suite with PostgreSQL on Ubuntu and SQLite on Windows, runs Edge on Windows and compares the OKF bundle with a migrated SQLite database. The OKF job also proves that a broken link and a changed column fail validation.
+CI validates the Compose configuration for SQLite, SQL Server and PostgreSQL. Separate Ubuntu jobs run the .NET suite against PostgreSQL and SQL Server. Windows runs the same suite and Edge on SQLite. The OKF job compares the bundle with a migrated SQLite database and proves that a broken link and a changed column fail validation.
 
 After those jobs pass, CI publishes the web app, checks that runtime data was excluded, starts it with a disposable database and requests readiness, login, JavaScript and help. Successful main builds upload a framework-dependent `Ligare.Web` artifact. Deployment requires a separate target.
 

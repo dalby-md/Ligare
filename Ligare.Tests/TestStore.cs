@@ -3,6 +3,8 @@ using Ligare.Core.Options;
 using Ligare.Core.Services;
 using Ligare.Data.Postgres;
 using Ligare.Data.Sqlite;
+using Ligare.Data.SqlServer;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -15,14 +17,29 @@ internal sealed class TestStore : IAsyncDisposable
     public TestStore(bool sharedAcrossRequests = false)
     {
         var postgres = Environment.GetEnvironmentVariable("LIGARE_TEST_POSTGRES");
-        if (postgres is not null)
+        var sqlServer = Environment.GetEnvironmentVariable("LIGARE_TEST_SQLSERVER");
+        if (postgres is not null && sqlServer is not null)
+            throw new InvalidOperationException("Set only one of LIGARE_TEST_POSTGRES and LIGARE_TEST_SQLSERVER.");
+
+        // Only ever create and drop a new database owned by this test.
+        var databaseName = $"ligare_test_{Guid.NewGuid():N}";
+        if (sqlServer is not null)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(sqlServer);
+            Provider = DatabaseProviders.SqlServer;
+            ConnectionString = new SqlConnectionStringBuilder(sqlServer)
+            {
+                InitialCatalog = databaseName,
+                AttachDBFilename = ""
+            }.ConnectionString;
+        }
+        else if (postgres is not null)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(postgres);
             Provider = DatabaseProviders.Postgres;
-            // Only ever create and drop a new database owned by this test.
             ConnectionString = new NpgsqlConnectionStringBuilder(postgres)
             {
-                Database = $"ligare_test_{Guid.NewGuid():N}"
+                Database = databaseName
             }.ConnectionString;
         }
         else
@@ -42,6 +59,8 @@ internal sealed class TestStore : IAsyncDisposable
         var options = new DbContextOptionsBuilder<AppDbContext>();
         if (Provider == DatabaseProviders.Postgres)
             options.UseLigarePostgres(ConnectionString);
+        else if (Provider == DatabaseProviders.SqlServer)
+            options.UseLigareSqlServer(ConnectionString);
         else
             options.UseLigareSqlite(ConnectionString);
         return new AppDbContext(options.Options, AmbientUserContext.System(workspaceId));
@@ -71,7 +90,7 @@ internal sealed class TestStore : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        if (Provider == DatabaseProviders.Postgres)
+        if (Provider is DatabaseProviders.Postgres or DatabaseProviders.SqlServer)
         {
             await using var db = CreateContext();
             await db.Database.EnsureDeletedAsync();

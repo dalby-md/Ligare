@@ -1,4 +1,5 @@
 using Microsoft.Data.Sqlite;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Ligare.Core.Data;
 using Npgsql;
@@ -14,7 +15,10 @@ public sealed class DatabaseReferentialIntegrityTests
         var db = database.DbContext;
         await db.Database.OpenConnectionAsync();
         await using var command = db.Database.GetDbConnection().CreateCommand();
-        command.CommandText = db.IsPostgresProvider ? "SHOW session_replication_role" : "PRAGMA foreign_keys";
+        command.CommandText = db.IsPostgresProvider ? "SHOW session_replication_role"
+            : db.Database.IsSqlServer()
+                ? "SELECT COUNT(*) FROM sys.foreign_keys WHERE name = 'FK_TaskComments_TaskItems_TaskId' AND is_disabled = 0 AND is_not_trusted = 0"
+                : "PRAGMA foreign_keys";
         Assert.Equal(db.IsPostgresProvider ? "origin" : "1", Convert.ToString(await command.ExecuteScalarAsync()));
     }
 
@@ -24,7 +28,7 @@ public sealed class DatabaseReferentialIntegrityTests
         await using var database = await FreshDatabase.CreateAsync();
         await database.AssertViolationAsync(PostgresErrorCodes.ForeignKeyViolation, $"""
             INSERT INTO "TaskComments" ("TaskId", "CommentText", "CreatedAt")
-            VALUES (999999, 'orphan', '2026-07-13T00:00:00Z');
+            VALUES (999999, 'orphan', {DateTime.UtcNow});
             """);
     }
 
@@ -131,6 +135,14 @@ public sealed class DatabaseReferentialIntegrityTests
             Task Execute() => DbContext.Database.ExecuteSqlAsync(sql);
             if (DbContext.IsPostgresProvider)
                 Assert.Equal(postgresCode, (await Assert.ThrowsAsync<PostgresException>(Execute)).SqlState);
+            else if (DbContext.Database.IsSqlServer())
+            {
+                var error = await Assert.ThrowsAsync<SqlException>(Execute);
+                if (postgresCode == PostgresErrorCodes.UniqueViolation)
+                    Assert.Equal(2601, error.Number);
+                else
+                    Assert.Equal(547, error.Number);
+            }
             else
                 Assert.Equal(19, (await Assert.ThrowsAsync<SqliteException>(Execute)).SqliteErrorCode);
         }

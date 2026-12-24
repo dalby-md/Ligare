@@ -40,6 +40,35 @@ jobs:
           LIGARE_TEST_POSTGRES: Host=127.0.0.1;Port=${{ job.services.postgres.ports[5432] }};Username=postgres;Password=ligare-ci
         run: dotnet test Ligare.slnx -c Release --no-build
 
+  sqlserver:
+    name: Build & test (Ubuntu + SQL Server)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_PID: Developer
+          MSSQL_SA_PASSWORD: Ligare-CI-${{ github.run_id }}!
+        ports:
+          - 1433/tcp
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P $MSSQL_SA_PASSWORD -C -b -Q 'SELECT 1'"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 24
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: "10.0.x"
+      - run: dotnet build Ligare.slnx -c Release -warnaserror
+      - name: Run .NET tests against SQL Server
+        env:
+          LIGARE_TEST_SQLSERVER: Server=127.0.0.1,${{ job.services.sqlserver.ports[1433] }};User ID=sa;Password=Ligare-CI-${{ github.run_id }}!;TrustServerCertificate=True
+        run: dotnet test Ligare.slnx -c Release --no-build
+
   windows:
     name: Build & test (Windows + Playwright UI)
     runs-on: windows-latest
@@ -70,7 +99,7 @@ jobs:
 
   publish:
     name: Publish and smoke test Ligare.Web
-    needs: [linux, windows, schema]
+    needs: [linux, sqlserver, windows, schema]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

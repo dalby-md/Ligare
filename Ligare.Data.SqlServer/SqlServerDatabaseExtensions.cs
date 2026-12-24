@@ -10,16 +10,9 @@ public static class SqlServerDatabaseExtensions
         this DbContextOptionsBuilder optionsBuilder,
         string connectionString)
     {
-        return optionsBuilder.UseSqlServer(
-            connectionString,
-            sqlServer =>
-            {
-                sqlServer.MigrationsAssembly(typeof(SqlServerDatabaseExtensions).Assembly.FullName);
-                sqlServer.EnableRetryOnFailure(
-                    maxRetryCount: 5,
-                    maxRetryDelay: TimeSpan.FromSeconds(10),
-                    errorNumbersToAdd: null);
-            });
+        // Ligare owns explicit transactions. Retrying individual statements inside them is unsafe.
+        return optionsBuilder.UseSqlServer(connectionString,
+            sqlServer => sqlServer.MigrationsAssembly(typeof(SqlServerDatabaseExtensions).Assembly.FullName));
     }
 }
 
