@@ -213,7 +213,7 @@ public sealed partial class WorkspaceService(AppDbContext dbContext, IOptions<De
         CancellationToken cancellationToken = default)
     {
         var normalizedEmail = email?.Trim().ToLowerInvariant() ?? string.Empty;
-        if (string.IsNullOrWhiteSpace(normalizedEmail) || !normalizedEmail.Contains('@'))
+        if (!SmtpEmailSender.IsMailbox(normalizedEmail))
         {
             throw new ValidationException("A valid email address is required.", "email");
         }
@@ -226,8 +226,6 @@ public sealed partial class WorkspaceService(AppDbContext dbContext, IOptions<De
         var name = string.IsNullOrWhiteSpace(displayName) ? null : displayName.Trim();
         if (name is not null && (name.Length > 200 || name.Any(char.IsControl)))
             throw new ValidationException("Enter a display name of at most 200 characters.", "displayName");
-        if (normalizedEmail.Length > 256)
-            throw new ValidationException("Email addresses must be at most 256 characters.", "email");
 
         // A concurrent request must not be able to claim the same last slot.
         var demo = demoOptions.Value;

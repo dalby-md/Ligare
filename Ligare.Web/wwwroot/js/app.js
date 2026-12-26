@@ -1826,6 +1826,14 @@
                     </div>
                   </div>
 
+                  <div class="preference-row" id="system-mail" hidden>
+                    <div class="preference-row-copy">
+                      <strong>Account email</strong>
+                      <span id="system-mail-status"></span>
+                      <span id="system-mail-result" role="status"></span>
+                    </div>
+                    <button class="secondary-button" type="button" id="system-test-mail" hidden>Send test email</button>
+                  </div>
                   <h4 id="preferences-system-admin-title">Sign-in methods</h4>
                   <p class="preference-section-note">Enable or disable sign-in methods at runtime. At least one method must remain enabled.</p>
 
@@ -8806,6 +8814,16 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
         : 'Not available until TenantId, ClientId, and ClientSecret are configured on the server.'
     )
 
+    const mailEnabled = cfg.enableLocalLogin !== false && !!cfg.emailStatus
+    $('#system-mail').prop('hidden', !mailEnabled).toggleClass('mail-warning', cfg.emailStatus !== 'configured')
+    $('#system-test-mail').prop('hidden', cfg.emailStatus !== 'configured')
+    $('#system-mail-status').text(cfg.emailStatus === 'configured'
+      ? 'Configured for verification, invitations and password resets. Test delivery to your sign-in email.'
+      : cfg.emailStatus === 'incomplete'
+        ? 'Incomplete email settings. Local registration and password recovery require working email.'
+        : 'Email is off. Local accounts skip verification, invitations use private links and password recovery is unavailable.')
+    $('#system-mail-result').text('')
+    if (window.okfWebState && cfg.emailStatus) window.okfWebState.emailStatus = mailEnabled ? cfg.emailStatus : null
     const localMode = cfg.localRegistrationMode ?? cfg.registrationMode
     const externalMode = cfg.externalRegistrationMode ?? cfg.registrationMode
     const demo = !!cfg.demoMode
@@ -8894,6 +8912,21 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
 
       if (!$panel.data('bound')) {
         $panel.data('bound', true)
+        $('#system-test-mail').on('click', async function () {
+          this.disabled = true
+          const result = $('#system-mail-result').text('Sending…')
+          try {
+            const response = await window.fetch('/api/auth/test-email', {
+              method: 'POST', headers: { 'X-CSRF-TOKEN': window.okfWebState.csrfToken }
+            })
+            const data = await response.json().catch(() => ({}))
+            result.text(data.message || 'Test failed. Check the email configuration.')
+          } catch {
+            result.text('Could not reach the server. Try again.')
+          } finally {
+            this.disabled = false
+          }
+        })
         $panel.on('click', '[data-system-setting]', async function () {
           const $btn = $(this)
           if ($btn.prop('disabled')) return

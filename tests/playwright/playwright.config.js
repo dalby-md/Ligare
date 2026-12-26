@@ -33,6 +33,7 @@ module.exports = defineConfig({
       ...process.env,
       ASPNETCORE_URLS: baseURL,
       Deployment__Mode: 'MultiUser',
+      Email__Enabled: 'false',
       Database__Provider: 'Sqlite',
       Database__ConnectionString: `Data Source=${dbPath}`,
       Database__AutoMigrateOnStartup: 'true',

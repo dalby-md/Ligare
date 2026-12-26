@@ -57,6 +57,7 @@ The Google G in `Ligare.Web/wwwroot/icons/google-sign-in.svg` is a trademark of 
 ## .NET Runtime Dependencies (NuGet)
 
 - **Npgsql.EntityFrameworkCore.PostgreSQL 10.0.1** — Copyright (c) 2025 The Npgsql Development Team — [PostgreSQL License](https://licenses.nuget.org/PostgreSQL)
+- **MailKit 5.2.0** and **MimeKit.Core 5.2.0** — Copyright (c) .NET Foundation and Contributors — MIT License
 - **HtmlSanitizer (`Ganss.Xss`) 9.2.1039** — Copyright (c) Michael Ganss and contributors — MIT License
 - **AngleSharp 1.7.2** and **AngleSharp.Css 1.0.2** (transitive runtime dependencies of `HtmlSanitizer`) — Copyright (c) AngleSharp — MIT License
 - **ModelContextProtocol 1.3.0**, **ModelContextProtocol.Core 1.3.0** and **ModelContextProtocol.AspNetCore 1.3.0** — Copyright (c) Model Context Protocol contributors — MIT License

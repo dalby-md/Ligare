@@ -40,6 +40,7 @@
 
     state.user = data.user;
     state.canInviteUsers = !!data.canInviteUsers;
+    state.emailStatus = data.emailStatus;
     state.canBrowseUsers = !!data.canBrowseUsers;
     state.activeWorkspaceId = data.activeWorkspaceId;
     state.workspaceRevision = data.workspaceRevision;
@@ -1322,6 +1323,12 @@
         name.setAttribute('aria-describedby', hint.id);
         body.append(makeField('profile-display-name', 'Display name', name), hint,
           makeField('profile-email', 'Sign-in email', email));
+        if (state.emailStatus === 'disabled' || state.emailStatus === 'incomplete') {
+          const note = document.createElement('p');
+          note.className = 'web-shell-modal-desc';
+          note.textContent = 'Password recovery is unavailable because email is not configured.';
+          body.append(note);
+        }
         return name;
       },
       onSubmit: async function ({ showError, close }) {
@@ -1409,6 +1416,7 @@
 
   function openInviteModal(triggerEl, accountOnly = false) {
     const workspacePath = '/api/workspaces/' + encodeURIComponent(state.activeWorkspaceId);
+    const linkAction = state.emailStatus === 'configured' ? 'Send invitation' : 'Create invite link';
     let direct = !accountOnly && state.canBrowseUsers;
     let picker;
     let nameInput;
@@ -1417,7 +1425,7 @@
     openWebModal({
       title: accountOnly ? 'Invite to Ligare' : 'Invite to ' + (state.workspaces.find(ws => ws.id === state.activeWorkspaceId)?.name || 'workspace'),
       triggerEl,
-      submitLabel: 'Create invite link',
+      submitLabel: linkAction,
       buildBody: function ({ body, submitBtn, showError }) {
         emailInput = document.createElement('input');
         emailInput.type = 'email';
@@ -1443,6 +1451,12 @@
             : 'Invite an existing Ligare user. Only system administrators can invite new users.';
           linkPanel.append(note);
         }
+        const delivery = document.createElement('p');
+        delivery.className = 'web-shell-modal-desc';
+        delivery.textContent = state.emailStatus === 'configured'
+          ? 'Ligare will email the invitation. You can also copy a private link.'
+          : 'Share the link privately. Ligare will not email this invitation.';
+        linkPanel.append(delivery);
         linkPanel.append(makeField('ws-invite-email', 'Email address', emailInput));
         if (accountOnly || state.canInviteUsers) {
           nameInput = document.createElement('input');
@@ -1467,7 +1481,7 @@
             if (nameInput) nameInput.disabled = direct;
             picker.search.disabled = !direct;
             showError('');
-            submitBtn.textContent = direct ? 'Add to workspace' : 'Create invite link';
+            submitBtn.textContent = direct ? 'Add to workspace' : linkAction;
             for (const button of modes.children) {
               const active = (button === modes.firstChild) === direct;
               button.classList.toggle('is-selected', active);
@@ -1569,7 +1583,12 @@
         body.innerHTML = '';
         const desc = document.createElement('p');
         desc.className = 'web-shell-modal-desc';
-        desc.textContent = `Share this invite link with ${email} (valid until ${data.expiresUtc}):`;
+        const expires = new Date(data.expiresUtc).toLocaleString();
+        desc.textContent = data.delivery === 'sent'
+          ? `Invitation emailed to ${email}. The link expires ${expires}.`
+          : data.delivery === 'failed'
+            ? `Email delivery failed. Try inviting again later or share this private link with ${email}. New local accounts still require email verification.`
+            : `Share this invite link privately with ${email}. It expires ${expires}.`;
         const copyField = makeCopyField('ws-invite-link', 'Invite link', link);
         body.append(desc, copyField.wrap, errorEl);
 

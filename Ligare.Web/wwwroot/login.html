@@ -44,6 +44,8 @@
       <p id="errorBox" class="web-shell-modal-error" role="alert"></p>
 
       <form id="authForm" class="hidden">
+        <p id="emailWarning" class="demo-notice hidden"></p>
+        <p id="mailStatus" role="status" class="web-shell-modal-desc hidden"></p>
         <div id="nameGroup" class="web-shell-modal-field hidden">
           <label for="displayName">Display name</label>
           <input id="displayName" type="text" maxlength="200" autocomplete="name" placeholder="Your name">
@@ -52,7 +54,7 @@
           <label for="email">Email</label>
           <input id="email" type="email" required autocomplete="email" placeholder="you@example.com">
         </div>
-        <div class="web-shell-modal-field">
+        <div id="passwordGroup" class="web-shell-modal-field">
           <label for="password">Password</label>
           <div class="password-wrap">
             <input id="password" type="password" required minlength="8" autocomplete="current-password">
@@ -71,6 +73,8 @@
           <input id="inviteToken" type="text" placeholder="Paste invite code">
         </div>
         <button type="submit" id="submitBtn" class="web-shell-btn-primary">Sign in</button>
+        <button type="button" class="mail-action hidden" id="forgotPassword">Forgot password?</button>
+        <a class="mail-action hidden" id="backToLogin" href="/login.html">Back to sign in</a>
       </form>
     </div>
 
@@ -145,12 +149,11 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
   <script>
     (async function () {
       const params = new URLSearchParams(window.location.search);
-      const readInvite = () => new URLSearchParams(location.hash.slice(1)).get('invite') || params.get('invite') || '';
-      const urlInvite = readInvite();
-      // A pasted invitation can change only the fragment of an already open login page.
-      window.addEventListener('hashchange', () => {
-        if (readInvite() !== urlInvite) location.reload();
-      });
+      const fragment = new URLSearchParams(location.hash.slice(1));
+      const urlInvite = fragment.get('invite') || params.get('invite') || '';
+      const verification = fragment.get('verify');
+      const reset = fragment.get('reset');
+      window.addEventListener('hashchange', () => location.reload());
       const urlError = params.get('error') || '';
       let mode = 'login';
       let config = {};
@@ -205,46 +208,73 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
         });
       });
 
+      const mailStatus = document.getElementById('mailStatus');
+      const forgot = document.getElementById('forgotPassword');
+      const emailInput = document.getElementById('email');
+      function notice(text) {
+        mailStatus.textContent = text;
+        mailStatus.classList.toggle('hidden', !text);
+      }
+
       function setMode(nextMode) {
         mode = nextMode;
         showError('');
         const isRegister = mode === 'register';
-        tabLogin.classList.toggle('is-selected', !isRegister);
-        tabRegister.classList.toggle('is-selected', isRegister);
-        tabLogin.setAttribute('aria-pressed', String(!isRegister));
-        tabRegister.setAttribute('aria-pressed', String(isRegister));
-        if (config.hasAnyUsers) {
-          document.title = isRegister ? 'Create account — Ligare' : 'Sign in — Ligare';
-        }
+        const recovering = mode === 'forgot' || mode === 'reset';
+        const requesting = mode === 'forgot' || mode === 'verify';
         const needsInvite = isDemoMode || (config.hasAnyUsers && localMode === 'InviteOnly');
-        const invited = !!urlInvite || (isRegister && needsInvite);
+        const invited = !recovering && (!!urlInvite || ((isRegister || mode === 'verify') && needsInvite));
         const showName = isRegister && !invited;
+        const showEmail = !invited && mode !== 'reset' && !(isRegister && verification);
+        const confirm = isRegister || mode === 'reset';
+        const creating = isRegister || mode === 'verify';
+        for (const [tab, active] of [[tabLogin, !creating], [tabRegister, creating]]) {
+          tab.classList.toggle('is-selected', active);
+          tab.setAttribute('aria-pressed', String(active));
+        }
+        modeTabs.classList.toggle('hidden', !canSwitch || recovering);
+        if (config.hasAnyUsers) {
+          document.title = (recovering ? 'Reset password' : creating ? 'Create account' : 'Sign in') + ' — Ligare';
+        }
         nameGroup.classList.toggle('hidden', !showName);
         nameInput.disabled = !showName;
-        document.getElementById('emailGroup').classList.toggle('hidden', invited);
-        document.getElementById('email').disabled = invited;
-        confirmPasswordGroup.classList.toggle('hidden', !isRegister);
-        confirmPasswordInput.required = isRegister;
-        passwordInput.autocomplete = isRegister ? 'new-password' : 'current-password';
-        passwordInput.placeholder = isRegister ? 'At least 8 characters' : 'Enter your password';
-        if (!isRegister) {
-          confirmPasswordInput.value = '';
-        }
+        document.getElementById('emailGroup').classList.toggle('hidden', !showEmail);
+        emailInput.disabled = !showEmail;
+        document.getElementById('passwordGroup').classList.toggle('hidden', requesting);
+        passwordInput.disabled = requesting;
+        confirmPasswordGroup.classList.toggle('hidden', !confirm);
+        confirmPasswordInput.required = confirm;
+        confirmPasswordInput.disabled = !confirm;
+        passwordInput.autocomplete = confirm ? 'new-password' : 'current-password';
+        passwordInput.placeholder = confirm ? 'At least 8 characters' : 'Enter your password';
+        passwordInput.value = confirmPasswordInput.value = '';
+        inviteInput.required = creating && needsInvite && !urlInvite;
+        inviteGroup.classList.toggle('hidden', !inviteInput.required);
+        forgot.classList.toggle('hidden', mode !== 'login' || !mailReady || firstRun);
+        document.getElementById('backToLogin').classList.toggle('hidden', !recovering && !verification);
+        const instructions = {
+          verify: invited ? 'Verify the invited email address before setting a password.' : 'Verify your email first. You’ll choose a password after opening the link.',
+          forgot: 'Enter your local account email to request a password reset.',
+          reset: 'Choose a new password for your local account.',
+          register: verification ? 'Set a password to finish verifying your account.' : ''
+        };
+        notice(instructions[mode]);
         if (isDemoMode) {
-          document.getElementById('demoLocalHint').textContent = isRegister
+          document.getElementById('demoLocalHint').textContent = instructions[mode] ? '' : isRegister
             ? (urlInvite ? 'Choose a password to accept your invitation.' : 'Paste your invitation code and choose a password.')
             : (urlInvite ? 'Enter your current password to accept the invitation.' : 'Use the email and password for your existing local account.');
         }
-        inviteInput.required = isRegister && needsInvite && !urlInvite;
-        inviteGroup.classList.toggle('hidden', !inviteInput.required);
-        submitBtn.textContent = isRegister
-          ? (invited ? 'Set password and join' : !config.hasAnyUsers ? 'Create admin account' : 'Create account')
-          : 'Sign in';
+        submitBtn.textContent = {
+          verify: 'Send verification email', forgot: 'Send reset link', reset: 'Reset password',
+          register: invited ? 'Set password and join' : firstRun ? 'Create admin account' : 'Create account',
+          login: 'Sign in'
+        }[mode];
       }
 
       authForm.prepend(inviteGroup);
       tabLogin.addEventListener('click', () => setMode('login'));
-      tabRegister.addEventListener('click', () => setMode('register'));
+      tabRegister.addEventListener('click', () => setMode(registrationMode));
+      forgot.addEventListener('click', () => { setMode('forgot'); emailInput.focus(); });
 
       try {
         const res = await fetch('/api/auth/config');
@@ -281,10 +311,20 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
       }
 
       const firstRun = !config.hasAnyUsers;
+      const mailReady = config.emailStatus === 'configured';
+      const needsVerification = config.emailStatus && config.emailStatus !== 'disabled' && !verification;
+      const registrationMode = needsVerification ? 'verify' : 'register';
+      const warning = document.getElementById('emailWarning');
+      if (config.enableLocalLogin && config.emailStatus && !mailReady) {
+        warning.classList.remove('hidden');
+        warning.textContent = config.emailStatus === 'disabled'
+          ? 'Email is not configured. Local accounts work without email verification. Password recovery is unavailable.'
+          : 'Email setup is incomplete. You can still sign in, but new local accounts and password resets require email delivery.';
+      }
       const demoLocal = document.getElementById('demoLocal');
       if (isDemoMode && config.enableLocalLogin && !firstRun) {
         demoLocal.classList.remove('hidden');
-        demoLocal.open = !!urlInvite;
+        demoLocal.open = !!(urlInvite || verification || reset);
         tabRegister.textContent = 'Accept invitation';
         document.getElementById('demoLocalBody').append(modeTabs, authForm);
       }
@@ -316,7 +356,10 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
           infoBox.textContent = 'You need an invitation to register with ' + restricted.join(' or ') + '. Existing users can sign in as usual.';
         }
       }
-      setMode((firstRun && !isDemoMode) || (urlInvite && config.enableLocalLogin) ? 'register' : 'login');
+      if (verification || reset || (urlInvite && mailReady)) infoBox.textContent = '';
+      const creating = (firstRun && !isDemoMode) || ((urlInvite || verification) && config.enableLocalLogin);
+      setMode(reset && mailReady ? 'reset' : creating ? registrationMode : 'login');
+      if (reset && !mailReady) showError('Password recovery is unavailable on this installation.');
       if (urlError && errorMap[urlError]) showError(errorMap[urlError]);
 
       const ssoSection = document.getElementById('ssoSection');
@@ -400,22 +443,26 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
       authForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         showError('');
-        if (mode === 'register' && passwordInput.value !== confirmPasswordInput.value) {
+        if ((mode === 'register' || mode === 'reset') && passwordInput.value !== confirmPasswordInput.value) {
           showError('Passwords do not match.');
           confirmPasswordInput.focus();
           return;
         }
         submitBtn.disabled = true;
         try {
-          const endpoint = mode === 'register' ? '/api/auth/register' : '/api/auth/login';
-          const inviteToken = mode === 'register' ? inviteInput.value.trim() : urlInvite;
-          const body = { password: passwordInput.value };
-          if (inviteToken) {
-            body.inviteToken = inviteToken;
-          } else {
-            body.email = document.getElementById('email').value;
+          const endpoint = '/api/auth/' + ({ verify: 'request-verification', forgot: 'forgot-password', reset: 'reset-password' }[mode] || mode);
+          const body = {};
+          if (!passwordInput.disabled) body.password = passwordInput.value;
+          if (!emailInput.disabled) body.email = emailInput.value.trim();
+          if (mode === 'reset') {
+            body.token = reset;
+            body.userId = fragment.get('user');
+          } else if (mode !== 'forgot') {
+            const inviteToken = mode === 'login' ? urlInvite : inviteInput.value.trim();
+            if (inviteToken) body.inviteToken = inviteToken;
+            if (mode === 'register' && verification) body.verificationToken = verification;
+            if (!nameInput.disabled && nameInput.value.trim()) body.displayName = nameInput.value.trim();
           }
-          if (mode === 'register' && !nameInput.disabled && nameInput.value.trim()) body.displayName = nameInput.value.trim();
           const res = await fetch(endpoint, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -424,10 +471,24 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
           });
           if (!res.ok) {
             const err = await res.json().catch(() => ({}));
-            showError(err.message || (res.status === 401 ? 'Invalid email or password.' : 'Authentication failed.'));
+            showError(err.message || (res.status === 429 ? 'Too many requests. Try again later.' : res.status === 401 ? 'Invalid email or password.' : 'Authentication failed.'));
             return;
           }
-          window.location.href = '/';
+          if (mode === 'verify' || mode === 'forgot' || mode === 'reset') {
+            notice((await res.json()).message);
+            if (mode === 'reset') {
+              document.getElementById('passwordGroup').classList.add('hidden');
+              confirmPasswordGroup.classList.add('hidden');
+              submitBtn.classList.add('hidden');
+              history.replaceState(null, '', '/login.html');
+            } else {
+              submitBtn.textContent = mode === 'verify' ? 'Resend verification email' : 'Resend reset link';
+            }
+            return;
+          }
+          window.location.replace('/');
+        } catch {
+          showError('Could not reach the server. Please try again.');
         } finally {
           submitBtn.disabled = false;
         }

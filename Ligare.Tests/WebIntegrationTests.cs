@@ -713,6 +713,7 @@ public sealed partial class WebIntegrationTests(ITestOutputHelper output)
                     ["Logging:LogLevel:Default"] = "Warning",
                     ["Deployment:Mode"] = deploymentMode,
                     ["Auth:RegistrationMode"] = registrationMode,
+                    ["Email:Enabled"] = "false",
                     ["Auth:EnableLocalLogin"] = "true",
                     ["Auth:Google:Enabled"] = "false",
                     ["Auth:Google:ClientId"] = "",

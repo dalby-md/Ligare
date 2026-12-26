@@ -2775,6 +2775,12 @@ body.is-resizing-editor * {
   gap: 3px;
 }
 
+#system-mail.mail-warning {
+  border-inline-start: 4px solid #d99022;
+}
+
+#system-mail-result:empty { display: none; }
+
 .preference-row-copy strong {
   color: #20262d;
   font-size: 0.82rem;
@@ -2983,6 +2989,8 @@ body.is-resizing-editor * {
   font-size: 0.78rem;
 }
 
+#system-mail[hidden],
+#system-test-mail[hidden],
 .preferences-page .preference-action-row[hidden] {
   display: none;
 }

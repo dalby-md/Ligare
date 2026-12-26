@@ -398,6 +398,7 @@ public sealed class DemoModeTests(ITestOutputHelper output)
                     ["Logging:LogLevel:Default"] = "Warning",
                     ["Deployment:Mode"] = "MultiUser",
                     ["Auth:RegistrationMode"] = "Open",
+                    ["Email:Enabled"] = "false",
                     ["Auth:EnableLocalLogin"] = "true",
                     ["Auth:Google:Enabled"] = "false",
                     ["Auth:Google:ClientId"] = "",

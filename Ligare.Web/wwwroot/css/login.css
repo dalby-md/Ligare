@@ -357,3 +357,14 @@ h2 {
 
 .account-help-page .help-document h2 { margin-top: 1.5em; }
 .account-help-page .help-document table { width: 100%; table-layout: fixed; }
+
+.mail-action {
+  background: transparent;
+  border: 0;
+  color: var(--accent-teal);
+  text-align: center;
+  font-size: .9rem;
+  cursor: pointer;
+  text-decoration: underline;
+}
+#emailWarning { margin: 0; padding: 10px 12px; }

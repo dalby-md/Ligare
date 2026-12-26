@@ -198,6 +198,7 @@ public static class WorkspaceAndTokenEndpoints
 
         wsGroup.MapPost("/{workspaceId:guid}/invites", async (
             Guid workspaceId,
+            AccountMail mail,
             CreateInviteRequest request,
             AppDbContext db,
             SystemSettingsService systemSettings,
@@ -233,7 +234,7 @@ public static class WorkspaceAndTokenEndpoints
                     request.DisplayName,
                     request.ExpiresInDays ?? 7,
                     ct);
-                return Results.Ok(invite);
+                return await mail.InvitationAsync(invite, settings.EnableLocalLogin, ct);
             }
             catch (ValidationException ex)
             {
@@ -409,6 +410,7 @@ public static class WorkspaceAndTokenEndpoints
         static async Task<IResult> CreateAccountInviteAsync(
             HttpContext context,
             SystemSettingsService systemSettings,
+            AccountMail mail,
             CreateInviteRequest request,
             HttpCurrentUserContext currentUser,
             WorkspaceService workspaceService,
@@ -429,7 +431,7 @@ public static class WorkspaceAndTokenEndpoints
                     request.DisplayName,
                     request.ExpiresInDays ?? 7,
                     ct);
-                return Results.Ok(invite);
+                return await mail.InvitationAsync(invite, settings.EnableLocalLogin, ct);
             }
             catch (ValidationException ex)
             {

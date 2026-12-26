@@ -12,17 +12,25 @@ Your account and workspaces stay on the server where you created them. Ligare do
 
 **Already have an account?** Choose **Sign in** or use your usual provider. Switching registration to invitation only does not block existing accounts.
 
-**New to Ligare?** Use a sign-in method shown on your server. For a local account, choose **Create account** and enter your display name, email and password. Check the sign-in page to see which methods require an invitation. Local accounts and Google or Microsoft accounts can have different rules. If your method requires an invitation, open the link first.
+**New to Ligare?** Use a sign-in method shown on your server. For a local account, choose **Create account**. If prompted, enter your email and choose **Send verification email**. Open the link within one hour to choose your display name and password. Check the sign-in page to see which methods require an invitation. Local accounts and Google or Microsoft accounts can have different rules. If your method requires an invitation, open the link first.
 
 ## Accept an invitation
 
 The link contains an encrypted code with your email address and any suggested name. Keep the link private.
 
-- **New local account** — Open the link, enter your password twice and choose **Set password and join**.
+- **New local account** — Open the link, verify your address if prompted, enter your password twice and choose **Set password and join**.
 - **Existing local account** — Open the link, choose **Sign in** and enter your current password. Your existing display name stays the same.
 - **Google or Microsoft** — Choose the account with the invited email address.
 
 A workspace invitation opens the shared workspace. An account-only invitation gives you a personal workspace.
+
+## Verify your email or reset a password
+
+An invitation emailed directly by Ligare verifies your address when you use it. If someone shared a copied link or code instead, choose **Send verification email** when prompted. Open the email within one hour to set your password. If necessary, choose **Resend verification email**.
+
+**Forgot your password?** Open local **Sign in**, choose **Forgot password?**, enter your email and choose **Send reset link**. Open the link within one hour, enter your new password twice and sign in again. The link works once. For an external account, use your provider’s recovery service.
+
+If mail does not arrive, check your spam folder and the address, then retry or contact your administrator. When email is turned off, you can still register under the local account rules and use private invitation links. Verification and password recovery are unavailable.
 
 ## Change your display name
 
@@ -40,7 +48,7 @@ For an invited local account, Ligare starts with the name on the invitation or y
 
 Select a workspace and choose **Invite**. If you have directory access, choose **Existing user** to search registered users by name or email. Select a person and role, then choose **Add to workspace**. They can select the workspace after refreshing Ligare. No link or password is needed. People who already belong to this workspace are excluded.
 
-To share a private invitation link instead, choose **New user** or **Invite by email** when shown. Without directory access the link form opens directly. Enter the exact email address. For a new user you can suggest a display name. Choose a role and **Create invite link**. Share the link privately. Ligare sends no email. The link works once and expires after seven days by default.
+To share a private invitation link instead, choose **New user** or **Invite by email** when shown. Without directory access the link form opens directly. Enter the exact email address. For a new user you can suggest a display name. Choose a role, then **Send invitation** if available. Otherwise choose **Create invite link** and share the link privately. You can also copy a link if delivery fails. Invitations work once and expire after seven days by default.
 
 To invite someone without sharing a workspace, choose **Invite to Ligare** in your account menu. This option appears when you can invite new users.
 

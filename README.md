@@ -55,7 +55,7 @@ External providers in `Ligare.Web/appsettings.json` use boolean `"Enabled": true
 - **[docs/google-auth.md](docs/google-auth.md)** — Full Google OAuth setup (consent screen, subdomains, publishing status, `/signin-google`, reverse proxy headers, troubleshooting).
 - **[docs/entra-auth.md](docs/entra-auth.md)** — Full Microsoft Entra ID (OIDC) setup (app registration, Secret Value vs. Secret ID, `/signin-oidc`, `AutoProvisionTenantUsers`, troubleshooting).
 
-Ligare does not send email; workspace invitations use copyable links. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for SQLite, SQL Server, PostgreSQL, Demo Mode, Docker, and IIS setup.
+Optional [SMTP delivery](docs/mails.md) verifies local registrations, sends invitations and supports password resets. With email off, use copyable invitation links. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for SQLite, SQL Server, PostgreSQL, Demo Mode, Docker, and IIS setup.
 
 ---
 

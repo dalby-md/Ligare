@@ -6,7 +6,7 @@
 
 **Have an invitation or a local account?** Choose **Sign in locally or accept an invitation** below Google. Microsoft Entra ID is unavailable in the demo.
 
-- **New local account** — Open your invitation link. **Accept invitation** opens automatically. Enter your password twice and choose **Set password and join**. If you have a code instead, choose **Accept invitation** and paste the code.
+- **New local account** — Open your invitation link. **Accept invitation** opens automatically. Verify your email if prompted, then enter your password twice and choose **Set password and join**. If you have a code instead, choose **Accept invitation** and paste the code.
 - **Returning local account** — Choose **Sign in** and enter your email and password. You only need the invitation when creating the account or joining a new workspace.
 
 ## What changes on a regular installation?
@@ -32,6 +32,14 @@ The same rules apply to Google and local accounts.
 
 Open the workspace invitation. Use the invited email address with Google, choose **Sign in** and enter your current local password or create one using the invitation. The link opens the workspace with the role the owner selected. An account-only invitation gives you your own workspace. It does not grant access to a shared workspace.
 
+## Verify your email or reset a password
+
+An invitation emailed directly by Ligare verifies your address when you use it. If someone shared a copied link or code instead, choose **Send verification email** when prompted. Open the email within one hour to set your password. If necessary, choose **Resend verification email**.
+
+**Forgot your password?** Open local **Sign in**, choose **Forgot password?**, enter your email and choose **Send reset link**. Open the link within one hour, enter your new password twice and sign in again. The link works once. For an external account, use your provider’s recovery service.
+
+If mail does not arrive, check your spam folder and the address, then retry or contact your administrator. When email is turned off, you can still register under the local account rules and use private invitation links. Verification and password recovery are unavailable.
+
 ## Change your display name
 
 Select your name or email in the top bar and choose **Profile**. Edit **Display name** and choose **Save name**. People in all your workspaces will see the new name. Your sign-in email and workspace names stay the same.
@@ -48,7 +56,7 @@ For an invited local account, Ligare starts with the name on the invitation or y
 
 Select a workspace and choose **Invite**. If you have directory access, choose **Existing user** to search registered users by name or email. Select a person and role, then choose **Add to workspace**. They can select the workspace after refreshing Ligare. No link or password is needed. People who already belong to this workspace are excluded.
 
-To share a private invitation link instead, choose **New user** or **Invite by email** when shown. Without directory access the link form opens directly. Enter the exact email address. For a new user you can suggest a display name. Choose a role and **Create invite link**. Share the link privately. Ligare sends no email. The link works once and expires after seven days by default.
+To share a private invitation link instead, choose **New user** or **Invite by email** when shown. Without directory access the link form opens directly. Enter the exact email address. For a new user you can suggest a display name. Choose a role, then **Send invitation** if available. Otherwise choose **Create invite link** and share the link privately. You can also copy a link if delivery fails. Invitations work once and expire after seven days by default.
 
 By default, you can invite five people in total across all your workspaces. The invitation dialog shows your server's limit. Direct additions and links share the same limit. Each email address counts once. Unused links stop counting when they expire. Accepted invitations still count.
 

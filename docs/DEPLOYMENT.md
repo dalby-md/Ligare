@@ -84,7 +84,7 @@ Both **Google OAuth** and **Microsoft Entra ID** are configured with boolean `"E
 
 ## Registration and invitations
 
-Invitation codes encrypt the invitation ID, email address and optional suggested display name. Preserve the [ASP.NET Core Data Protection keys](https://learn.microsoft.com/en-us/aspnet/core/security/data-protection/configuration/default-settings?view=aspnetcore-10.0) and application identity across deployments. If the keys are lost, reissue outstanding links. Treat links as private because anyone holding a valid link for a new local account can set its password. Invited local users can edit their name in Profile after signup. Google and Entra sign-in update the saved name until the user saves a custom name in Profile.
+Invitation codes encrypt the invitation ID, email address and optional suggested display name. Preserve the [ASP.NET Core Data Protection keys](https://learn.microsoft.com/en-us/aspnet/core/security/data-protection/configuration/default-settings?view=aspnetcore-10.0) and application identity across deployments. If the keys are lost, reissue outstanding links. Treat links as private. With email disabled, anyone holding a valid invitation for a new local account can set its password. Invited local users can edit their name in Profile after signup. Google and Entra sign-in update the saved name until the user saves a custom name in Profile.
 
 **Demo mode is open to every Google account.** When `Demo__UserRetentionDays` is positive, the local policy is locked to **Invited users only** and the external policy to **Anyone**. Bootstrap the first administrator through Google. Local registration requires a matching, unused and unexpired invitation. Returning local users sign in with their passwords. Microsoft Entra ID remains disabled. New-user invitations default to **System admins only** in the demo unless an administrator has saved another choice. Demo mode overrides SingleUser and Personal registration restrictions. Turning it off restores the saved settings.
 
@@ -96,7 +96,9 @@ Choose **Invited users only** on both rows to require an invitation for all new 
 
 ## Email
 
-Ligare does **not** currently send email (there is no SMTP/MailKit integration). Workspace invitations are shared as copyable links generated in the **Invite** dialog. See [mails.md](mails.md) for the planned design, hosting notes, DNS requirements, and related issues.
+Account email is optional. With `Email__Enabled=false` (default), users can register immediately under the local registration policy and share invitation links manually. Password recovery is unavailable. Use this mode only where unverified addresses are acceptable.
+
+To enable verification, invitations and password recovery, follow [Account email](mails.md). Set the public HTTPS origin explicitly, restart Ligare and use **Settings → System admin → Send test email**. Email delivery requires local sign-in to be enabled. Existing accounts keep their access. Incomplete configuration or a failed delivery never switches verification off.
 
 ## Configuration Reference
 

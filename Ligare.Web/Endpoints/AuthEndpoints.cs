@@ -11,7 +11,7 @@ using Ligare.Core.Services;
 
 namespace Ligare.Web.Endpoints;
 
-public static class AuthEndpoints
+public static partial class AuthEndpoints
 {
     public const string EntraIdScheme = "EntraId";
     public const string GoogleScheme = "Google";
@@ -19,6 +19,7 @@ public static class AuthEndpoints
     public static void MapAuthEndpoints(this WebApplication app)
     {
         var group = app.MapGroup("/api/auth");
+        MapMailEndpoints(group);
 
         group.MapGet("/config", async (
             AppDbContext dbContext,
@@ -26,12 +27,13 @@ public static class AuthEndpoints
             IOptions<DatabaseOptions> database,
             IOptions<DemoOptions> demo,
             SystemSettingsService systemSettings,
+            AccountMail mail,
             CancellationToken ct) =>
         {
             var hasAnyUsers = await dbContext.Users.AnyAsync(ct);
             var settings = await systemSettings.GetAsync(ct);
 
-            return Results.Ok(ToConfigResponse(deployment.Value, database.Value, demo.Value, hasAnyUsers, settings));
+            return Results.Ok(ToConfigResponse(deployment.Value, database.Value, demo.Value, hasAnyUsers, settings, mail.Status));
         }).AllowAnonymous();
 
         group.MapPut("/profile", async (
@@ -67,6 +69,7 @@ public static class AuthEndpoints
             UpdateSystemSettingsRequest request,
             ICurrentUserContext currentUser,
             SystemSettingsService systemSettings,
+            AccountMail mail,
             CancellationToken ct) =>
         {
             if (!currentUser.IsAuthenticated || currentUser.UserId is not Guid userId)
@@ -84,6 +87,7 @@ public static class AuthEndpoints
                 var updated = await systemSettings.UpdateAsync(userId, request, ct);
                 return Results.Ok(new
                 {
+                    emailStatus = mail.Status,
                     updated.RegistrationMode,
                     updated.LocalRegistrationMode,
                     updated.ExternalRegistrationMode,
@@ -120,6 +124,7 @@ public static class AuthEndpoints
             IOptions<DeploymentOptions> deployment,
             IOptions<DemoOptions> demo,
             DemoRetentionService demoRetention,
+            AccountMail mail,
             CancellationToken ct) =>
         {
             if (demo.Value.IsEnabled)
@@ -159,6 +164,7 @@ public static class AuthEndpoints
             return Results.Ok(new
             {
                 authenticated = true,
+                emailStatus = settings.EnableLocalLogin ? mail.Status : null,
                 canBrowseUsers = !currentUser.IsApiTokenAuth && settings.CanBrowseUsers(currentUser.IsSystemAdmin, currentUser.WorkspaceRole),
                 canInviteUsers = settings.RegistrationMode != RegistrationModes.SingleUser
                     && (currentUser.IsSystemAdmin || !settings.AdminInvitesOnly),
@@ -226,6 +232,7 @@ public static class AuthEndpoints
             IOptions<DemoOptions> demo,
             DemoRetentionService demoRetention,
             SystemSettingsService systemSettings,
+            AccountMail mail,
             CancellationToken ct) =>
         {
             if (demo.Value.IsEnabled)
@@ -240,6 +247,13 @@ public static class AuthEndpoints
             }
 
             var email = request.Email?.Trim().ToLowerInvariant() ?? string.Empty;
+            var proof = mail.ReadProof(request.VerificationToken);
+            if (mail.Enabled || request.VerificationToken is not null)
+            {
+                if (proof is null || (email.Length > 0 && !string.Equals(email, proof.Email, StringComparison.OrdinalIgnoreCase)))
+                    return Results.BadRequest(new { message = "Verify your email first. Request another link if it expired." });
+                email = proof.Email;
+            }
             var displayName = string.IsNullOrWhiteSpace(request.DisplayName) ? null : request.DisplayName.Trim();
             if (displayName is not null && (displayName.Length > 200 || displayName.Any(char.IsControl)))
                 return Results.BadRequest(new { message = "Enter a display name of at most 200 characters." });
@@ -262,6 +276,9 @@ public static class AuthEndpoints
                 return Results.Json(new { error = "InviteRequired", message = "Use a valid invitation link for this email address." },
                     statusCode: StatusCodes.Status403Forbidden);
 
+            if (proof is not null && proof.InvitationId != validInvite?.Invitation.Id)
+                return Results.BadRequest(new { message = "Use the verification link for this invitation." });
+
             if (validInvite is not null)
             {
                 email = validInvite.Invitation.Email;
@@ -273,7 +290,7 @@ public static class AuthEndpoints
                 Id = Guid.NewGuid(),
                 UserName = email,
                 Email = email,
-                EmailConfirmed = true,
+                EmailConfirmed = proof is not null,
                 DisplayName = displayName ?? email,
                 IsSystemAdmin = !hasAnyUsers,
                 CreatedUtc = DateTime.UtcNow,
@@ -567,8 +584,9 @@ public static class AuthEndpoints
         DatabaseOptions database,
         DemoOptions demo,
         bool hasAnyUsers,
-        SystemSettingsSnapshot settings) => new
+        SystemSettingsSnapshot settings, string emailStatus) => new
     {
+        emailStatus,
         deploymentMode = deployment.Mode,
         isPersonalMode = deployment.IsPersonalMode,
         databaseProvider = database.NormalizedProvider,
@@ -596,6 +614,6 @@ public static class AuthEndpoints
 
 public sealed record UpdateProfileRequest(string? DisplayName);
 public sealed record InviteNameRequest(string InviteToken);
-public sealed record RegisterRequest(string? Email, string Password, string? DisplayName, string? InviteToken);
+public sealed record RegisterRequest(string? Email, string Password, string? DisplayName, string? InviteToken, string? VerificationToken = null);
 public sealed record LoginRequest(string? Email, string Password, string? InviteToken = null);
 public sealed record DemoAcknowledgeRequest(string? Confirmation);
