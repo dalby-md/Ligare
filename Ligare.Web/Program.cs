@@ -29,6 +29,7 @@ builder.Services.Configure<DeploymentOptions>(builder.Configuration.GetSection(D
 builder.Services.Configure<DatabaseOptions>(builder.Configuration.GetSection(DatabaseOptions.SectionName));
 builder.Services.Configure<AttachmentOptions>(builder.Configuration.GetSection(AttachmentOptions.SectionName));
 builder.Services.Configure<AuthOptions>(builder.Configuration.GetSection(AuthOptions.SectionName));
+builder.Services.Configure<DemoOptions>(builder.Configuration.GetSection(DemoOptions.SectionName));
 
 var authOptions = builder.Configuration.GetSection(AuthOptions.SectionName).Get<AuthOptions>() ?? new AuthOptions();
 
@@ -201,6 +202,7 @@ builder.Services.AddSingleton<IAttachmentStorage, ConfigurableAttachmentStorage>
 builder.Services.AddScoped<IAppPreferencePathProvider, WebPreferencePathProvider>();
 builder.Services.AddScoped<AppPreferenceService>();
 builder.Services.AddScoped<SystemSettingsService>();
+builder.Services.AddScoped<DemoRetentionService>();
 builder.Services.AddScoped<LookupSeedService>();
 builder.Services.AddScoped<WorkspaceService>();
 builder.Services.AddScoped<ApiTokenService>();
@@ -259,6 +261,12 @@ await using (var scope = app.Services.CreateAsyncScope())
 
     await scope.ServiceProvider.GetRequiredService<LookupSeedService>().SeedAsync();
     await scope.ServiceProvider.GetRequiredService<WorkspaceService>().EnsureDefaultListsForAllWorkspacesAsync();
+
+    var demo = scope.ServiceProvider.GetRequiredService<Microsoft.Extensions.Options.IOptions<DemoOptions>>().Value;
+    if (demo.IsEnabled)
+    {
+        await scope.ServiceProvider.GetRequiredService<DemoRetentionService>().RunSweepAsync(force: true);
+    }
 }
 
 app.UseForwardedHeaders();

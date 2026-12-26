@@ -122,3 +122,12 @@ public sealed class EntraIdAuthOptions
 
     public bool IsConfigured => Enabled && HasCredentials;
 }
+
+public sealed class DemoOptions
+{
+    public const string SectionName = "Demo";
+
+    public int UserRetentionDays { get; set; }
+
+    public bool IsEnabled => UserRetentionDays > 0;
+}

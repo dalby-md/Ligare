@@ -28,6 +28,7 @@
     </header>
 
     <div id="loginBanner" class="login-banner hidden" role="status"></div>
+    <div id="demoNotice" class="demo-notice hidden" role="status"></div>
 
     <div class="auth-primary web-shell-modal-body">
       <h2 id="subtitle" class="hidden">Sign in to your workspace</h2>
@@ -157,6 +158,7 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
         invite_required: 'This server is invite-only. Please use an invitation link or ask an admin to invite your email.',
         registration_closed: 'New account registration is disabled on this server.',
         external_failed: 'External sign-in was cancelled or failed.',
+        demo_google_only: 'Demo mode only allows signing in with Google.',
         provider_disabled: 'That sign-in provider is currently disabled on this server.',
         missing_claims: 'Your identity provider did not return an email address.'
       };
@@ -225,11 +227,25 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
         loginBanner.classList.add('hidden');
       }
 
+      const isDemoMode = !!config.demoMode;
+      const demoNotice = document.getElementById('demoNotice');
+      if (isDemoMode) {
+        const days = Number(config.demoRetentionDays) || 0;
+        const dayLabel = days === 1 ? '1 day' : `${days} days`;
+        demoNotice.textContent = `Demo mode: Sign in with Google only. Accounts and the workspaces they own are permanently deleted ${dayLabel} after creation. Local accounts and Microsoft Entra ID are shown below for preview and are available in full deployments.`;
+        demoNotice.classList.remove('hidden');
+      } else {
+        demoNotice.textContent = '';
+        demoNotice.classList.add('hidden');
+      }
+
       const firstRun = !config.hasAnyUsers;
+      const showLocalControls = config.enableLocalLogin || isDemoMode;
       const canSwitch = config.enableLocalLogin && !firstRun && (Boolean(urlInvite) || config.registrationMode !== 'SingleUser');
-      modeTabs.classList.toggle('hidden', !canSwitch);
-      subtitle.classList.toggle('hidden', canSwitch);
-      authForm.classList.toggle('hidden', !config.enableLocalLogin);
+      const showModeTabs = canSwitch || isDemoMode;
+      modeTabs.classList.toggle('hidden', !showModeTabs);
+      subtitle.classList.toggle('hidden', showModeTabs);
+      authForm.classList.toggle('hidden', !showLocalControls);
 
       if (firstRun) {
         document.title = 'First-run setup — Ligare';
@@ -239,6 +255,15 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
         infoBox.textContent = 'You’ve been invited to join a workspace.';
       }
       setMode(firstRun || (urlInvite && config.enableLocalLogin) ? 'register' : 'login');
+      if (isDemoMode && !config.enableLocalLogin) {
+        authForm.classList.add('demo-disabled');
+        authForm.setAttribute('title', 'Disabled in demo mode — Google sign-in only');
+        authForm.querySelectorAll('input, button').forEach((el) => { el.disabled = true; });
+        modeTabs.classList.add('demo-disabled');
+        modeTabs.setAttribute('title', 'Disabled in demo mode — Google sign-in only');
+        modeTabs.querySelectorAll('button').forEach((el) => { el.disabled = true; });
+        infoBox.textContent = 'Local accounts are disabled in demo mode — please use Google sign-in.';
+      }
       if (urlError && errorMap[urlError]) showError(errorMap[urlError]);
 
       const ssoSection = document.getElementById('ssoSection');
@@ -251,20 +276,25 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
 
       const showExternalInfo = config.showExternalAuthInfo !== false;
       const showGoogleInfo = !config.googleEnabled && (showExternalInfo || config.googleMissingCredentials);
-      const showEntraInfo = !config.entraIdEnabled && (showExternalInfo || config.entraIdMissingCredentials);
+      const showEntraInfo = !config.entraIdEnabled && !isDemoMode && (showExternalInfo || config.entraIdMissingCredentials);
       const showDbInfo = showExternalInfo;
-      const hasProvider = config.googleEnabled || config.entraIdEnabled;
+      const showEntraButton = config.entraIdEnabled || isDemoMode;
+      const hasProvider = config.googleEnabled || showEntraButton;
       const hasGuides = showGoogleInfo || showEntraInfo || showDbInfo;
 
       if (hasProvider || hasGuides) {
         ssoSection.classList.remove('hidden');
-        ssoDivider.classList.toggle('hidden', !hasProvider || !config.enableLocalLogin);
+        ssoDivider.classList.toggle('hidden', !hasProvider || !showLocalControls);
         document.getElementById('setupHeading').classList.toggle('hidden', !hasGuides);
-        if (config.enableLocalLogin) {
+        if (showLocalControls) {
           authCard.classList.add('split');
         }
       }
-      if (!config.enableLocalLogin && !hasProvider) showError('No sign-in method is configured. Contact your administrator.');
+      if (!config.enableLocalLogin && !config.googleEnabled && !config.entraIdEnabled) {
+        showError(isDemoMode
+          ? 'Demo mode requires Google sign-in, which is not configured on this server.'
+          : 'No sign-in method is configured. Contact your administrator.');
+      }
 
       if (config.googleEnabled) {
         googleBtn.classList.remove('hidden');
@@ -290,6 +320,12 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
           const tok = encodeURIComponent(inviteInput.value.trim());
           window.location.href = `/api/auth/external/entraid${tok ? `?inviteToken=${tok}` : ''}`;
         });
+      } else if (isDemoMode) {
+        entraBtn.classList.remove('hidden');
+        entraBtn.disabled = true;
+        entraBtn.classList.add('demo-disabled');
+        entraBtn.setAttribute('title', 'Disabled in demo mode — Google sign-in only');
+        entraBtn.textContent = 'Continue with Microsoft Entra ID (disabled in demo mode)';
       } else if (showEntraInfo) {
         entraInfo.classList.remove('hidden');
         document.getElementById('entraRedirectUri').textContent = `${window.location.origin}/signin-oidc`;

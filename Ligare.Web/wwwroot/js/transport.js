@@ -9,9 +9,18 @@
     activeRole: null,
     isPersonalMode: false,
     workspaces: [],
+    demo: null,
     receiver: null,
     readyPromise: null
   };
+
+  function formatDemoUtc(isoString) {
+    if (!isoString) return '';
+    const d = new Date(isoString);
+    if (Number.isNaN(d.getTime())) return String(isoString);
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())} UTC`;
+  }
 
   async function bootstrapSession() {
     const res = await fetch('/api/auth/me', { credentials: 'same-origin' });
@@ -34,7 +43,12 @@
     state.workspaceRevision = data.workspaceRevision;
     state.activeRole = data.activeRole;
     state.workspaces = data.workspaces || [];
+    state.demo = data.demo || null;
     renderWebShellBar();
+    renderDemoWarningBar();
+    if (state.demo && state.demo.enabled && state.demo.requiresAcknowledgement) {
+      showDemoAcknowledgementModal();
+    }
     return true;
   }
 
@@ -182,6 +196,186 @@
     bar.appendChild(left);
     bar.appendChild(right);
     document.body.insertBefore(bar, document.body.firstChild);
+  }
+
+  function renderDemoWarningBar() {
+    const existing = document.getElementById('okf-demo-warning-bar');
+    if (existing) existing.remove();
+
+    const demo = state.demo;
+    if (!demo || !demo.enabled) return;
+    if (!demo.userExpiresUtc && !demo.activeWorkspaceExpiresUtc) return;
+
+    const userDate = formatDemoUtc(demo.userExpiresUtc);
+    const wsDate = formatDemoUtc(demo.activeWorkspaceExpiresUtc);
+    let message = '';
+
+    if (!demo.isExempt) {
+      if (!demo.activeWorkspaceExpiresUtc) {
+        message = `Demo warning: Your account will be permanently deleted on ${userDate}. This workspace is owned by a System Admin and does not expire.`;
+      } else if (demo.activeWorkspaceExpiresUtc === demo.userExpiresUtc) {
+        message = `Demo warning: Your account and this workspace will be permanently deleted on ${userDate}.`;
+      } else {
+        message = `Demo warning: Your account will be permanently deleted on ${userDate} · This workspace will be permanently deleted on ${wsDate} (follows owner).`;
+      }
+    } else if (demo.activeWorkspaceExpiresUtc) {
+      message = `Demo warning: This workspace will be permanently deleted on ${wsDate} (follows owner). Your System Admin account is exempt.`;
+    }
+
+    if (!message) return;
+
+    const warnBar = document.createElement('div');
+    warnBar.id = 'okf-demo-warning-bar';
+    warnBar.classList.add('is-blinking');
+    warnBar.setAttribute('role', 'alert');
+    warnBar.textContent = message;
+    window.setTimeout(function () {
+      warnBar.classList.remove('is-blinking');
+    }, 5000);
+
+    const shellBar = document.getElementById('okf-web-shell-bar');
+    if (shellBar && shellBar.parentNode) {
+      shellBar.parentNode.insertBefore(warnBar, shellBar.nextSibling);
+    } else {
+      document.body.insertBefore(warnBar, document.body.firstChild);
+    }
+  }
+
+  function showDemoAcknowledgementModal() {
+    return new Promise(function (resolve) {
+      const demo = state.demo;
+      const overlay = document.createElement('div');
+      overlay.id = 'demo-ack-overlay';
+      overlay.className = 'modal-overlay';
+
+      const dialog = document.createElement('section');
+      dialog.className = 'web-shell-modal demo-ack-modal';
+      dialog.setAttribute('role', 'alertdialog');
+      dialog.setAttribute('aria-modal', 'true');
+      dialog.setAttribute('aria-labelledby', 'demo-ack-title');
+
+      const header = document.createElement('header');
+      header.className = 'web-shell-modal-header';
+      const title = document.createElement('h2');
+      title.id = 'demo-ack-title';
+      title.textContent = 'Demo instance — automatic deletion warning';
+      header.appendChild(title);
+
+      const form = document.createElement('form');
+      form.noValidate = true;
+
+      const body = document.createElement('div');
+      body.className = 'web-shell-modal-body';
+
+      const warning = document.createElement('div');
+      warning.className = 'demo-ack-warning';
+      const days = Number(demo.retentionDays) || 0;
+      const dayLabel = days === 1 ? '1 day' : `${days} days`;
+      const p1 = document.createElement('p');
+      p1.textContent = `This is a personal demo instance. Non-admin accounts and every workspace they own are permanently deleted ${dayLabel} after creation. This cannot be undone.`;
+      const p2 = document.createElement('p');
+      p2.style.marginTop = '8px';
+      const userDate = formatDemoUtc(demo.userExpiresUtc);
+      if (demo.activeWorkspaceExpiresUtc && demo.activeWorkspaceExpiresUtc !== demo.userExpiresUtc) {
+        p2.textContent = `Your account deletion date: ${userDate}. Active workspace deletion date (follows owner): ${formatDemoUtc(demo.activeWorkspaceExpiresUtc)}.`;
+      } else if (demo.activeWorkspaceExpiresUtc) {
+        p2.textContent = `Your account and personal workspace deletion date: ${userDate}.`;
+      } else {
+        p2.textContent = `Your account deletion date: ${userDate}.`;
+      }
+      warning.append(p1, p2);
+
+      const instruction = document.createElement('p');
+      instruction.className = 'web-shell-modal-desc';
+      instruction.textContent = 'Type UNDERSTOOD below to acknowledge and continue.';
+
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.autocomplete = 'off';
+      input.placeholder = 'Type UNDERSTOOD';
+
+      const errorEl = document.createElement('p');
+      errorEl.className = 'web-shell-modal-error';
+      errorEl.setAttribute('role', 'alert');
+      errorEl.hidden = true;
+
+      body.append(warning, instruction, makeField('demo-ack-input', 'Confirmation', input), errorEl);
+
+      const actions = document.createElement('footer');
+      actions.className = 'web-shell-modal-actions';
+
+      const signOutBtn = document.createElement('button');
+      signOutBtn.type = 'button';
+      signOutBtn.className = 'web-shell-btn-secondary';
+      signOutBtn.textContent = 'Sign out';
+      signOutBtn.addEventListener('click', async function () {
+        await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
+        window.location.href = '/login.html';
+      });
+
+      const continueBtn = document.createElement('button');
+      continueBtn.type = 'submit';
+      continueBtn.className = 'web-shell-btn-primary';
+      continueBtn.textContent = 'Continue';
+      continueBtn.disabled = true;
+
+      input.addEventListener('input', function () {
+        continueBtn.disabled = input.value.trim() !== 'UNDERSTOOD';
+        errorEl.hidden = true;
+      });
+
+      actions.append(signOutBtn, continueBtn);
+      form.append(body, actions);
+      dialog.append(header, form);
+      overlay.appendChild(dialog);
+
+      // Block Escape and backdrop clicks; user must type UNDERSTOOD or Sign out.
+      function onKeyDown(e) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      }
+      document.addEventListener('keydown', onKeyDown, true);
+
+      form.addEventListener('submit', async function (e) {
+        e.preventDefault();
+        if (input.value.trim() !== 'UNDERSTOOD') {
+          errorEl.textContent = 'Please type UNDERSTOOD to continue.';
+          errorEl.hidden = false;
+          return;
+        }
+        continueBtn.disabled = true;
+        try {
+          const headers = { 'Content-Type': 'application/json' };
+          if (state.csrfToken) headers['X-CSRF-TOKEN'] = state.csrfToken;
+          const res = await fetch('/api/auth/demo-acknowledge', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers,
+            body: JSON.stringify({ confirmation: 'UNDERSTOOD' })
+          });
+          const data = await res.json().catch(function () { return {}; });
+          if (!res.ok) {
+            errorEl.textContent = data.message || 'Could not record acknowledgement.';
+            errorEl.hidden = false;
+            continueBtn.disabled = false;
+            return;
+          }
+          if (state.demo) state.demo.requiresAcknowledgement = false;
+          document.removeEventListener('keydown', onKeyDown, true);
+          overlay.remove();
+          resolve();
+        } catch {
+          errorEl.textContent = 'Network error. Please try again.';
+          errorEl.hidden = false;
+          continueBtn.disabled = false;
+        }
+      });
+
+      document.body.appendChild(overlay);
+      setTimeout(function () { input.focus(); }, 0);
+    });
   }
 
   function ensureWebModal() {

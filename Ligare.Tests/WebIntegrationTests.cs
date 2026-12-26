@@ -658,7 +658,7 @@ public sealed partial class WebIntegrationTests(ITestOutputHelper output)
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
-            builder.UseEnvironment("Development");
+            builder.UseEnvironment("Testing");
             builder.ConfigureLogging(logging =>
             {
                 logging.ClearProviders();
@@ -677,6 +677,14 @@ public sealed partial class WebIntegrationTests(ITestOutputHelper output)
                     ["Deployment:Mode"] = deploymentMode,
                     ["Auth:RegistrationMode"] = registrationMode,
                     ["Auth:EnableLocalLogin"] = "true",
+                    ["Auth:Google:Enabled"] = "false",
+                    ["Auth:Google:ClientId"] = "",
+                    ["Auth:Google:ClientSecret"] = "",
+                    ["Auth:EntraId:Enabled"] = "false",
+                    ["Auth:EntraId:TenantId"] = "",
+                    ["Auth:EntraId:ClientId"] = "",
+                    ["Auth:EntraId:ClientSecret"] = "",
+                    ["Demo:UserRetentionDays"] = "0",
                     ["Database:Provider"] = Store.Provider,
                     ["Database:ConnectionString"] = Store.ConnectionString,
                     ["Database:AutoMigrateOnStartup"] = "true"

@@ -4704,6 +4704,82 @@ body.is-resizing-editor * {
   gap: 8px;
 }
 
+#okf-demo-warning-bar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  padding: 7px 14px;
+  border-bottom: 1px solid #b91c1c;
+  background: #fef2f2;
+  color: #7f1d1d;
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: center;
+}
+
+html.theme-dark #okf-demo-warning-bar {
+  border-bottom-color: #ef4444;
+  background: #450a0a;
+  color: #fee2e2;
+}
+
+@keyframes demo-warning-blink {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+
+#okf-demo-warning-bar.is-blinking {
+  animation: demo-warning-blink 0.7s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #okf-demo-warning-bar.is-blinking {
+    animation: none;
+  }
+}
+
+#demo-ack-overlay {
+  z-index: 1000;
+  background: rgb(15 23 42 / 72%);
+}
+
+.demo-ack-modal {
+  border: 2px solid #dc2626;
+}
+
+.demo-ack-modal .web-shell-modal-header {
+  border-bottom-color: #fca5a5;
+  background: #fef2f2;
+  color: #7f1d1d;
+}
+
+html.theme-dark .demo-ack-modal .web-shell-modal-header {
+  border-bottom-color: #b91c1c;
+  background: #450a0a;
+  color: #fee2e2;
+}
+
+.demo-ack-warning {
+  padding: 10px 12px;
+  border-left: 4px solid #dc2626;
+  border-radius: 6px;
+  background: #fef2f2;
+  color: #7f1d1d;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+html.theme-dark .demo-ack-warning {
+  background: #450a0a;
+  color: #fee2e2;
+}
+
 .app-action-divider {
   width: 1px;
   height: 30px;

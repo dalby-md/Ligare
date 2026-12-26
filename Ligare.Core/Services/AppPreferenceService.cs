@@ -959,6 +959,8 @@ public sealed class AppPreferenceService(
 public interface IAppPreferencePathProvider
 {
     string GetPreferencesPath();
+
+    void DeletePreferencesFileForUser(Guid userId) { }
 }
 
 public sealed record EditorPreferenceDto(string BodyFormatCode, string MarkdownEditType, int EditorHeight);

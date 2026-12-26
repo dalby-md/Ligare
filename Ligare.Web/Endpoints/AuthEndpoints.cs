@@ -25,6 +25,7 @@ public static class AuthEndpoints
             IOptions<DeploymentOptions> deployment,
             IOptions<DatabaseOptions> database,
             IOptions<AuthOptions> auth,
+            IOptions<DemoOptions> demo,
             SystemSettingsService systemSettings,
             CancellationToken ct) =>
         {
@@ -34,7 +35,7 @@ public static class AuthEndpoints
                 : auth.Value.RegistrationMode;
             var settings = await systemSettings.GetAsync(ct);
 
-            return Results.Ok(ToConfigResponse(deployment.Value, database.Value, effectiveRegMode, hasAnyUsers, settings));
+            return Results.Ok(ToConfigResponse(deployment.Value, database.Value, demo.Value, effectiveRegMode, hasAnyUsers, settings));
         }).AllowAnonymous();
 
         group.MapPut("/settings", async (
@@ -82,9 +83,17 @@ public static class AuthEndpoints
             WorkspaceService workspaceService,
             WorkspaceRevisions revisions,
             IAntiforgery antiforgery,
+            SignInManager<AppUser> signInManager,
             IOptions<DeploymentOptions> deployment,
+            IOptions<DemoOptions> demo,
+            DemoRetentionService demoRetention,
             CancellationToken ct) =>
         {
+            if (demo.Value.IsEnabled)
+            {
+                await demoRetention.RunSweepAsync(force: false, ct);
+            }
+
             var tokens = antiforgery.GetAndStoreTokens(httpContext);
             if (!currentUser.IsAuthenticated || currentUser.UserId is not Guid userId)
             {
@@ -97,7 +106,22 @@ public static class AuthEndpoints
                 });
             }
 
+            if (demo.Value.IsEnabled && await demoRetention.IsUserExpiredAsync(userId, ct))
+            {
+                await demoRetention.RunSweepAsync(force: true, ct);
+                await signInManager.SignOutAsync();
+                httpContext.Response.Cookies.Delete(WorkspaceResolutionMiddleware.WorkspaceCookieName);
+                return Results.Ok(new
+                {
+                    authenticated = false,
+                    csrfToken = tokens.RequestToken,
+                    deploymentMode = deployment.Value.Mode,
+                    isPersonalMode = deployment.Value.IsPersonalMode
+                });
+            }
+
             var workspaces = await workspaceService.GetUserWorkspacesAsync(userId, ct);
+            var demoStatus = await demoRetention.GetUserDemoStatusAsync(userId, currentUser.WorkspaceId, ct);
             return Results.Ok(new
             {
                 authenticated = true,
@@ -114,9 +138,34 @@ public static class AuthEndpoints
                 activeWorkspaceId = currentUser.WorkspaceId,
                 workspaceRevision = currentUser.WorkspaceId is Guid id ? revisions.Get(id) : (Guid?)null,
                 activeRole = currentUser.WorkspaceRole,
-                workspaces
+                workspaces,
+                demo = demoStatus
             });
         }).AllowAnonymous();
+
+        group.MapPost("/demo-acknowledge", async (
+            DemoAcknowledgeRequest request,
+            ICurrentUserContext currentUser,
+            DemoRetentionService demoRetention,
+            CancellationToken ct) =>
+        {
+            if (!currentUser.IsAuthenticated || currentUser.UserId is not Guid userId)
+            {
+                return Results.Unauthorized();
+            }
+
+            if (!string.Equals(request.Confirmation?.Trim(), "UNDERSTOOD", StringComparison.Ordinal))
+            {
+                return Results.BadRequest(new
+                {
+                    error = "ValidationFailed",
+                    message = "Please type UNDERSTOOD to continue."
+                });
+            }
+
+            await demoRetention.AcknowledgeAsync(userId, ct);
+            return Results.Ok(new { acknowledged = true });
+        }).RequireAuthorization();
 
         group.MapPost("/register", async (
             RegisterRequest request,
@@ -126,9 +175,17 @@ public static class AuthEndpoints
             WorkspaceService workspaceService,
             IOptions<DeploymentOptions> deployment,
             IOptions<AuthOptions> auth,
+            IOptions<DemoOptions> demo,
+            DemoRetentionService demoRetention,
             SystemSettingsService systemSettings,
             CancellationToken ct) =>
         {
+            if (demo.Value.IsEnabled)
+            {
+                await demoRetention.RunSweepAsync(force: false, ct);
+                return Results.BadRequest(new { error = "DemoMode", message = "Demo mode only allows signing in with Google." });
+            }
+
             if (!(await systemSettings.GetAsync(ct)).EnableLocalLogin)
             {
                 return Results.BadRequest(new { error = "LocalDisabled", message = "Local registration is disabled on this server." });
@@ -216,9 +273,17 @@ public static class AuthEndpoints
             UserManager<AppUser> userManager,
             SignInManager<AppUser> signInManager,
             WorkspaceService workspaceService,
+            IOptions<DemoOptions> demo,
+            DemoRetentionService demoRetention,
             SystemSettingsService systemSettings,
             CancellationToken ct) =>
         {
+            if (demo.Value.IsEnabled)
+            {
+                await demoRetention.RunSweepAsync(force: false, ct);
+                return Results.BadRequest(new { error = "DemoMode", message = "Demo mode only allows signing in with Google." });
+            }
+
             if (!(await systemSettings.GetAsync(ct)).EnableLocalLogin)
             {
                 return Results.BadRequest(new { error = "LocalDisabled", message = "Local password sign-in is disabled on this server." });
@@ -262,13 +327,20 @@ public static class AuthEndpoints
         group.MapGet("/external/{provider}", async (
             string provider,
             string? inviteToken,
+            IOptions<DemoOptions> demo,
             SystemSettingsService systemSettings,
             CancellationToken ct) =>
         {
+            if (demo.Value.IsEnabled && !string.Equals(provider, "google", StringComparison.OrdinalIgnoreCase))
+            {
+                return Results.BadRequest(new { error = "DemoMode", message = "Demo mode only allows signing in with Google." });
+            }
+
             var settings = await systemSettings.GetAsync(ct);
+            var googleActive = demo.Value.IsEnabled ? settings.GoogleHasCredentials : settings.GoogleEnabled;
             var scheme = provider.ToLowerInvariant() switch
             {
-                "google" when settings.GoogleEnabled => GoogleScheme,
+                "google" when googleActive => GoogleScheme,
                 "entraid" or "microsoft" when settings.EntraIdEnabled => EntraIdScheme,
                 _ => null
             };
@@ -299,6 +371,8 @@ public static class AuthEndpoints
             WorkspaceService workspaceService,
             IOptions<DeploymentOptions> deployment,
             IOptions<AuthOptions> auth,
+            IOptions<DemoOptions> demo,
+            DemoRetentionService demoRetention,
             SystemSettingsService systemSettings,
             CancellationToken ct) =>
         {
@@ -313,9 +387,20 @@ public static class AuthEndpoints
                 : authResult.Ticket?.AuthenticationScheme ?? "External";
             var inviteToken = authResult.Properties?.Items.TryGetValue("inviteToken", out var t) == true ? t : null;
 
+            if (demo.Value.IsEnabled)
+            {
+                await demoRetention.RunSweepAsync(force: false, ct);
+                if (!string.Equals(scheme, GoogleScheme, StringComparison.OrdinalIgnoreCase))
+                {
+                    await httpContext.SignOutAsync(IdentityConstants.ExternalScheme);
+                    return Results.Redirect("/login.html?error=demo_google_only");
+                }
+            }
+
             var settings = await systemSettings.GetAsync(ct);
+            var googleActive = demo.Value.IsEnabled ? settings.GoogleHasCredentials : settings.GoogleEnabled;
             var providerEnabled = string.Equals(scheme, GoogleScheme, StringComparison.OrdinalIgnoreCase)
-                ? settings.GoogleEnabled
+                ? googleActive
                 : string.Equals(scheme, EntraIdScheme, StringComparison.OrdinalIgnoreCase)
                     && settings.EntraIdEnabled;
             if (!providerEnabled)
@@ -423,6 +508,7 @@ public static class AuthEndpoints
     private static object ToConfigResponse(
         DeploymentOptions deployment,
         DatabaseOptions database,
+        DemoOptions demo,
         string effectiveRegMode,
         bool hasAnyUsers,
         SystemSettingsSnapshot settings) => new
@@ -432,13 +518,15 @@ public static class AuthEndpoints
         databaseProvider = database.NormalizedProvider,
         registrationMode = effectiveRegMode,
         hasAnyUsers,
-        enableLocalLogin = settings.EnableLocalLogin,
+        demoMode = demo.IsEnabled,
+        demoRetentionDays = demo.UserRetentionDays,
+        enableLocalLogin = demo.IsEnabled ? false : settings.EnableLocalLogin,
         showExternalAuthInfo = settings.ShowExternalAuthInfo,
         loginBanner = settings.LoginBanner,
-        googleEnabled = settings.GoogleEnabled,
+        googleEnabled = demo.IsEnabled ? settings.GoogleHasCredentials : settings.GoogleEnabled,
         googleHasCredentials = settings.GoogleHasCredentials,
-        googleMissingCredentials = settings.GoogleMissingCredentials,
-        entraIdEnabled = settings.EntraIdEnabled,
+        googleMissingCredentials = demo.IsEnabled ? !settings.GoogleHasCredentials : settings.GoogleMissingCredentials,
+        entraIdEnabled = demo.IsEnabled ? false : settings.EntraIdEnabled,
         entraIdHasCredentials = settings.EntraIdHasCredentials,
         entraIdMissingCredentials = settings.EntraIdMissingCredentials,
         allowSystemAdminLogEntryDeletion = settings.AllowSystemAdminLogEntryDeletion
@@ -447,3 +535,4 @@ public static class AuthEndpoints
 
 public sealed record RegisterRequest(string Email, string Password, string? DisplayName, string? InviteToken);
 public sealed record LoginRequest(string Email, string Password);
+public sealed record DemoAcknowledgeRequest(string? Confirmation);

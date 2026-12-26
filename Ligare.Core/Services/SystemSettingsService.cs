@@ -109,12 +109,18 @@ public sealed class SystemSettingsService(
             }
         }
 
-        root[ShowExternalAuthInfoKey] = showExternalAuthInfo;
-        root[LoginBannerKey] = loginBanner;
-        root[EnableLocalLoginKey] = enableLocalLogin;
-        root[GoogleEnabledKey] = rawGoogleEnabled;
-        root[EntraIdEnabledKey] = rawEntraEnabled;
-        root[AllowSystemAdminLogEntryDeletionKey] = allowLogDelete;
+        if (request.ShowExternalAuthInfo.HasValue)
+            root[ShowExternalAuthInfoKey] = showExternalAuthInfo;
+        if (request.LoginBanner is not null)
+            root[LoginBannerKey] = loginBanner;
+        if (request.EnableLocalLogin.HasValue)
+            root[EnableLocalLoginKey] = enableLocalLogin;
+        if (request.GoogleEnabled.HasValue)
+            root[GoogleEnabledKey] = rawGoogleEnabled;
+        if (request.EntraIdEnabled.HasValue)
+            root[EntraIdEnabledKey] = rawEntraEnabled;
+        if (request.AllowSystemAdminLogEntryDeletion.HasValue)
+            root[AllowSystemAdminLogEntryDeletionKey] = allowLogDelete;
 
         pref.PreferencesJson = root.ToJsonString();
         pref.UpdatedUtc = DateTime.UtcNow;

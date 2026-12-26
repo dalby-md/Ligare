@@ -207,6 +207,34 @@ h2 {
   overflow-wrap: anywhere;
 }
 
+.demo-notice {
+  grid-column: 1 / -1;
+  padding: 12px var(--gutter);
+  border-bottom: 1px solid #dc2626;
+  background: #fef2f2;
+  color: #7f1d1d;
+  font-size: 0.88rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+html.theme-dark .demo-notice {
+  border-bottom-color: #ef4444;
+  background: #450a0a;
+  color: #fee2e2;
+}
+
+.demo-disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.demo-disabled input,
+.demo-disabled button,
+button.demo-disabled {
+  cursor: not-allowed;
+}
+
 @media (max-width: 44rem) {
   #authCard.split {
     display: flex;
