@@ -130,7 +130,7 @@ public static class BridgeEndpoints
         }).RequireAuthorization();
 
         app.MapGet("/api/workspaces/export", async (
-            AppDbContext dbContext,
+            WorkspaceImportExportService importExportService,
             HttpCurrentUserContext currentUser,
             CancellationToken ct) =>
         {
@@ -139,48 +139,9 @@ public static class BridgeEndpoints
                 return Results.BadRequest(new { error = "NoWorkspace", message = "No active workspace selected." });
             }
 
-            var workspace = await dbContext.Workspaces
-                .AsNoTracking()
-                .SingleOrDefaultAsync(w => w.Id == wsId, ct);
-            var lists = await dbContext.TaskLists.AsNoTracking().OrderBy(l => l.SortOrder).ToListAsync(ct);
-            var tasks = await dbContext.TaskItems
-                .AsNoTracking()
-                // Read the four projected collections separately to avoid multiplying rows.
-                .AsSplitQuery()
-                .OrderBy(t => t.Id)
-                .Select(t => new
-                {
-                    t.Id,
-                    t.TaskListId,
-                    t.Title,
-                    t.Body,
-                    t.Owner,
-                    t.Responsible,
-                    t.AssignedToUserId,
-                    t.Deadline,
-                    t.IsStarred,
-                    t.CreatedAt,
-                    t.UpdatedAt,
-                    t.CompletedAt,
-                    t.CancelledAt,
-                    t.DeletedAt,
-                    Tags = t.Tags.Where(tt => tt.TaskTag != null).Select(tt => tt.TaskTag!.Value).ToList(),
-                    Checklist = t.ChecklistItems.OrderBy(c => c.SortOrder).Select(c => new { c.Text, c.IsCompleted }).ToList(),
-                    Comments = t.Comments.OrderBy(c => c.CreatedAt).Select(c => new { c.AuthorName, c.CommentText, c.CreatedAt }).ToList(),
-                    History = t.LogEntries.OrderBy(l => l.CreatedAt).Select(l => new { l.AuthorName, l.Message, l.CreatedAt }).ToList()
-                })
-                .ToListAsync(ct);
-
-            var snapshot = new
-            {
-                exportedAtUtc = DateTime.UtcNow,
-                workspace = workspace is null ? null : new { workspace.Id, workspace.Name, workspace.Slug },
-                lists = lists.Select(l => new { l.Id, l.Name, l.SortOrder }),
-                tasks
-            };
-
+            var snapshot = await importExportService.ExportAsync(wsId, ct);
             var bytes = JsonSerializer.SerializeToUtf8Bytes(snapshot, new JsonSerializerOptions(JsonSerializerDefaults.Web) { WriteIndented = true });
-            var fileName = $"ligare-{workspace?.Slug ?? "workspace"}-{DateTime.UtcNow:yyyyMMdd}.json";
+            var fileName = $"ligare-{snapshot.Workspace?.Slug ?? "workspace"}-{DateTime.UtcNow:yyyyMMdd}.json";
             return Results.File(bytes, "application/json", fileName);
         }).RequireAuthorization();
     }

@@ -214,6 +214,7 @@ builder.Services.AddScoped<TaskChecklistService>();
 builder.Services.AddScoped<TaskRelationService>();
 builder.Services.AddScoped<TaskAttachmentService>();
 builder.Services.AddScoped<TaskMarkdownExportService>();
+builder.Services.AddScoped<WorkspaceImportExportService>();
 builder.Services.AddScoped<SampleDataSeeder>();
 builder.Services.AddScoped<SampleDataService>();
 builder.Services.AddScoped<ApplicationCommandService>();

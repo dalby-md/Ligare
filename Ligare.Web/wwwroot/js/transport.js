@@ -179,6 +179,11 @@
     });
     right.appendChild(tokensBtn);
 
+    const importBtn = makeBtn('Import JSON', function () {
+      startWorkspaceJsonImport(importBtn);
+    });
+    right.appendChild(importBtn);
+
     right.appendChild(makeBtn('Export JSON', function () {
       window.location.href = '/api/workspaces/export';
     }));
@@ -569,10 +574,12 @@
           nameInput.focus();
           return;
         }
+        const headers = { 'Content-Type': 'application/json' };
+        if (state.csrfToken) headers['X-CSRF-TOKEN'] = state.csrfToken;
         const res = await fetch('/api/workspaces', {
           method: 'POST',
           credentials: 'same-origin',
-          headers: { 'Content-Type': 'application/json' },
+          headers,
           body: JSON.stringify({ name })
         });
         const data = await res.json().catch(function () { return {}; });
@@ -587,6 +594,149 @@
         window.location.reload();
       }
     });
+  }
+
+  function startWorkspaceJsonImport(triggerEl) {
+    let fileInput = document.getElementById('okf-workspace-import-file');
+    if (!fileInput) {
+      fileInput = document.createElement('input');
+      fileInput.id = 'okf-workspace-import-file';
+      fileInput.type = 'file';
+      fileInput.accept = '.json,application/json';
+      fileInput.hidden = true;
+      document.body.appendChild(fileInput);
+    }
+
+    fileInput.onchange = async function () {
+      const file = fileInput.files && fileInput.files[0];
+      if (!file) return;
+
+      let parsed = null;
+      let parseError = '';
+      try {
+        parsed = JSON.parse(await file.text());
+        if (!parsed || typeof parsed !== 'object' || parsed.exportVersion !== 1) {
+          const found = parsed && typeof parsed === 'object' && 'exportVersion' in parsed
+            ? parsed.exportVersion
+            : 'missing';
+          parseError = `Unsupported export version (${found}). Expected exportVersion: 1.`;
+        }
+      } catch {
+        parseError = 'Could not read file as valid JSON.';
+      }
+
+      if (parseError) {
+        openWebModal({
+          title: 'Import JSON',
+          triggerEl,
+          buildBody: function ({ body, showError, close, setFooter }) {
+            showError(parseError);
+            const retryBtn = document.createElement('button');
+            retryBtn.type = 'button';
+            retryBtn.className = 'web-shell-btn-secondary';
+            retryBtn.textContent = 'Choose another file';
+            retryBtn.addEventListener('click', function () {
+              close();
+              startWorkspaceJsonImport(triggerEl);
+            });
+            const closeBtn = document.createElement('button');
+            closeBtn.type = 'button';
+            closeBtn.className = 'web-shell-btn-primary';
+            closeBtn.textContent = 'Close';
+            closeBtn.addEventListener('click', close);
+            setFooter([retryBtn, closeBtn]);
+          }
+        });
+        return;
+      }
+
+      const taskCount = Array.isArray(parsed.tasks) ? parsed.tasks.length : 0;
+      const listCount = Array.isArray(parsed.lists) ? parsed.lists.length : 0;
+      const summaryText = `Ready to import ${taskCount} task${taskCount === 1 ? '' : 's'} across ${listCount} list${listCount === 1 ? '' : 's'} from ${file.name} (export v1). Binary attachments and images are not included.`;
+
+      if (state.isPersonalMode) {
+        openWebModal({
+          title: 'Import JSON into workspace',
+          triggerEl,
+          submitLabel: 'Import tasks',
+          buildBody: function ({ body }) {
+            const desc = document.createElement('p');
+            desc.className = 'web-shell-modal-desc';
+            desc.textContent = summaryText;
+            body.append(desc);
+          },
+          onSubmit: async function ({ showError }) {
+            const headers = { 'Content-Type': 'application/json' };
+            if (state.csrfToken) headers['X-CSRF-TOKEN'] = state.csrfToken;
+            if (state.activeWorkspaceId) headers['X-Workspace-Id'] = state.activeWorkspaceId;
+            const res = await fetch('/api/workspaces/import-current', {
+              method: 'POST',
+              credentials: 'same-origin',
+              headers,
+              body: JSON.stringify({ data: parsed })
+            });
+            const data = await res.json().catch(function () { return {}; });
+            if (!res.ok) {
+              showError(data.message || 'Could not import JSON.');
+              return;
+            }
+            window.location.reload();
+          }
+        });
+        return;
+      }
+
+      let nameInput;
+      openWebModal({
+        title: 'Import workspace from JSON',
+        triggerEl,
+        submitLabel: 'Import workspace',
+        buildBody: function ({ body }) {
+          const desc = document.createElement('p');
+          desc.className = 'web-shell-modal-desc';
+          desc.textContent = summaryText;
+          nameInput = document.createElement('input');
+          nameInput.type = 'text';
+          nameInput.placeholder = 'e.g. Imported Team';
+          nameInput.maxLength = 120;
+          nameInput.required = true;
+          if (parsed.workspace && typeof parsed.workspace.name === 'string') {
+            nameInput.value = parsed.workspace.name.trim().slice(0, 120);
+          }
+          body.append(desc, makeField('ws-import-name', 'New workspace name', nameInput));
+          return nameInput;
+        },
+        onSubmit: async function ({ showError }) {
+          const name = nameInput.value.trim();
+          if (!name) {
+            showError('Please enter a workspace name.');
+            nameInput.focus();
+            return;
+          }
+          const headers = { 'Content-Type': 'application/json' };
+          if (state.csrfToken) headers['X-CSRF-TOKEN'] = state.csrfToken;
+          const res = await fetch('/api/workspaces/import', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers,
+            body: JSON.stringify({ name, data: parsed })
+          });
+          const data = await res.json().catch(function () { return {}; });
+          if (!res.ok) {
+            showError(data.message || 'Could not import workspace.');
+            return;
+          }
+          await fetch(`/api/workspaces/${encodeURIComponent(data.id)}/select`, {
+            method: 'POST',
+            credentials: 'same-origin'
+          });
+          window.location.reload();
+        }
+      });
+    };
+
+    fileInput.value = '';
+    fileInput.click();
   }
 
   function openInviteModal(triggerEl) {

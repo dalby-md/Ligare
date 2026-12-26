@@ -2998,6 +2998,14 @@ body.is-resizing-editor * {
   background: #fffaf1;
 }
 
+.first-run-choice-import,
+.first-run-choice-import:hover:not(:disabled) {
+  border-color: #bfdbfe;
+  border-left-color: #2563eb;
+  color: #1e3a8a;
+  background: #f0f6ff;
+}
+
 .first-run-choice-copy {
   display: grid;
   gap: 5px;

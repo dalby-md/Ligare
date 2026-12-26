@@ -1624,6 +1624,18 @@
                   <span class="first-run-choice-arrow fluent-icon">&#xE76C;</span>
                 </span>
               </button>
+              <button id="first-run-import-button" class="first-run-choice first-run-choice-import" type="button">
+                <span class="first-run-choice-copy">
+                  <strong class="first-run-import-label">Import from JSON</strong>
+                  <span>Import lists and tasks from a Ligare JSON export (v1) into this workspace.</span>
+                </span>
+                <span class="first-run-choice-status" aria-hidden="true">
+                  <span class="button-spinner" hidden></span>
+                  <span class="first-run-choice-arrow fluent-icon">&#xE76C;</span>
+                </span>
+              </button>
+              <input id="first-run-import-file" type="file" accept=".json,application/json" hidden>
+              <p id="first-run-import-error" class="web-shell-modal-error" role="alert" hidden></p>
             </div>
             <footer class="first-run-footer">
               <p id="first-run-help-note" class="first-run-help-note">
@@ -4017,7 +4029,7 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
 
   function setSampleDataCreationBusy(isBusy) {
     const $buttons = $('#add-sample-data-button, #first-run-sample-button')
-    $('#first-run-new-task-button, #first-run-skip-button').prop('disabled', isBusy)
+    $('#first-run-new-task-button, #first-run-import-button, #first-run-skip-button').prop('disabled', isBusy)
     $buttons
       .prop('disabled', isBusy)
       .attr('aria-busy', isBusy ? 'true' : null)
@@ -4026,6 +4038,69 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
       .text(isBusy ? 'Adding...' : 'Add samples')
     $('#first-run-sample-button .sample-data-action-label')
       .text(isBusy ? 'Adding sample data...' : 'Explore with sample data')
+  }
+
+  function setFirstRunImportBusy(isBusy) {
+    const $btn = $('#first-run-import-button')
+    $('#first-run-new-task-button, #first-run-sample-button, #first-run-skip-button').prop('disabled', isBusy)
+    $btn
+      .prop('disabled', isBusy)
+      .attr('aria-busy', isBusy ? 'true' : null)
+    $btn.find('.button-spinner').prop('hidden', !isBusy)
+    $btn.find('.first-run-import-label').text(isBusy ? 'Importing JSON...' : 'Import from JSON')
+  }
+
+  async function importJsonIntoCurrentWorkspace(file) {
+    if (!file) return
+    $('#first-run-import-error').text('').prop('hidden', true)
+    setFirstRunImportBusy(true)
+    try {
+      let parsed
+      try {
+        parsed = JSON.parse(await file.text())
+      } catch {
+        throw new Error('Could not read file as valid JSON.')
+      }
+
+      if (!parsed || typeof parsed !== 'object' || parsed.exportVersion !== 1) {
+        const found = parsed && typeof parsed === 'object' && 'exportVersion' in parsed
+          ? parsed.exportVersion
+          : 'missing'
+        throw new Error(`Unsupported export version (${found}). Expected exportVersion: 1.`)
+      }
+
+      const headers = { 'Content-Type': 'application/json' }
+      if (window.okfWebState && window.okfWebState.csrfToken) {
+        headers['X-CSRF-TOKEN'] = window.okfWebState.csrfToken
+      }
+      if (window.okfWebState && window.okfWebState.activeWorkspaceId) {
+        headers['X-Workspace-Id'] = window.okfWebState.activeWorkspaceId
+      }
+
+      const res = await window.fetch('/api/workspaces/import-current', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers,
+        body: JSON.stringify({ data: parsed })
+      })
+      const body = await res.json().catch(function () { return {} })
+      if (!res.ok) {
+        throw new Error(body.message || 'Could not import workspace JSON.')
+      }
+
+      hasSkippedFirstRunPrompt = true
+      setFirstRunModalOpen(false)
+      await loadDatabaseStatus()
+      await loadTaskLists()
+      lookups = await sendBridgeMessage('task.lookups.get', {})
+      renderLookups()
+      await loadTasks({ selectFirst: true })
+      const count = Number(body.importedTasks) || 0
+      setStatus(`Imported ${count} task${count === 1 ? '' : 's'}`, 'saved')
+    } finally {
+      $('#first-run-import-file').val('')
+      setFirstRunImportBusy(false)
+    }
   }
 
   async function addSampleData() {
@@ -10209,6 +10284,7 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
       })
     })
     $('#first-run-new-task-button').on('click', function () {
+      $('#first-run-import-error').text('').prop('hidden', true)
       setFirstRunModalOpen(false)
       openNewTaskDialog().catch(function (error) {
         setFirstRunModalOpen(true)
@@ -10216,11 +10292,25 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
       })
     })
     $('#first-run-sample-button').on('click', function () {
+      $('#first-run-import-error').text('').prop('hidden', true)
       addSampleData().catch(function (error) {
         setStatus(getErrorMessage(error, 'Could not add sample data'), 'error')
       })
     })
+    $('#first-run-import-button').on('click', function () {
+      document.getElementById('first-run-import-file')?.click()
+    })
+    $('#first-run-import-file').on('change', function () {
+      const file = this.files && this.files[0]
+      if (!file) return
+      importJsonIntoCurrentWorkspace(file).catch(function (error) {
+        const message = getErrorMessage(error, 'Could not import workspace JSON')
+        $('#first-run-import-error').text(message).prop('hidden', false)
+        setStatus(message, 'error')
+      })
+    })
     $('#first-run-skip-button').on('click', function () {
+      $('#first-run-import-error').text('').prop('hidden', true)
       hasSkippedFirstRunPrompt = true
       setFirstRunModalOpen(false)
     })

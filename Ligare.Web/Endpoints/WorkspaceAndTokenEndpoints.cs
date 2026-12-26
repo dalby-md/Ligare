@@ -52,6 +52,64 @@ public static class WorkspaceAndTokenEndpoints
             }
         });
 
+        wsGroup.MapPost("/import", async (
+            ImportWorkspaceRequest request,
+            HttpCurrentUserContext currentUser,
+            WorkspaceImportExportService importExportService,
+            IOptions<DeploymentOptions> deployment,
+            CancellationToken ct) =>
+        {
+            if (currentUser.UserId is not Guid userId) return Results.Unauthorized();
+            if (deployment.Value.IsPersonalMode)
+            {
+                return Results.BadRequest(new { error = "PersonalMode", message = "Shared workspaces are disabled in Personal deployment mode." });
+            }
+
+            try
+            {
+                var result = await importExportService.ImportIntoNewWorkspaceAsync(userId, request.Name, request.Data, ct);
+                return Results.Ok(new
+                {
+                    id = result.Workspace.Id,
+                    workspace = result.Workspace,
+                    importedLists = result.ImportedLists,
+                    importedTasks = result.ImportedTasks,
+                    importedRelations = result.ImportedRelations
+                });
+            }
+            catch (ValidationException ex)
+            {
+                return Results.BadRequest(new { error = "ValidationFailed", message = ex.Message });
+            }
+        });
+
+        wsGroup.MapPost("/import-current", async (
+            ImportCurrentWorkspaceRequest request,
+            HttpCurrentUserContext currentUser,
+            WorkspaceImportExportService importExportService,
+            CancellationToken ct) =>
+        {
+            if (currentUser.UserId is not Guid) return Results.Unauthorized();
+            if (currentUser.WorkspaceId is not Guid wsId)
+            {
+                return Results.BadRequest(new { error = "NoWorkspace", message = "No active workspace selected." });
+            }
+            if (!currentUser.CanWriteWorkspace)
+            {
+                return Results.Forbid();
+            }
+
+            try
+            {
+                var summary = await importExportService.ImportIntoExistingWorkspaceAsync(wsId, request.Data, ct);
+                return Results.Ok(summary);
+            }
+            catch (ValidationException ex)
+            {
+                return Results.BadRequest(new { error = "ValidationFailed", message = ex.Message });
+            }
+        });
+
         wsGroup.MapPost("/{workspaceId:guid}/select", async (
             Guid workspaceId,
             HttpContext httpContext,
@@ -309,6 +367,8 @@ public static class WorkspaceAndTokenEndpoints
 }
 
 public sealed record CreateWorkspaceRequest(string Name);
+public sealed record ImportWorkspaceRequest(string? Name, WorkspaceExportDocument? Data);
+public sealed record ImportCurrentWorkspaceRequest(WorkspaceExportDocument? Data);
 public sealed record CreateInviteRequest(string Email, string? Role, int? ExpiresInDays);
 public sealed record UpdateMemberRoleRequest(string Role);
 public sealed record CreateTokenRequest(string Name, Guid? WorkspaceId, string? Scopes, int? ExpiresInDays);
