@@ -155,6 +155,8 @@ public sealed class ApplicationCommandService(IServiceProvider scopedServices, W
                 .AddCommentAsync(GetPayload<TaskCommentCreateRequest>(command), cancellationToken),
             "task.comment.delete" => await scopedServices.GetRequiredService<TaskService>()
                 .DeleteCommentAsync(GetPayload<TaskCommentDeleteRequest>(command), cancellationToken),
+            "task.log.delete" => await scopedServices.GetRequiredService<TaskService>()
+                .DeleteLogEntryAsync(GetPayload<TaskLogDeleteRequest>(command), cancellationToken),
             "task.checklist.list" => await scopedServices.GetRequiredService<TaskChecklistService>()
                 .ListAsync(GetPayload<TaskChecklistListRequest>(command).TaskId, cancellationToken),
             "task.checklist.create" => await scopedServices.GetRequiredService<TaskChecklistService>()

@@ -1,0 +1,218 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using Ligare.Core.Data;
+using Ligare.Core.Options;
+
+namespace Ligare.Core.Services;
+
+public sealed class SystemSettingsService(
+    AppDbContext dbContext,
+    IOptions<AuthOptions> authOptions)
+{
+    private const string ShowExternalAuthInfoKey = "showExternalAuthInfo";
+    private const string LoginBannerKey = "loginBanner";
+    private const string EnableLocalLoginKey = "enableLocalLogin";
+    private const string GoogleEnabledKey = "googleEnabled";
+    private const string EntraIdEnabledKey = "entraIdEnabled";
+    private const string AllowSystemAdminLogEntryDeletionKey = "allowSystemAdminLogEntryDeletion";
+    private const int MaxLoginBannerLength = 2000;
+
+    public async Task<SystemSettingsSnapshot> GetAsync(CancellationToken cancellationToken = default)
+    {
+        var auth = authOptions.Value;
+        var adminPrefJson = await dbContext.UserPreferences
+            .AsNoTracking()
+            .Join(
+                dbContext.Users.AsNoTracking().Where(u => u.IsSystemAdmin),
+                p => p.UserId,
+                u => u.Id,
+                (p, _) => new { p.PreferencesJson, p.UpdatedUtc })
+            .OrderByDescending(x => x.UpdatedUtc)
+            .Select(x => x.PreferencesJson)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        return ParseSnapshot(adminPrefJson, auth);
+    }
+
+    public async Task<SystemSettingsSnapshot> UpdateAsync(
+        Guid adminUserId,
+        UpdateSystemSettingsRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var auth = authOptions.Value;
+        var current = await GetAsync(cancellationToken);
+
+        var showExternalAuthInfo = request.ShowExternalAuthInfo ?? current.ShowExternalAuthInfo;
+        var loginBanner = (request.LoginBanner ?? current.LoginBanner).Trim();
+        if (loginBanner.Length > MaxLoginBannerLength)
+        {
+            throw new ValidationException(
+                $"Login banner must be {MaxLoginBannerLength} characters or fewer.",
+                "loginBanner");
+        }
+
+        var enableLocalLogin = request.EnableLocalLogin ?? current.EnableLocalLogin;
+        var rawGoogleEnabled = request.GoogleEnabled ?? (current.GoogleEnabled || current.GoogleMissingCredentials);
+        var rawEntraEnabled = request.EntraIdEnabled ?? (current.EntraIdEnabled || current.EntraIdMissingCredentials);
+        var allowLogDelete = request.AllowSystemAdminLogEntryDeletion ?? current.AllowSystemAdminLogEntryDeletion;
+
+        if (rawGoogleEnabled && !auth.Google.HasCredentials)
+        {
+            throw new ValidationException(
+                "Google sign-in requires ClientId and ClientSecret in server configuration before it can be enabled.",
+                "googleEnabled");
+        }
+
+        if (rawEntraEnabled && !auth.EntraId.HasCredentials)
+        {
+            throw new ValidationException(
+                "Microsoft Entra ID sign-in requires TenantId, ClientId, and ClientSecret in server configuration before it can be enabled.",
+                "entraIdEnabled");
+        }
+
+        var effectiveGoogle = rawGoogleEnabled && auth.Google.HasCredentials;
+        var effectiveEntra = rawEntraEnabled && auth.EntraId.HasCredentials;
+
+        if (!enableLocalLogin && !effectiveGoogle && !effectiveEntra)
+        {
+            throw new ValidationException(
+                "At least one sign-in method (Local, Google, or Microsoft Entra ID) must remain enabled.",
+                "enableLocalLogin");
+        }
+
+        var pref = await dbContext.UserPreferences
+            .FirstOrDefaultAsync(p => p.UserId == adminUserId, cancellationToken);
+
+        JsonObject root;
+        if (pref is null)
+        {
+            root = new JsonObject();
+            pref = new UserPreference
+            {
+                UserId = adminUserId,
+                PreferencesJson = "{}",
+                UpdatedUtc = DateTime.UtcNow
+            };
+            dbContext.UserPreferences.Add(pref);
+        }
+        else
+        {
+            try
+            {
+                root = JsonNode.Parse(pref.PreferencesJson) as JsonObject ?? new JsonObject();
+            }
+            catch (JsonException)
+            {
+                root = new JsonObject();
+            }
+        }
+
+        root[ShowExternalAuthInfoKey] = showExternalAuthInfo;
+        root[LoginBannerKey] = loginBanner;
+        root[EnableLocalLoginKey] = enableLocalLogin;
+        root[GoogleEnabledKey] = rawGoogleEnabled;
+        root[EntraIdEnabledKey] = rawEntraEnabled;
+        root[AllowSystemAdminLogEntryDeletionKey] = allowLogDelete;
+
+        pref.PreferencesJson = root.ToJsonString();
+        pref.UpdatedUtc = DateTime.UtcNow;
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        return new SystemSettingsSnapshot(
+            ShowExternalAuthInfo: showExternalAuthInfo,
+            LoginBanner: loginBanner,
+            EnableLocalLogin: enableLocalLogin,
+            GoogleEnabled: effectiveGoogle,
+            GoogleHasCredentials: auth.Google.HasCredentials,
+            GoogleMissingCredentials: rawGoogleEnabled && !auth.Google.HasCredentials,
+            EntraIdEnabled: effectiveEntra,
+            EntraIdHasCredentials: auth.EntraId.HasCredentials,
+            EntraIdMissingCredentials: rawEntraEnabled && !auth.EntraId.HasCredentials,
+            AllowSystemAdminLogEntryDeletion: allowLogDelete);
+    }
+
+    private static SystemSettingsSnapshot ParseSnapshot(string? json, AuthOptions auth)
+    {
+        var showExternalAuthInfo = true;
+        var loginBanner = string.Empty;
+        var enableLocalLogin = auth.EnableLocalLogin;
+        var rawGoogleEnabled = auth.Google.Enabled;
+        var rawEntraEnabled = auth.EntraId.Enabled;
+        var allowLogDelete = false;
+
+        if (!string.IsNullOrWhiteSpace(json))
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(json);
+                if (doc.RootElement.ValueKind == JsonValueKind.Object)
+                {
+                    var root = doc.RootElement;
+                    if (TryGetBool(root, ShowExternalAuthInfoKey, out var bShow))
+                        showExternalAuthInfo = bShow;
+                    if (root.TryGetProperty(LoginBannerKey, out var bannerProp) && bannerProp.ValueKind == JsonValueKind.String)
+                        loginBanner = bannerProp.GetString()?.Trim() ?? string.Empty;
+                    if (TryGetBool(root, EnableLocalLoginKey, out var bLocal))
+                        enableLocalLogin = bLocal;
+                    if (TryGetBool(root, GoogleEnabledKey, out var bGoogle))
+                        rawGoogleEnabled = bGoogle;
+                    if (TryGetBool(root, EntraIdEnabledKey, out var bEntra))
+                        rawEntraEnabled = bEntra;
+                    if (TryGetBool(root, AllowSystemAdminLogEntryDeletionKey, out var bLogDelete))
+                        allowLogDelete = bLogDelete;
+                }
+            }
+            catch (JsonException)
+            {
+                // Fall back to defaults if stored preferences JSON is malformed.
+            }
+        }
+
+        return new SystemSettingsSnapshot(
+            ShowExternalAuthInfo: showExternalAuthInfo,
+            LoginBanner: loginBanner,
+            EnableLocalLogin: enableLocalLogin,
+            GoogleEnabled: rawGoogleEnabled && auth.Google.HasCredentials,
+            GoogleHasCredentials: auth.Google.HasCredentials,
+            GoogleMissingCredentials: rawGoogleEnabled && !auth.Google.HasCredentials,
+            EntraIdEnabled: rawEntraEnabled && auth.EntraId.HasCredentials,
+            EntraIdHasCredentials: auth.EntraId.HasCredentials,
+            EntraIdMissingCredentials: rawEntraEnabled && !auth.EntraId.HasCredentials,
+            AllowSystemAdminLogEntryDeletion: allowLogDelete);
+    }
+
+    private static bool TryGetBool(JsonElement root, string key, out bool value)
+    {
+        if (root.TryGetProperty(key, out var prop)
+            && (prop.ValueKind == JsonValueKind.True || prop.ValueKind == JsonValueKind.False))
+        {
+            value = prop.GetBoolean();
+            return true;
+        }
+
+        value = false;
+        return false;
+    }
+}
+
+public sealed record SystemSettingsSnapshot(
+    bool ShowExternalAuthInfo,
+    string LoginBanner,
+    bool EnableLocalLogin,
+    bool GoogleEnabled,
+    bool GoogleHasCredentials,
+    bool GoogleMissingCredentials,
+    bool EntraIdEnabled,
+    bool EntraIdHasCredentials,
+    bool EntraIdMissingCredentials,
+    bool AllowSystemAdminLogEntryDeletion);
+
+public sealed record UpdateSystemSettingsRequest(
+    bool? ShowExternalAuthInfo = null,
+    string? LoginBanner = null,
+    bool? EnableLocalLogin = null,
+    bool? GoogleEnabled = null,
+    bool? EntraIdEnabled = null,
+    bool? AllowSystemAdminLogEntryDeletion = null);

@@ -9,7 +9,9 @@ public sealed class TaskService(
     TaskLifecycleService lifecycleService,
     TaskListService taskListService,
     HtmlSanitizerService? htmlSanitizer = null,
-    TimeProvider? timeProvider = null)
+    TimeProvider? timeProvider = null,
+    ICurrentUserContext? currentUser = null,
+    SystemSettingsService? systemSettings = null)
 {
     private readonly HtmlSanitizerService _htmlSanitizer = htmlSanitizer ?? new HtmlSanitizerService();
     private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
@@ -1008,6 +1010,36 @@ public sealed class TaskService(
         return await LoadTimelineAsync(request.TaskId, cancellationToken);
     }
 
+    public async Task<IReadOnlyCollection<TaskTimelineItemDto>> DeleteLogEntryAsync(
+        TaskLogDeleteRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (currentUser?.IsSystemAdmin != true)
+        {
+            throw new UnauthorizedAccessException("Only a System Admin can delete log entries.");
+        }
+
+        if (systemSettings is null || !(await systemSettings.GetAsync(cancellationToken)).AllowSystemAdminLogEntryDeletion)
+        {
+            throw new UnauthorizedAccessException("Deleting log entries is disabled in System admin settings.");
+        }
+
+        var logEntry = await dbContext.TaskLogEntries
+            .SingleOrDefaultAsync(item => item.Id == request.LogEntryId && item.TaskId == request.TaskId, cancellationToken)
+            ?? throw new ValidationException("Log entry was not found.", "logEntryId");
+
+        var task = await dbContext.TaskItems
+            .SingleOrDefaultAsync(item => item.Id == request.TaskId, cancellationToken)
+            ?? throw new ValidationException("Task was not found.", "taskId");
+        EnsureTaskIsNotInTrash(task);
+
+        task.UpdatedAt = DateTime.UtcNow;
+        dbContext.TaskLogEntries.Remove(logEntry);
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        return await LoadTimelineAsync(request.TaskId, cancellationToken);
+    }
+
     private static async Task<IReadOnlyCollection<LookupItemDto>> GetLookupItemsAsync<TLookup>(
         DbSet<TLookup> dbSet,
         CancellationToken cancellationToken)
@@ -1591,6 +1623,10 @@ public sealed class TaskService(
                 true))
             .ToListAsync(cancellationToken);
 
+        var canDeleteLog = currentUser?.IsSystemAdmin == true
+            && systemSettings is not null
+            && (await systemSettings.GetAsync(cancellationToken)).AllowSystemAdminLogEntryDeletion;
+
         var logs = await dbContext.TaskLogEntries
             .AsNoTracking()
             .Include(log => log.TaskLogType)
@@ -1603,7 +1639,7 @@ public sealed class TaskService(
                 log.OldValue,
                 log.NewValue,
                 log.CreatedAt,
-                false))
+                canDeleteLog))
             .ToListAsync(cancellationToken);
 
         return comments
@@ -1723,6 +1759,10 @@ public sealed record TaskCommentCreateRequest(
 public sealed record TaskCommentDeleteRequest(
     int TaskId,
     int CommentId);
+
+public sealed record TaskLogDeleteRequest(
+    int TaskId,
+    int LogEntryId);
 
 public sealed record TaskSaveRequest(
     int? Id,

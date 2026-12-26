@@ -112,7 +112,8 @@
     'task-details': 'Task details',
     'data-values': 'Data & values',
     database: 'Data & maintenance',
-    'sample-data': 'Sample data'
+    'sample-data': 'Sample data',
+    'system-admin': 'System admin'
   }
   const supportedEditorImageTypes = ['image/png', 'image/jpeg', 'image/gif', 'image/webp']
   const maxEditorImageBytes = 5 * 1024 * 1024
@@ -1700,6 +1701,7 @@
                 <button class="preferences-nav-button" type="button" data-preference-section="data-values">Data &amp; values</button>
                 <button class="preferences-nav-button" type="button" data-preference-section="database">Data &amp; maintenance</button>
                 <button class="preferences-nav-button" type="button" data-preference-section="sample-data">Sample data</button>
+                <button class="preferences-nav-button" id="system-admin-nav-button" type="button" data-preference-section="system-admin" hidden>System admin</button>
               </nav>
 
               <div class="preferences-content" tabindex="0">
@@ -1763,10 +1765,60 @@
                       <option value="SWITCH_TO_VIEW">Switch to view</option>
                     </select>
                   </div>
+                </section>
+
+                <section class="preferences-page" data-preference-panel="system-admin" aria-labelledby="preferences-system-admin-title" hidden>
+                  <h4 id="preferences-system-admin-title">Sign-in methods</h4>
+                  <p class="preference-section-note">Enable or disable sign-in methods at runtime. At least one method must remain enabled.</p>
+
+                  <div class="preference-row">
+                    <div class="preference-row-copy">
+                      <strong>Local profile sign-in</strong>
+                      <span>Allow email and password sign-in and local account registration.</span>
+                    </div>
+                    <div class="preferences-segmented-control" id="system-admin-local-control" role="group" aria-label="Local profile sign-in">
+                      <button class="preference-choice" type="button" data-system-setting="enableLocalLogin" data-value="true" aria-pressed="true">On</button>
+                      <button class="preference-choice" type="button" data-system-setting="enableLocalLogin" data-value="false" aria-pressed="false">Off</button>
+                    </div>
+                  </div>
+
+                  <div class="preference-row">
+                    <div class="preference-row-copy">
+                      <strong>Google sign-in</strong>
+                      <span id="system-admin-google-help">Allow users to sign in with Google OAuth.</span>
+                    </div>
+                    <div class="preferences-segmented-control" id="system-admin-google-control" role="group" aria-label="Google sign-in">
+                      <button class="preference-choice" type="button" data-system-setting="googleEnabled" data-value="true" aria-pressed="false">On</button>
+                      <button class="preference-choice" type="button" data-system-setting="googleEnabled" data-value="false" aria-pressed="true">Off</button>
+                    </div>
+                  </div>
+
+                  <div class="preference-row">
+                    <div class="preference-row-copy">
+                      <strong>Microsoft Entra ID sign-in</strong>
+                      <span id="system-admin-entra-help">Allow users to sign in with Microsoft Entra ID (OIDC).</span>
+                    </div>
+                    <div class="preferences-segmented-control" id="system-admin-entra-control" role="group" aria-label="Microsoft Entra ID sign-in">
+                      <button class="preference-choice" type="button" data-system-setting="entraIdEnabled" data-value="true" aria-pressed="false">On</button>
+                      <button class="preference-choice" type="button" data-system-setting="entraIdEnabled" data-value="false" aria-pressed="true">Off</button>
+                    </div>
+                  </div>
 
                   <div class="preferences-subsection-heading">
-                    <h4>External sign-in &amp; database configuration</h4>
-                    <p>Configure OAuth/OIDC sign-in and database provider in server configuration, and control whether setup guides appear on the sign-in page.</p>
+                    <h4>Login page</h4>
+                    <p>Customize the message banner and setup guides shown on <code>/login.html</code>.</p>
+                  </div>
+
+                  <div class="preference-row system-admin-banner-row">
+                    <div class="preference-row-copy">
+                      <label for="system-admin-login-banner"><strong>Login message banner</strong></label>
+                      <span>Plain text shown at the top of <code>/login.html</code>. Leave empty for no banner.</span>
+                    </div>
+                    <textarea id="system-admin-login-banner" class="system-admin-banner-input" rows="3" maxlength="2000" placeholder="Leave empty for no banner"></textarea>
+                    <div class="system-admin-banner-actions">
+                      <button id="system-admin-save-banner" class="primary-button" type="button">Save banner</button>
+                      <button id="system-admin-clear-banner" class="secondary-button" type="button">Clear</button>
+                    </div>
                   </div>
 
                   <div class="preference-row">
@@ -1775,8 +1827,8 @@
                       <span id="external-auth-toggle-help">When enabled, unconfigured sign-in providers (Google / Microsoft Entra ID) and database configuration info show collapsible setup guides on <code>/login.html</code>.</span>
                     </div>
                     <div class="preferences-segmented-control" id="external-auth-showinfo-control" role="group" aria-label="Show setup info on sign-in page">
-                      <button class="preference-choice" type="button" data-external-auth-showinfo="true" aria-pressed="true">Show info</button>
-                      <button class="preference-choice" type="button" data-external-auth-showinfo="false" aria-pressed="false">Hide</button>
+                      <button class="preference-choice" type="button" data-system-setting="showExternalAuthInfo" data-value="true" aria-pressed="true">Show info</button>
+                      <button class="preference-choice" type="button" data-system-setting="showExternalAuthInfo" data-value="false" aria-pressed="false">Hide</button>
                     </div>
                   </div>
 
@@ -1809,6 +1861,22 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
                         <p>Restart the server after updating secrets. See <a href="https://github.com/dalby-md/Ligare/blob/main/docs/DEPLOYMENT.md" target="_blank" rel="noopener">docs/DEPLOYMENT.md</a> for environment variables and Docker configuration.</p>
                       </div>
                     </details>
+                  </div>
+
+                  <div class="preferences-subsection-heading">
+                    <h4>Audit log</h4>
+                    <p>Control whether System Admins can remove automatic task timeline log entries.</p>
+                  </div>
+
+                  <div class="preference-row">
+                    <div class="preference-row-copy">
+                      <strong>System admins can delete log entries</strong>
+                      <span>When enabled, System Admins see a Delete button on automatic log entries in task timelines. Default is Off.</span>
+                    </div>
+                    <div class="preferences-segmented-control" id="system-admin-log-delete-control" role="group" aria-label="System admins can delete log entries">
+                      <button class="preference-choice" type="button" data-system-setting="allowSystemAdminLogEntryDeletion" data-value="true" aria-pressed="false">On</button>
+                      <button class="preference-choice" type="button" data-system-setting="allowSystemAdminLogEntryDeletion" data-value="false" aria-pressed="true">Off</button>
+                    </div>
                   </div>
                 </section>
 
@@ -6944,7 +7012,9 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
     $('#timeline-list').html(timelineItems.map(function (item) {
       const kindLabel = item.kind === 'comment' ? 'Comment' : 'Log'
       const deleteButton = item.canDelete
-        ? `<button class="timeline-delete-comment-button" type="button" data-comment-id="${item.id}" aria-label="Delete comment">Delete</button>`
+        ? (item.kind === 'comment'
+          ? `<button class="timeline-delete-comment-button" type="button" data-comment-id="${item.id}" aria-label="Delete comment">Delete</button>`
+          : `<button class="timeline-delete-log-button" type="button" data-log-id="${item.id}" aria-label="Delete log entry">Delete</button>`)
         : ''
 
       return `
@@ -7024,6 +7094,21 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
     renderTimeline(items)
     await loadTasks({ keepSelection: true })
     setStatus(wasDirty ? 'Unsaved changes' : 'Comment deleted', wasDirty ? 'dirty' : 'saved')
+  }
+
+  async function deleteLogEntry(logEntryId) {
+    if (!currentTask || !currentTask.id || !logEntryId || !canMutateCurrentTask()) {
+      return
+    }
+
+    const wasDirty = isDirty
+    const items = await sendBridgeMessage('task.log.delete', {
+      taskId: currentTask.id,
+      logEntryId
+    })
+    renderTimeline(items)
+    await loadTasks({ keepSelection: true })
+    setStatus(wasDirty ? 'Unsaved changes' : 'Log entry deleted', wasDirty ? 'dirty' : 'saved')
   }
 
   function restoreCurrentLookupFieldValues() {
@@ -8397,12 +8482,101 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
     syncPreferenceChoiceGroup(selectId)
   }
 
-  async function loadExternalAuthSettings() {
+  function syncSystemAdminControls(cfg) {
     const $googleStatus = $('#external-auth-google-status')
     const $entraStatus = $('#external-auth-entra-status')
     const $dbStatus = $('#external-auth-db-status')
-    const $buttons = $('#external-auth-showinfo-control [data-external-auth-showinfo]')
-    const $help = $('#external-auth-toggle-help')
+
+    $googleStatus.text(
+      cfg.googleEnabled ? 'Enabled'
+        : cfg.googleMissingCredentials ? 'Enabled (missing credentials)'
+        : 'Disabled'
+    )
+    $entraStatus.text(
+      cfg.entraIdEnabled ? 'Enabled'
+        : cfg.entraIdMissingCredentials ? 'Enabled (missing credentials)'
+        : 'Disabled'
+    )
+    const dbLabels = {
+      Sqlite: 'SQLite (default)',
+      Postgres: 'PostgreSQL',
+      SqlServer: 'SQL Server (MSSQL)'
+    }
+    if (cfg.databaseProvider) {
+      $dbStatus.text(dbLabels[cfg.databaseProvider] || cfg.databaseProvider)
+    }
+
+    const googleHasCredentials = !!cfg.googleHasCredentials
+    const entraHasCredentials = !!cfg.entraIdHasCredentials
+
+    $('#system-admin-google-help').text(
+      googleHasCredentials
+        ? 'Allow users to sign in with Google OAuth.'
+        : 'Not available until ClientId and ClientSecret are configured on the server.'
+    )
+    $('#system-admin-entra-help').text(
+      entraHasCredentials
+        ? 'Allow users to sign in with Microsoft Entra ID (OIDC).'
+        : 'Not available until TenantId, ClientId, and ClientSecret are configured on the server.'
+    )
+
+    const toggleValues = {
+      enableLocalLogin: cfg.enableLocalLogin !== false,
+      googleEnabled: !!cfg.googleEnabled,
+      entraIdEnabled: !!cfg.entraIdEnabled,
+      showExternalAuthInfo: cfg.showExternalAuthInfo !== false,
+      allowSystemAdminLogEntryDeletion: !!cfg.allowSystemAdminLogEntryDeletion
+    }
+
+    Object.keys(toggleValues).forEach(function (key) {
+      const valueStr = String(toggleValues[key])
+      $(`[data-system-setting="${key}"]`).each(function () {
+        const isVal = $(this).attr('data-value') === valueStr
+        $(this).toggleClass('is-selected', isVal).attr('aria-pressed', String(isVal))
+      })
+    })
+
+    $('#system-admin-local-control [data-system-setting]').prop('disabled', false)
+    $('#system-admin-google-control [data-system-setting="googleEnabled"][data-value="true"]').prop('disabled', !googleHasCredentials)
+    $('#system-admin-google-control [data-system-setting="googleEnabled"][data-value="false"]').prop('disabled', false)
+    $('#system-admin-entra-control [data-system-setting="entraIdEnabled"][data-value="true"]').prop('disabled', !entraHasCredentials)
+    $('#system-admin-entra-control [data-system-setting="entraIdEnabled"][data-value="false"]').prop('disabled', false)
+    $('#external-auth-showinfo-control [data-system-setting]').prop('disabled', false)
+    $('#system-admin-log-delete-control [data-system-setting]').prop('disabled', false)
+
+    if (typeof cfg.loginBanner === 'string') {
+      $('#system-admin-login-banner').val(cfg.loginBanner)
+    }
+  }
+
+  async function saveSystemAdminSettings(payload, successMessage) {
+    const headers = { 'Content-Type': 'application/json' }
+    if (window.okfWebState && window.okfWebState.csrfToken) {
+      headers['X-CSRF-TOKEN'] = window.okfWebState.csrfToken
+    }
+    const saveRes = await window.fetch('/api/auth/settings', {
+      method: 'PUT',
+      credentials: 'same-origin',
+      headers,
+      body: JSON.stringify(payload)
+    })
+    const body = await saveRes.json().catch(function () { return {} })
+    if (!saveRes.ok) {
+      throw new Error(body.message || 'Could not save system admin setting.')
+    }
+    syncSystemAdminControls(body)
+    if (Object.prototype.hasOwnProperty.call(payload, 'allowSystemAdminLogEntryDeletion') && currentTask && currentTask.id) {
+      loadTimeline(currentTask.id).catch(function () { /* keep current timeline if reload fails */ })
+    }
+    setStatus(successMessage || 'System admin settings saved.', 'success')
+    return body
+  }
+
+  async function loadSystemAdminSettings() {
+    const $googleStatus = $('#external-auth-google-status')
+    const $entraStatus = $('#external-auth-entra-status')
+    const $dbStatus = $('#external-auth-db-status')
+    const $panel = $('[data-preference-panel="system-admin"]')
 
     $('#settings-google-redirect').text(`${window.location.origin}/signin-google`)
     $('#settings-entra-redirect').text(`${window.location.origin}/signin-oidc`)
@@ -8411,63 +8585,49 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
       const res = await window.fetch('/api/auth/config', { credentials: 'same-origin' })
       if (!res.ok) throw new Error('Could not load auth configuration.')
       const cfg = await res.json()
+      syncSystemAdminControls(cfg)
 
-      $googleStatus.text(
-        cfg.googleEnabled ? 'Enabled'
-          : cfg.googleMissingCredentials ? 'Enabled (missing credentials)'
-          : 'Disabled'
-      )
-      $entraStatus.text(
-        cfg.entraIdEnabled ? 'Enabled'
-          : cfg.entraIdMissingCredentials ? 'Enabled (missing credentials)'
-          : 'Disabled'
-      )
-      const dbLabels = {
-        Sqlite: 'SQLite (default)',
-        Postgres: 'PostgreSQL',
-        SqlServer: 'SQL Server (MSSQL)'
-      }
-      $dbStatus.text(dbLabels[cfg.databaseProvider] || cfg.databaseProvider || 'SQLite (default)')
-
-      const showInfo = cfg.showExternalAuthInfo !== false
-      $buttons.each(function () {
-        const isVal = $(this).attr('data-external-auth-showinfo') === String(showInfo)
-        $(this).toggleClass('is-selected', isVal).attr('aria-pressed', String(isVal))
-      })
-
-      const isAdmin = !!(window.okfWebState && window.okfWebState.user && window.okfWebState.user.isSystemAdmin)
-      $buttons.prop('disabled', !isAdmin)
-      if (!isAdmin) {
-        $help.text('Only a System Admin can change whether setup info appears on the sign-in page.')
-      }
-
-      if (!$('#external-auth-showinfo-control').data('bound')) {
-        $('#external-auth-showinfo-control').data('bound', true).on('click', '[data-external-auth-showinfo]', async function () {
-          const nextVal = $(this).attr('data-external-auth-showinfo') === 'true'
-          $buttons.prop('disabled', true)
+      if (!$panel.data('bound')) {
+        $panel.data('bound', true)
+        $panel.on('click', '[data-system-setting]', async function () {
+          const $btn = $(this)
+          if ($btn.prop('disabled')) return
+          const key = $btn.attr('data-system-setting')
+          const nextVal = $btn.attr('data-value') === 'true'
+          const $groupButtons = $btn.closest('.preferences-segmented-control').find('[data-system-setting]')
+          $groupButtons.prop('disabled', true)
           try {
-            const headers = { 'Content-Type': 'application/json' }
-            if (window.okfWebState && window.okfWebState.csrfToken) {
-              headers['X-CSRF-TOKEN'] = window.okfWebState.csrfToken
-            }
-            const saveRes = await window.fetch('/api/auth/settings', {
-              method: 'PUT',
-              credentials: 'same-origin',
-              headers,
-              body: JSON.stringify({ showExternalAuthInfo: nextVal })
-            })
-            if (!saveRes.ok) {
-              throw new Error('Could not save external sign-in setting.')
-            }
-            $buttons.each(function () {
-              const isVal = $(this).attr('data-external-auth-showinfo') === String(nextVal)
-              $(this).toggleClass('is-selected', isVal).attr('aria-pressed', String(isVal))
-            })
-            setStatus(nextVal ? 'Setup info will appear on the sign-in page.' : 'Setup info hidden from the sign-in page.', 'success')
+            const payload = {}
+            payload[key] = nextVal
+            await saveSystemAdminSettings(payload, 'System admin settings saved.')
           } catch (error) {
-            setStatus(getErrorMessage(error, 'Could not save external sign-in setting'), 'error')
+            setStatus(getErrorMessage(error, 'Could not save system admin setting'), 'error')
+            await loadSystemAdminSettings()
+          }
+        })
+
+        $('#system-admin-save-banner').on('click', async function () {
+          const $btn = $(this)
+          $btn.prop('disabled', true)
+          try {
+            const loginBanner = $('#system-admin-login-banner').val().toString()
+            await saveSystemAdminSettings({ loginBanner }, 'Login banner saved.')
+          } catch (error) {
+            setStatus(getErrorMessage(error, 'Could not save login banner'), 'error')
           } finally {
-            $buttons.prop('disabled', false)
+            $btn.prop('disabled', false)
+          }
+        })
+
+        $('#system-admin-clear-banner').on('click', async function () {
+          const $btn = $(this)
+          $btn.prop('disabled', true)
+          try {
+            await saveSystemAdminSettings({ loginBanner: '' }, 'Login banner cleared.')
+          } catch (error) {
+            setStatus(getErrorMessage(error, 'Could not clear login banner'), 'error')
+          } finally {
+            $btn.prop('disabled', false)
           }
         })
       }
@@ -8479,11 +8639,18 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
   }
 
   function openSettings() {
+    const isAdmin = !!(window.okfWebState && window.okfWebState.user && window.okfWebState.user.isSystemAdmin)
+    $('#system-admin-nav-button').prop('hidden', !isAdmin)
+    if (!isAdmin && activePreferenceSection === 'system-admin') {
+      activePreferenceSection = 'general'
+    }
     $('#settings-overlay').prop('hidden', false)
     setActivePreferenceSection(activePreferenceSection)
     syncPreferenceControls()
     $('#settings-close-button').trigger('focus')
-    loadExternalAuthSettings()
+    if (isAdmin) {
+      loadSystemAdminSettings()
+    }
     loadLookupSettings().catch(function (error) {
       setStatus(getErrorMessage(error, 'Could not load lookup settings'), 'error')
       $('#lookup-settings-groups').html('<div class="empty-lookup-settings">Could not load lookup values.</div>')
@@ -9988,6 +10155,12 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
       if (!await showConfirmationDialog('Delete comment?', 'Delete this comment? This cannot be undone.', 'Delete comment')) return
       deleteComment(Number($(this).attr('data-comment-id'))).catch(function (error) {
         setStatus(getErrorMessage(error, 'Could not delete comment'), 'error')
+      })
+    })
+    $('#timeline-list').on('click', '.timeline-delete-log-button', async function () {
+      if (!await showConfirmationDialog('Delete log entry?', 'Delete this log entry? This cannot be undone.', 'Delete log entry')) return
+      deleteLogEntry(Number($(this).attr('data-log-id'))).catch(function (error) {
+        setStatus(getErrorMessage(error, 'Could not delete log entry'), 'error')
       })
     })
     $('#editor-mode').on('change', function () {

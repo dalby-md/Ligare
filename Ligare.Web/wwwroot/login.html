@@ -27,6 +27,8 @@
       </nav>
     </header>
 
+    <div id="loginBanner" class="login-banner hidden" role="status"></div>
+
     <div class="auth-primary web-shell-modal-body">
       <h2 id="subtitle" class="hidden">Sign in to your workspace</h2>
       <div id="modeTabs" class="preferences-segmented-control hidden" role="group" aria-label="Account access">
@@ -85,7 +87,7 @@
           <pre>dotnet user-secrets set "Auth:Google:Enabled" "true" --project Ligare.Web
 dotnet user-secrets set "Auth:Google:ClientId" "YOUR_CLIENT_ID" --project Ligare.Web
 dotnet user-secrets set "Auth:Google:ClientSecret" "YOUR_CLIENT_SECRET" --project Ligare.Web</pre>
-          <p>Admins can hide this notice in <strong>Settings → General → External sign-in &amp; database configuration</strong>. See <a href="https://github.com/dalby-md/Ligare/blob/main/docs/DEPLOYMENT.md" target="_blank" rel="noopener">docs/DEPLOYMENT.md</a>.</p>
+          <p>Admins can hide this notice in <strong>Settings → System admin</strong>. See <a href="https://github.com/dalby-md/Ligare/blob/main/docs/DEPLOYMENT.md" target="_blank" rel="noopener">docs/DEPLOYMENT.md</a>.</p>
         </div>
       </details>
 
@@ -100,7 +102,7 @@ dotnet user-secrets set "Auth:Google:ClientSecret" "YOUR_CLIENT_SECRET" --projec
 dotnet user-secrets set "Auth:EntraId:TenantId" "YOUR_TENANT_ID" --project Ligare.Web
 dotnet user-secrets set "Auth:EntraId:ClientId" "YOUR_CLIENT_ID" --project Ligare.Web
 dotnet user-secrets set "Auth:EntraId:ClientSecret" "YOUR_CLIENT_SECRET" --project Ligare.Web</pre>
-          <p>Admins can hide this notice in <strong>Settings → General → External sign-in &amp; database configuration</strong>. See <a href="https://github.com/dalby-md/Ligare/blob/main/docs/DEPLOYMENT.md" target="_blank" rel="noopener">docs/DEPLOYMENT.md</a>.</p>
+          <p>Admins can hide this notice in <strong>Settings → System admin</strong>. See <a href="https://github.com/dalby-md/Ligare/blob/main/docs/DEPLOYMENT.md" target="_blank" rel="noopener">docs/DEPLOYMENT.md</a>.</p>
         </div>
       </details>
 
@@ -116,7 +118,7 @@ dotnet user-secrets set "Database:ConnectionString" "Host=localhost;Database=lig
 # SQL Server (MSSQL)
 dotnet user-secrets set "Database:Provider" "SqlServer" --project Ligare.Web
 dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=Ligare;User Id=sa;Password=YOUR_PASSWORD;TrustServerCertificate=True;" --project Ligare.Web</pre>
-          <p>Or use Docker Compose profiles (<code>--profile sqlite</code>, <code>--profile postgres</code>, <code>--profile mssql</code>). Admins can hide setup notices in <strong>Settings → General → External sign-in &amp; database configuration</strong>. See <a href="https://github.com/dalby-md/Ligare/blob/main/docs/DEPLOYMENT.md" target="_blank" rel="noopener">docs/DEPLOYMENT.md</a>.</p>
+          <p>Or use Docker Compose profiles (<code>--profile sqlite</code>, <code>--profile postgres</code>, <code>--profile mssql</code>). Admins can hide setup notices in <strong>Settings → System admin</strong>. See <a href="https://github.com/dalby-md/Ligare/blob/main/docs/DEPLOYMENT.md" target="_blank" rel="noopener">docs/DEPLOYMENT.md</a>.</p>
         </div>
       </details>
     </aside>
@@ -155,6 +157,7 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
         invite_required: 'This server is invite-only. Please use an invitation link or ask an admin to invite your email.',
         registration_closed: 'New account registration is disabled on this server.',
         external_failed: 'External sign-in was cancelled or failed.',
+        provider_disabled: 'That sign-in provider is currently disabled on this server.',
         missing_claims: 'Your identity provider did not return an email address.'
       };
 
@@ -210,6 +213,16 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
       } catch {
         showError('Unable to reach server.');
         return;
+      }
+
+      const loginBanner = document.getElementById('loginBanner');
+      const bannerText = typeof config.loginBanner === 'string' ? config.loginBanner.trim() : '';
+      if (bannerText) {
+        loginBanner.textContent = bannerText;
+        loginBanner.classList.remove('hidden');
+      } else {
+        loginBanner.textContent = '';
+        loginBanner.classList.add('hidden');
       }
 
       const firstRun = !config.hasAnyUsers;

@@ -96,10 +96,11 @@ public sealed class GoogleAuthOptions
 
     public string ClientSecret { get; set; } = string.Empty;
 
-    public bool IsConfigured =>
-        Enabled
-        && !string.IsNullOrWhiteSpace(ClientId)
+    public bool HasCredentials =>
+        !string.IsNullOrWhiteSpace(ClientId)
         && !string.IsNullOrWhiteSpace(ClientSecret);
+
+    public bool IsConfigured => Enabled && HasCredentials;
 }
 
 public sealed class EntraIdAuthOptions
@@ -114,9 +115,10 @@ public sealed class EntraIdAuthOptions
 
     public bool AutoProvisionTenantUsers { get; set; } = true;
 
-    public bool IsConfigured =>
-        Enabled
-        && !string.IsNullOrWhiteSpace(TenantId)
+    public bool HasCredentials =>
+        !string.IsNullOrWhiteSpace(TenantId)
         && !string.IsNullOrWhiteSpace(ClientId)
         && !string.IsNullOrWhiteSpace(ClientSecret);
+
+    public bool IsConfigured => Enabled && HasCredentials;
 }

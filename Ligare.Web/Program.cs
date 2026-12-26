@@ -124,7 +124,7 @@ var authBuilder = builder.Services.AddAuthentication(options =>
     })
     .AddScheme<AuthenticationSchemeOptions, PatAuthenticationHandler>(PatAuthenticationHandler.SchemeName, _ => { });
 
-if (authOptions.Google.IsConfigured)
+if (authOptions.Google.HasCredentials)
 {
     authBuilder.AddGoogle(AuthEndpoints.GoogleScheme, options =>
     {
@@ -134,7 +134,7 @@ if (authOptions.Google.IsConfigured)
     });
 }
 
-if (authOptions.EntraId.IsConfigured)
+if (authOptions.EntraId.HasCredentials)
 {
     authBuilder.AddOpenIdConnect(AuthEndpoints.EntraIdScheme, options =>
     {
@@ -200,6 +200,7 @@ builder.Services.AddSingleton<IAttachmentStorage, ConfigurableAttachmentStorage>
 
 builder.Services.AddScoped<IAppPreferencePathProvider, WebPreferencePathProvider>();
 builder.Services.AddScoped<AppPreferenceService>();
+builder.Services.AddScoped<SystemSettingsService>();
 builder.Services.AddScoped<LookupSeedService>();
 builder.Services.AddScoped<WorkspaceService>();
 builder.Services.AddScoped<ApiTokenService>();

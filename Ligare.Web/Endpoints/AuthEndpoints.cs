@@ -1,6 +1,4 @@
 using System.Security.Claims;
-using System.Text.Json;
-using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
@@ -17,7 +15,6 @@ public static class AuthEndpoints
 {
     public const string EntraIdScheme = "EntraId";
     public const string GoogleScheme = "Google";
-    private const string ShowExternalAuthInfoKey = "showExternalAuthInfo";
 
     public static void MapAuthEndpoints(this WebApplication app)
     {
@@ -28,34 +25,22 @@ public static class AuthEndpoints
             IOptions<DeploymentOptions> deployment,
             IOptions<DatabaseOptions> database,
             IOptions<AuthOptions> auth,
+            SystemSettingsService systemSettings,
             CancellationToken ct) =>
         {
             var hasAnyUsers = await dbContext.Users.AnyAsync(ct);
             var effectiveRegMode = deployment.Value.IsPersonalMode
                 ? RegistrationModes.SingleUser
                 : auth.Value.RegistrationMode;
-            var showExternalAuthInfo = await ReadShowExternalAuthInfoAsync(dbContext, ct);
+            var settings = await systemSettings.GetAsync(ct);
 
-            return Results.Ok(new
-            {
-                deploymentMode = deployment.Value.Mode,
-                isPersonalMode = deployment.Value.IsPersonalMode,
-                databaseProvider = database.Value.NormalizedProvider,
-                registrationMode = effectiveRegMode,
-                hasAnyUsers,
-                enableLocalLogin = auth.Value.EnableLocalLogin,
-                showExternalAuthInfo,
-                googleEnabled = auth.Value.Google.IsConfigured,
-                googleMissingCredentials = auth.Value.Google.Enabled && !auth.Value.Google.IsConfigured,
-                entraIdEnabled = auth.Value.EntraId.IsConfigured,
-                entraIdMissingCredentials = auth.Value.EntraId.Enabled && !auth.Value.EntraId.IsConfigured
-            });
+            return Results.Ok(ToConfigResponse(deployment.Value, database.Value, effectiveRegMode, hasAnyUsers, settings));
         }).AllowAnonymous();
 
         group.MapPut("/settings", async (
-            UpdateAuthSettingsRequest request,
-            AppDbContext dbContext,
+            UpdateSystemSettingsRequest request,
             ICurrentUserContext currentUser,
+            SystemSettingsService systemSettings,
             CancellationToken ct) =>
         {
             if (!currentUser.IsAuthenticated || currentUser.UserId is not Guid userId)
@@ -68,39 +53,27 @@ public static class AuthEndpoints
                 return Results.Forbid();
             }
 
-            var pref = await dbContext.UserPreferences
-                .FirstOrDefaultAsync(p => p.UserId == userId, ct);
-
-            JsonObject root;
-            if (pref is null)
+            try
             {
-                root = new JsonObject();
-                pref = new UserPreference
+                var updated = await systemSettings.UpdateAsync(userId, request, ct);
+                return Results.Ok(new
                 {
-                    UserId = userId,
-                    PreferencesJson = "{}",
-                    UpdatedUtc = DateTime.UtcNow
-                };
-                dbContext.UserPreferences.Add(pref);
+                    enableLocalLogin = updated.EnableLocalLogin,
+                    showExternalAuthInfo = updated.ShowExternalAuthInfo,
+                    loginBanner = updated.LoginBanner,
+                    googleEnabled = updated.GoogleEnabled,
+                    googleHasCredentials = updated.GoogleHasCredentials,
+                    googleMissingCredentials = updated.GoogleMissingCredentials,
+                    entraIdEnabled = updated.EntraIdEnabled,
+                    entraIdHasCredentials = updated.EntraIdHasCredentials,
+                    entraIdMissingCredentials = updated.EntraIdMissingCredentials,
+                    allowSystemAdminLogEntryDeletion = updated.AllowSystemAdminLogEntryDeletion
+                });
             }
-            else
+            catch (ValidationException ex)
             {
-                try
-                {
-                    root = JsonNode.Parse(pref.PreferencesJson) as JsonObject ?? new JsonObject();
-                }
-                catch (JsonException)
-                {
-                    root = new JsonObject();
-                }
+                return Results.BadRequest(new { error = "ValidationFailed", message = ex.Message });
             }
-
-            root[ShowExternalAuthInfoKey] = request.ShowExternalAuthInfo;
-            pref.PreferencesJson = root.ToJsonString();
-            pref.UpdatedUtc = DateTime.UtcNow;
-            await dbContext.SaveChangesAsync(ct);
-
-            return Results.Ok(new { showExternalAuthInfo = request.ShowExternalAuthInfo });
         }).RequireAuthorization();
 
         group.MapGet("/me", async (
@@ -153,9 +126,10 @@ public static class AuthEndpoints
             WorkspaceService workspaceService,
             IOptions<DeploymentOptions> deployment,
             IOptions<AuthOptions> auth,
+            SystemSettingsService systemSettings,
             CancellationToken ct) =>
         {
-            if (!auth.Value.EnableLocalLogin)
+            if (!(await systemSettings.GetAsync(ct)).EnableLocalLogin)
             {
                 return Results.BadRequest(new { error = "LocalDisabled", message = "Local registration is disabled on this server." });
             }
@@ -242,10 +216,10 @@ public static class AuthEndpoints
             UserManager<AppUser> userManager,
             SignInManager<AppUser> signInManager,
             WorkspaceService workspaceService,
-            IOptions<AuthOptions> auth,
+            SystemSettingsService systemSettings,
             CancellationToken ct) =>
         {
-            if (!auth.Value.EnableLocalLogin)
+            if (!(await systemSettings.GetAsync(ct)).EnableLocalLogin)
             {
                 return Results.BadRequest(new { error = "LocalDisabled", message = "Local password sign-in is disabled on this server." });
             }
@@ -285,15 +259,17 @@ public static class AuthEndpoints
             return Results.Ok(new { signedOut = true });
         });
 
-        group.MapGet("/external/{provider}", (
+        group.MapGet("/external/{provider}", async (
             string provider,
             string? inviteToken,
-            IOptions<AuthOptions> auth) =>
+            SystemSettingsService systemSettings,
+            CancellationToken ct) =>
         {
+            var settings = await systemSettings.GetAsync(ct);
             var scheme = provider.ToLowerInvariant() switch
             {
-                "google" when auth.Value.Google.IsConfigured => GoogleScheme,
-                "entraid" or "microsoft" when auth.Value.EntraId.IsConfigured => EntraIdScheme,
+                "google" when settings.GoogleEnabled => GoogleScheme,
+                "entraid" or "microsoft" when settings.EntraIdEnabled => EntraIdScheme,
                 _ => null
             };
 
@@ -323,6 +299,7 @@ public static class AuthEndpoints
             WorkspaceService workspaceService,
             IOptions<DeploymentOptions> deployment,
             IOptions<AuthOptions> auth,
+            SystemSettingsService systemSettings,
             CancellationToken ct) =>
         {
             var authResult = await httpContext.AuthenticateAsync(IdentityConstants.ExternalScheme);
@@ -335,6 +312,17 @@ public static class AuthEndpoints
                 ? s
                 : authResult.Ticket?.AuthenticationScheme ?? "External";
             var inviteToken = authResult.Properties?.Items.TryGetValue("inviteToken", out var t) == true ? t : null;
+
+            var settings = await systemSettings.GetAsync(ct);
+            var providerEnabled = string.Equals(scheme, GoogleScheme, StringComparison.OrdinalIgnoreCase)
+                ? settings.GoogleEnabled
+                : string.Equals(scheme, EntraIdScheme, StringComparison.OrdinalIgnoreCase)
+                    && settings.EntraIdEnabled;
+            if (!providerEnabled)
+            {
+                await httpContext.SignOutAsync(IdentityConstants.ExternalScheme);
+                return Results.Redirect("/login.html?error=provider_disabled");
+            }
 
             var providerKey = authResult.Principal.FindFirstValue(ClaimTypes.NameIdentifier)
                 ?? authResult.Principal.FindFirstValue("oid")
@@ -432,43 +420,30 @@ public static class AuthEndpoints
         }).AllowAnonymous();
     }
 
-    private static async Task<bool> ReadShowExternalAuthInfoAsync(AppDbContext dbContext, CancellationToken ct)
+    private static object ToConfigResponse(
+        DeploymentOptions deployment,
+        DatabaseOptions database,
+        string effectiveRegMode,
+        bool hasAnyUsers,
+        SystemSettingsSnapshot settings) => new
     {
-        var adminPrefJson = await dbContext.UserPreferences
-            .AsNoTracking()
-            .Join(
-                dbContext.Users.AsNoTracking().Where(u => u.IsSystemAdmin),
-                p => p.UserId,
-                u => u.Id,
-                (p, _) => new { p.PreferencesJson, p.UpdatedUtc })
-            .OrderByDescending(x => x.UpdatedUtc)
-            .Select(x => x.PreferencesJson)
-            .FirstOrDefaultAsync(ct);
-
-        if (string.IsNullOrWhiteSpace(adminPrefJson))
-        {
-            return true;
-        }
-
-        try
-        {
-            using var doc = JsonDocument.Parse(adminPrefJson);
-            if (doc.RootElement.ValueKind == JsonValueKind.Object
-                && doc.RootElement.TryGetProperty(ShowExternalAuthInfoKey, out var prop)
-                && (prop.ValueKind == JsonValueKind.True || prop.ValueKind == JsonValueKind.False))
-            {
-                return prop.GetBoolean();
-            }
-        }
-        catch (JsonException)
-        {
-            // Fall back to default true if preferences JSON is malformed.
-        }
-
-        return true;
-    }
+        deploymentMode = deployment.Mode,
+        isPersonalMode = deployment.IsPersonalMode,
+        databaseProvider = database.NormalizedProvider,
+        registrationMode = effectiveRegMode,
+        hasAnyUsers,
+        enableLocalLogin = settings.EnableLocalLogin,
+        showExternalAuthInfo = settings.ShowExternalAuthInfo,
+        loginBanner = settings.LoginBanner,
+        googleEnabled = settings.GoogleEnabled,
+        googleHasCredentials = settings.GoogleHasCredentials,
+        googleMissingCredentials = settings.GoogleMissingCredentials,
+        entraIdEnabled = settings.EntraIdEnabled,
+        entraIdHasCredentials = settings.EntraIdHasCredentials,
+        entraIdMissingCredentials = settings.EntraIdMissingCredentials,
+        allowSystemAdminLogEntryDeletion = settings.AllowSystemAdminLogEntryDeletion
+    };
 }
 
 public sealed record RegisterRequest(string Email, string Password, string? DisplayName, string? InviteToken);
 public sealed record LoginRequest(string Email, string Password);
-public sealed record UpdateAuthSettingsRequest(bool ShowExternalAuthInfo);
