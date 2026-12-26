@@ -258,6 +258,7 @@ public sealed class DemoRetentionService(
         return new DemoUserStatusDto(
             Enabled: true,
             RetentionDays: retentionDays,
+            MaxInvitedUsersPerUser: Math.Max(0, options.MaxInvitedUsersPerUser),
             IsExempt: user.IsSystemAdmin,
             UserExpiresUtc: userExpiresUtc,
             ActiveWorkspaceExpiresUtc: activeWorkspaceExpiresUtc,
@@ -330,6 +331,7 @@ public sealed class DemoRetentionService(
 public sealed record DemoUserStatusDto(
     bool Enabled,
     int RetentionDays,
+    int MaxInvitedUsersPerUser,
     bool IsExempt,
     DateTime? UserExpiresUtc,
     DateTime? ActiveWorkspaceExpiresUtc,

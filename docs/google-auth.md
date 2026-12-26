@@ -4,7 +4,7 @@ Ligare uses `Microsoft.AspNetCore.Authentication.Google` to sign users in with G
 
 - The first account created on an empty database becomes the **System Admin** (`IsSystemAdmin = true`).
 - Outside demo mode, new Google accounts follow **Settings → System admin → Registration and invitations → Google and Microsoft Entra ID**. Demo mode accepts any Google account without an invitation. Existing accounts keep their sign-in access. Outside demo mode, Personal and SingleUser deployments remain closed after setup.
-- Google OAuth is the only sign-in method permitted when Demo Mode is active (`Demo:UserRetentionDays > 0`).
+- Google OAuth is the only way to create an account without an invitation in Demo Mode (`Demo:UserRetentionDays > 0`).
 
 For Microsoft Entra ID, see [entra-auth.md](entra-auth.md). For hosting, databases, Docker, and IIS, see [DEPLOYMENT.md](DEPLOYMENT.md).
 
@@ -68,7 +68,7 @@ Auth__Google__ClientSecret=YOUR_GOOGLE_CLIENT_SECRET
 Optional related settings:
 
 - `Auth__RegistrationMode=Open` — sets the initial registration policy for both local and external accounts. Saved provider settings take precedence.
-- `Demo__UserRetentionDays=30` — enables Demo Mode (Google-only sign-in, blocking `UNDERSTOOD` acknowledgement modal, upper expiry warning bar, and automatic deletion of non-admin users and the workspaces they own after `N` days).
+- `Demo__UserRetentionDays=30` — enables Demo Mode (Google sign-in and invitation-only local registration, blocking `UNDERSTOOD` acknowledgement modal, upper expiry warning bar, and automatic deletion of non-admin users and the workspaces they own after `N` days).
 
 Alternatively, configure the `Auth:Google` section in `appsettings.Production.json` outside source control.
 

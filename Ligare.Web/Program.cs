@@ -204,6 +204,7 @@ builder.Services.AddScoped<AppPreferenceService>();
 builder.Services.AddScoped<SystemSettingsService>();
 builder.Services.AddScoped<DemoRetentionService>();
 builder.Services.AddScoped<LookupSeedService>();
+builder.Services.AddSingleton<IInviteCodeProtector, InviteCodeProtector>();
 builder.Services.AddScoped<WorkspaceService>();
 builder.Services.AddScoped<ApiTokenService>();
 builder.Services.AddScoped<ImageService>();

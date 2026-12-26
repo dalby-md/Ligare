@@ -112,6 +112,6 @@ Ligare registers the Entra ID OpenID Connect scheme at startup whenever `TenantI
 | Redirect to `/login.html?error=missing_claims` | The ID token did not include a user identifier (`nameidentifier` / `oid` / `sub`) or email (`email` / `preferred_username`). Ensure the account has a valid email or UPN and OpenID scopes (`openid`, `profile`, `email`) are enabled. |
 | Redirect to `/login.html?error=invite_required` | Check the registration policy and use a valid invitation link for the signed-in email address. |
 | Redirect to `/login.html?error=registration_closed` | `Deployment:Mode` is `Personal`, or `Auth:RegistrationMode` is `SingleUser`, and an account already exists. |
-| Redirect to `/login.html?error=demo_google_only` | Demo Mode (`Demo:UserRetentionDays > 0`) is enabled, which restricts login to Google accounts only. |
+| Redirect to `/login.html?error=demo_google_only` | Demo Mode (`Demo:UserRetentionDays > 0`) is enabled, which allows Google and local accounts but disables Microsoft Entra ID. |
 | Redirect to `/login.html?error=provider_disabled` | Microsoft Entra ID was turned Off in **Settings → System admin** during the sign-in flow. Re-enable it there or set `Auth:EntraId:Enabled=true`. |
 | `entraIdHasCredentials` is `false` after setting `dotnet user-secrets` | `Ligare.Web` started in `Production` instead of `Development`. Set `ASPNETCORE_ENVIRONMENT=Development` before running `dotnet run`, or pass `Auth__EntraId__*` as environment variables. |

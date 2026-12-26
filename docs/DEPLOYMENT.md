@@ -84,15 +84,19 @@ Both **Google OAuth** and **Microsoft Entra ID** are configured with boolean `"E
 
 ## Registration and invitations
 
-**Demo mode is open to every Google account.** When `Demo__UserRetentionDays` is positive, the local policy is locked to **Invited users only** and the external policy to **Anyone**. Only Google can sign in. Local registration, password sign-in and Microsoft Entra ID remain disabled even with an invitation. Demo mode overrides SingleUser and Personal registration restrictions. Turning it off restores the saved settings.
+Invitation codes encrypt the invitation ID, email address and optional suggested display name. Preserve the [ASP.NET Core Data Protection keys](https://learn.microsoft.com/en-us/aspnet/core/security/data-protection/configuration/default-settings?view=aspnetcore-10.0) and application identity across deployments. If the keys are lost, reissue outstanding links. Treat links as private because anyone holding a valid link for a new local account can set its password. Local users can edit the suggested name at signup. Google and Entra sign-in update the saved name when the provider supplies one.
 
-The first account becomes System Admin. In multi-user deployments, **Settings → System admin** controls local registration, Google and Microsoft Entra ID registration, and who can invite new users. Both registration settings inherit the previous shared policy or `Auth__RegistrationMode` until set individually. All users can issue account invitations by default. Outside demo mode, Personal and SingleUser deployments remain closed after setup.
+**Demo mode is open to every Google account.** When `Demo__UserRetentionDays` is positive, the local policy is locked to **Invited users only** and the external policy to **Anyone**. Bootstrap the first administrator through Google. Local registration requires a matching, unused and unexpired invitation. Returning local users sign in with their passwords. Microsoft Entra ID remains disabled. New-user invitations default to **System admins only** in the demo unless an administrator has saved another choice. Demo mode overrides SingleUser and Personal registration restrictions. Turning it off restores the saved settings.
+
+The first account becomes System Admin. In multi-user deployments, **Settings → System admin** controls local registration, Google and Microsoft Entra ID registration, and who can invite new users. Both registration settings inherit the previous shared policy or `Auth__RegistrationMode` until set individually. Outside demo mode, all users can issue account invitations by default. Outside demo mode, Personal and SingleUser deployments remain closed after setup.
+
+**Who can browse registered users?** defaults to **System admins only** in all installations. **All workspace owners** exposes registered names and email addresses to owners and allows them to add existing users directly to their own workspaces. Keep the default for public demos. Direct additions count toward the same demo limit as invitations.
 
 Choose **Invited users only** on both rows to require an invitation for all new accounts. Existing accounts keep their sign-in access. **System admins only** restricts new-user invitations and prevents outstanding links issued by non-admins from authorizing registration. Workspace owners may still invite existing accounts. See [Invite people](help/account-access.md#invite-people).
 
 ## Email
 
-Ligare does **not** currently send email (there is no SMTP/MailKit integration). Workspace invitations are shared as copyable links generated in the **Invite** dialog.
+Ligare does **not** currently send email (there is no SMTP/MailKit integration). Workspace invitations are shared as copyable links generated in the **Invite** dialog. See [mails.md](mails.md) for the planned design, hosting notes, DNS requirements, and related issues.
 
 ## Configuration Reference
 
@@ -103,7 +107,8 @@ Ligare does **not** currently send email (there is no SMTP/MailKit integration).
 | `Database__ConnectionString` | Connection string | SQLite file path, PostgreSQL connection string, or SQL Server connection string. |
 | `Database__AutoMigrateOnStartup` | `true` \| `false` | Defaults to `true`. If you set `false`, apply the provider’s migrations before starting Ligare. In both modes Ligare seeds empty lookup tables and creates a default list for each workspace without lists. |
 | `Attachments__Storage` | `Database` \| `FileSystem` | Stores attachments in DB blobs (default) or on disk under `Attachments__FileSystemRoot`. |
-| `Demo__UserRetentionDays` | Non-negative integer, default `0` | Any value `> 0` activates Demo Mode: restricts login to Google (keeping local and Entra ID controls visible but disabled), shows a blocking `UNDERSTOOD` warning modal and upper red warning bar, and automatically deletes non-admin users and the workspaces they own after `N` days. |
+| `Demo__UserRetentionDays` | Non-negative integer, default `0` | Any value `> 0` activates Demo Mode: allows Google sign-in and invited local accounts, disables Entra ID, shows a blocking `UNDERSTOOD` warning modal and upper red warning bar, and automatically deletes non-admin users and the workspaces they own after `N` days. |
+| `Demo__MaxInvitedUsersPerUser` | Non-negative integer, default `5` | Demo only. Each sender, including an admin, can invite this many distinct email addresses across account and workspace links. Accepted and unexpired invitations count. Expired, unused links release capacity. Set to `0` to disable new invitations. |
 | `Auth__RegistrationMode` | `SingleUser` \| `InviteOnly` \| `Open` | Initial registration policy. SingleUser always prevents additional accounts. |
 | `Auth__RequestsPerMinute` | Positive integer, default `30` | Shared per-server limit for local registration and sign-in requests. Excess requests return HTTP 429. |
 | `Auth__EnableLocalLogin` | `true` \| `false` | Default value for email/password sign-in (can be overridden at runtime in **Settings → System admin**). |

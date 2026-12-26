@@ -4831,6 +4831,52 @@ body.is-resizing-editor * {
   color: var(--text-muted);
 }
 
+.web-shell-modal:has(.ws-invite-panel) {
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+}
+
+.ws-invite-panel:not([hidden]) {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.ws-invite-results {
+  max-height: 12rem;
+  overflow: auto;
+  border: 1px solid var(--line-subtle);
+  border-radius: 8px;
+}
+
+.ws-invite-results:empty { display: none; }
+
+.ws-invite-results label {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 9px 12px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.ws-invite-results label + label { border-top: 1px solid var(--line-subtle); }
+.ws-invite-results label:hover,
+.ws-invite-results label:has(:checked) { background: var(--surface-subtle); }
+.ws-invite-results small { display: block; color: var(--text-muted); }
+.ws-invite-results input[type="radio"] {
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  accent-color: var(--theme-accent);
+}
+
+.ws-invite-results span { min-width: 0; }
+.ws-invite-switch { grid-auto-columns: minmax(0, 1fr); }
+
 .web-shell-modal-field {
   display: flex;
   flex-direction: column;

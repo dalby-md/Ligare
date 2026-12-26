@@ -22,6 +22,7 @@ public sealed class SystemSettingsService(
     private const string InviteOnlyKey = "inviteOnly";
     private const string LocalInviteOnlyKey = "localInviteOnly";
     private const string ExternalInviteOnlyKey = "externalInviteOnly";
+    private const string OwnerDirectoryKey = "allowOwnerDirectory";
     private const string AdminInvitesOnlyKey = "adminInvitesOnly";
     private const int MaxLoginBannerLength = 2000;
 
@@ -124,6 +125,8 @@ public sealed class SystemSettingsService(
             root[LocalInviteOnlyKey] = local;
         if ((request.ExternalInviteOnly ?? request.InviteOnly) is bool external)
             root[ExternalInviteOnlyKey] = external;
+        if (request.AllowOwnerDirectory.HasValue)
+            root[OwnerDirectoryKey] = request.AllowOwnerDirectory.Value;
         if (request.AdminInvitesOnly.HasValue)
             root[AdminInvitesOnlyKey] = request.AdminInvitesOnly.Value;
         if (request.ShowExternalAuthInfo.HasValue)
@@ -157,7 +160,9 @@ public sealed class SystemSettingsService(
         var inviteOnly = string.Equals(auth.RegistrationMode, RegistrationModes.InviteOnly, StringComparison.OrdinalIgnoreCase);
         var localInviteOnly = inviteOnly;
         var externalInviteOnly = inviteOnly;
-        var adminInvitesOnly = false;
+        var demo = demoOptions.Value.IsEnabled;
+        var adminInvitesOnly = demo;
+        var allowOwnerDirectory = false;
 
         if (!string.IsNullOrWhiteSpace(json))
         {
@@ -173,7 +178,10 @@ public sealed class SystemSettingsService(
                         localInviteOnly = local;
                     if (TryGetBool(root, ExternalInviteOnlyKey, out var external))
                         externalInviteOnly = external;
-                    TryGetBool(root, AdminInvitesOnlyKey, out adminInvitesOnly);
+                    if (TryGetBool(root, OwnerDirectoryKey, out var ownerDirectory))
+                        allowOwnerDirectory = ownerDirectory;
+                    if (TryGetBool(root, AdminInvitesOnlyKey, out var adminsOnly))
+                        adminInvitesOnly = adminsOnly;
                     if (TryGetBool(root, ShowExternalAuthInfoKey, out var bShow))
                         showExternalAuthInfo = bShow;
                     if (root.TryGetProperty(LoginBannerKey, out var bannerProp) && bannerProp.ValueKind == JsonValueKind.String)
@@ -194,8 +202,7 @@ public sealed class SystemSettingsService(
             }
         }
 
-        // Demo sign-in is Google-only. Keep the saved registration policy for when demo mode ends.
-        var demo = demoOptions.Value.IsEnabled;
+        // Demo overrides must not change the stored policy for normal deployments.
         var singleUser = deploymentOptions.Value.IsPersonalMode
             || string.Equals(auth.RegistrationMode, RegistrationModes.SingleUser, StringComparison.OrdinalIgnoreCase);
         string Mode(bool restricted) => singleUser ? RegistrationModes.SingleUser
@@ -204,7 +211,7 @@ public sealed class SystemSettingsService(
         return new SystemSettingsSnapshot(
             ShowExternalAuthInfo: showExternalAuthInfo,
             LoginBanner: loginBanner,
-            EnableLocalLogin: enableLocalLogin,
+            EnableLocalLogin: demo || enableLocalLogin,
             GoogleEnabled: rawGoogleEnabled && auth.Google.HasCredentials,
             GoogleHasCredentials: auth.Google.HasCredentials,
             GoogleMissingCredentials: rawGoogleEnabled && !auth.Google.HasCredentials,
@@ -215,7 +222,8 @@ public sealed class SystemSettingsService(
             DemoMode: demo,
             LocalRegistrationMode: demo ? RegistrationModes.InviteOnly : Mode(localInviteOnly),
             ExternalRegistrationMode: demo ? RegistrationModes.Open : Mode(externalInviteOnly),
-            AdminInvitesOnly: adminInvitesOnly);
+            AdminInvitesOnly: adminInvitesOnly,
+            AllowOwnerDirectory: allowOwnerDirectory);
     }
 
     private static bool TryGetBool(JsonElement root, string key, out bool value)
@@ -246,8 +254,13 @@ public sealed record SystemSettingsSnapshot(
     bool DemoMode,
     string LocalRegistrationMode,
     string ExternalRegistrationMode,
-    bool AdminInvitesOnly)
+    bool AdminInvitesOnly,
+    bool AllowOwnerDirectory)
 {
+    public bool CanBrowseUsers(bool isAdmin, string? role) =>
+        RegistrationMode != RegistrationModes.SingleUser && role is not null &&
+        (isAdmin || (AllowOwnerDirectory && WorkspaceRoles.IsOwner(role)));
+
     // Retain the single mode for clients that only use it to display the local form.
     public string RegistrationMode => DemoMode ? ExternalRegistrationMode : LocalRegistrationMode;
     public bool InviteOnly => RegistrationMode == RegistrationModes.InviteOnly;
@@ -263,4 +276,5 @@ public sealed record UpdateSystemSettingsRequest(
     bool? InviteOnly = null,
     bool? LocalInviteOnly = null,
     bool? ExternalInviteOnly = null,
-    bool? AdminInvitesOnly = null);
+    bool? AdminInvitesOnly = null,
+    bool? AllowOwnerDirectory = null);

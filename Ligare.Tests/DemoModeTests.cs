@@ -31,7 +31,7 @@ public sealed class DemoModeTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public async Task DemoMode_BlocksLocalAndEntraEndpoints()
+    public async Task DemoMode_RequiresInvitationEvenBeforeBootstrapAndBlocksEntra()
     {
         await using var factory = CreateFactory(retentionDays: 7);
         using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
@@ -39,22 +39,22 @@ public sealed class DemoModeTests(ITestOutputHelper output)
         var cfg = await client.GetFromJsonAsync<JsonElement>("/api/auth/config");
         Assert.True(cfg.GetProperty("demoMode").GetBoolean());
         Assert.Equal(7, cfg.GetProperty("demoRetentionDays").GetInt32());
-        Assert.False(cfg.GetProperty("enableLocalLogin").GetBoolean());
+        Assert.True(cfg.GetProperty("enableLocalLogin").GetBoolean());
         Assert.False(cfg.GetProperty("entraIdEnabled").GetBoolean());
 
         using var reg = await client.PostAsJsonAsync("/api/auth/register", new
         {
             email = "demo@example.com", password = "Password123!", displayName = "Demo"
         });
-        Assert.Equal(HttpStatusCode.BadRequest, reg.StatusCode);
-        Assert.Equal("DemoMode", (await reg.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("error").GetString());
+        Assert.Equal(HttpStatusCode.Forbidden, reg.StatusCode);
+        Assert.Equal("InviteRequired", (await reg.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("error").GetString());
 
         using var login = await client.PostAsJsonAsync("/api/auth/login", new
         {
             email = "demo@example.com", password = "Password123!"
         });
-        Assert.Equal(HttpStatusCode.BadRequest, login.StatusCode);
-        Assert.Equal("DemoMode", (await login.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("error").GetString());
+        Assert.Equal(HttpStatusCode.Unauthorized, login.StatusCode);
+        Assert.False((await client.GetFromJsonAsync<JsonElement>("/api/auth/config")).GetProperty("hasAnyUsers").GetBoolean());
 
         using var entra = await client.GetAsync("/api/auth/external/entraid");
         Assert.Equal(HttpStatusCode.BadRequest, entra.StatusCode);

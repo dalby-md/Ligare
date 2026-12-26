@@ -1814,6 +1814,16 @@
                         <button class="preference-choice" type="button" data-system-setting="adminInvitesOnly" data-value="true" aria-pressed="false">System admins only</button>
                       </div>
                     </div>
+                    <div class="preference-row">
+                      <div class="preference-row-copy">
+                        <strong>Who can browse registered users?</strong>
+                        <span>Search names and email addresses and add people directly to a workspace. Other owners can still send invitation links by email address.</span>
+                      </div>
+                      <div class="preferences-segmented-control" role="group" aria-label="Who can browse registered users?">
+                        <button class="preference-choice" type="button" data-system-setting="allowOwnerDirectory" data-value="false" aria-pressed="false">System admins only</button>
+                        <button class="preference-choice" type="button" data-system-setting="allowOwnerDirectory" data-value="true" aria-pressed="false">All workspace owners</button>
+                      </div>
+                    </div>
                   </div>
 
                   <h4 id="preferences-system-admin-title">Sign-in methods</h4>
@@ -8803,7 +8813,7 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
     $('#system-registration [data-system-setting]').prop('disabled', false)
     $('#system-registration [data-system-setting="localInviteOnly"], #system-registration [data-system-setting="externalInviteOnly"]').prop('disabled', demo)
     $('#local-registration-help').text(demo
-      ? 'Locked in demo mode. Local registration and password sign-in are disabled, even with an invitation.'
+      ? 'Locked in demo mode. New local accounts require a valid invitation. Returning users can sign in with their password.'
       : 'Who can create a new account with an email address and password.')
     $('#external-registration-help').text(demo
       ? 'Locked in demo mode. Any Google account can sign in. Microsoft Entra ID is disabled.'
@@ -8812,6 +8822,7 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
       localInviteOnly: demo || localMode === 'InviteOnly',
       externalInviteOnly: !demo && externalMode === 'InviteOnly',
       adminInvitesOnly: !!cfg.adminInvitesOnly,
+      allowOwnerDirectory: !!cfg.allowOwnerDirectory,
       enableLocalLogin: cfg.enableLocalLogin !== false,
       googleEnabled: !!cfg.googleEnabled,
       entraIdEnabled: !!cfg.entraIdEnabled,

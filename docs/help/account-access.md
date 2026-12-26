@@ -1,10 +1,30 @@
 # Sign-in and invitations
 
+## What to expect on a regular installation
+
+Your account and workspaces stay on the server where you created them. Ligare does not automatically delete them after a trial period. Your administrator controls backups, retention and available sign-in options.
+
+- **Personal installation** — You work in your own workspace. Once the first account is set up, registration closes.
+- **Team installation** — You start with a personal workspace. Use the workspace switcher to open shared workspaces. Viewers can read tasks, editors can change them and owners can also manage access.
+- **Moving between installations** — Accounts and memberships do not transfer automatically. Use **Data → Export JSON** on the original server and **Data → Import JSON** on the new server to bring over selected workspace data. Ask workspace owners to grant access on the new server.
+
 ## Sign in or create an account
 
 **Already have an account?** Choose **Sign in** or use your usual provider. Switching registration to invitation only does not block existing accounts.
 
-**New to Ligare?** Use a sign-in method shown on your server. For a local account, choose **Create account**. Check the sign-in page to see which methods require an invitation. Local accounts and Google or Microsoft accounts can have different rules. If your method requires an invitation, open the link first.
+**New to Ligare?** Use a sign-in method shown on your server. For a local account, choose **Create account** and enter your display name, email and password. Check the sign-in page to see which methods require an invitation. Local accounts and Google or Microsoft accounts can have different rules. If your method requires an invitation, open the link first.
+
+## Accept an invitation
+
+The link contains an encrypted code with your email address and any suggested name. Keep the link private.
+
+- **New local account** — Open the link, check or enter your display name, enter your password twice and choose **Set password and join**.
+- **Existing local account** — Open the link, choose **Sign in** and enter your current password. Your existing display name stays the same.
+- **Google or Microsoft** — Choose the account with the invited email address.
+
+A workspace invitation opens the shared workspace. An account-only invitation gives you a personal workspace.
+
+Ligare saves the name provided by Google or Microsoft Entra ID when you sign in. If the provider omits your name, Ligare keeps your saved name. For a local account, the name you enter at signup takes precedence over the invitation. If both are blank, Ligare uses your email address.
 
 ## If an invitation fails
 
@@ -14,10 +34,11 @@
 
 ## Invite people
 
-- To share a workspace, select it and choose **Invite** beside the workspace switcher. Enter the person's email and choose a role. Owners and system admins who belong to the workspace can do this.
-- To invite someone to create an account without sharing a workspace, open your account menu and choose **Invite to Ligare**. This option appears when you can invite new users.
-- Choose **Create invite link** and share the link privately. Ligare sends no email. The link works once, expires after seven days by default and requires the invited email address.
-- When you receive a link, open it and choose **Sign in** if you already have an account. Otherwise create an account with the invited address. A workspace link opens the shared workspace.
+Select a workspace and choose **Invite**. If you have directory access, choose **Existing user** to search registered users by name or email. Select a person and role, then choose **Add to workspace**. They can select the workspace after refreshing Ligare. No link or password is needed. People who already belong to this workspace are excluded.
+
+To share a private invitation link instead, choose **New user** or **Invite by email** when shown. Without directory access the link form opens directly. Enter the exact email address. For a new user you can suggest a display name. Choose a role and **Create invite link**. Share the link privately. Ligare sends no email. The link works once and expires after seven days by default.
+
+To invite someone without sharing a workspace, choose **Invite to Ligare** in your account menu. This option appears when you can invite new users.
 
 ## Registration and invitations
 
@@ -27,6 +48,7 @@ As a system administrator on a multi-user server, open **Settings → System adm
 | --- | --- |
 | Local accounts | **Anyone** or **Invited users only** for email and password registration. |
 | Google and Microsoft Entra ID | **Anyone** or **Invited users only** for first sign-in through either enabled provider. |
+| Who can browse registered users? | **System admins only** by default. **All workspace owners** lets owners search registered names and email addresses and add existing users directly to workspaces they own. |
 | Who can invite new users? | **All users** or **System admins only**. Workspace owners can still invite people with existing accounts. |
 
 For example, choose **Invited users only** for local accounts and **Anyone** for Google and Microsoft Entra ID. Someone signing in with Google can create an account immediately. Someone registering with a password needs an invitation. These choices do not enable a disabled sign-in method.

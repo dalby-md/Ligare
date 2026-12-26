@@ -2,11 +2,23 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Ligare.Core.Data;
+using Ligare.Core.Options;
 
 namespace Ligare.Core.Services;
 
-public sealed partial class WorkspaceService(AppDbContext dbContext)
+public sealed record InviteIdentity(Guid Id, string Email, string? DisplayName = null);
+public sealed record ValidatedInvite(WorkspaceInvite Invitation, string? DisplayName);
+
+public interface IInviteCodeProtector
+{
+    string Protect(InviteIdentity identity);
+    InviteIdentity? Read(string code);
+}
+
+public sealed partial class WorkspaceService(AppDbContext dbContext, IOptions<DemoOptions> demoOptions,
+    IInviteCodeProtector codes)
 {
     public async Task<Workspace> EnsurePersonalWorkspaceAsync(AppUser user, CancellationToken cancellationToken = default)
     {
@@ -134,11 +146,69 @@ public sealed partial class WorkspaceService(AppDbContext dbContext)
             .ToListAsync(cancellationToken);
     }
 
+    public async Task AddExistingMemberAsync(Guid workspaceId, Guid userId, string role, Guid addedBy,
+        CancellationToken ct)
+    {
+        if (!WorkspaceRoles.IsValid(role))
+            throw new ValidationException("Invalid workspace role.", "role");
+
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(
+            System.Data.IsolationLevel.Serializable, ct);
+        var email = await dbContext.Users.Where(u => u.Id == userId).Select(u => u.Email).SingleOrDefaultAsync(ct);
+        if (string.IsNullOrWhiteSpace(email))
+            throw new ValidationException("This account is no longer available.", "userId");
+        if (await dbContext.WorkspaceMembers.AnyAsync(m => m.WorkspaceId == workspaceId && m.UserId == userId, ct))
+            throw new ValidationException("This person already belongs to the workspace.", "userId");
+
+        var now = DateTime.UtcNow;
+        if (demoOptions.Value.IsEnabled)
+        {
+            // Record an already accepted invitation for the shared demo allowance. No link is issued.
+            var normalizedEmail = email.Trim().ToLowerInvariant();
+            await CheckDemoLimitAsync(addedBy, normalizedEmail, now, ct);
+            dbContext.WorkspaceInvites.Add(new WorkspaceInvite
+            {
+                WorkspaceId = workspaceId, Email = normalizedEmail, Role = role, InvitedByUserId = addedBy,
+                TokenHash = HashToken(Guid.NewGuid().ToString()), CreatedUtc = now, AcceptedUtc = now, ExpiresUtc = now
+            });
+        }
+        dbContext.WorkspaceMembers.Add(new WorkspaceMember
+        {
+            WorkspaceId = workspaceId, UserId = userId, Role = role, JoinedUtc = now
+        });
+        await dbContext.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+    }
+
+    private async Task CheckDemoLimitAsync(Guid invitedByUserId, string normalizedEmail, DateTime now,
+        CancellationToken cancellationToken)
+    {
+        if (demoOptions.Value.IsEnabled)
+        {
+            var limit = demoOptions.Value.MaxInvitedUsersPerUser;
+            if (limit <= 0)
+                throw new ValidationException("Invitations are disabled on this demo server.", "email");
+
+            var recipients = dbContext.WorkspaceInvites
+                .Where(i => i.InvitedByUserId == invitedByUserId && (i.AcceptedUtc != null || i.ExpiresUtc > now))
+                .Select(i => i.Email).Distinct();
+            if (!await recipients.ContainsAsync(normalizedEmail, cancellationToken)
+                && await recipients.CountAsync(cancellationToken) >= limit)
+            {
+                var people = limit == 1 ? "1 person" : $"{limit} people";
+                throw new ValidationException(
+                    $"You have reached the demo limit of {people} across all workspaces. You can still invite the same people again.",
+                    "email");
+            }
+        }
+    }
+
     public async Task<WorkspaceInviteCreatedDto> CreateInviteAsync(
         Guid? workspaceId,
         string email,
         string role,
         Guid invitedByUserId,
+        string? displayName = null,
         int expiresInDays = 7,
         CancellationToken cancellationToken = default)
     {
@@ -153,13 +223,27 @@ public sealed partial class WorkspaceService(AppDbContext dbContext)
             throw new ValidationException("Invalid workspace role.", "role");
         }
 
-        var rawToken = Convert.ToHexString(RandomNumberGenerator.GetBytes(24)).ToLowerInvariant();
-        var tokenHash = HashToken(rawToken);
+        var name = string.IsNullOrWhiteSpace(displayName) ? null : displayName.Trim();
+        if (name is not null && (name.Length > 200 || name.Any(char.IsControl)))
+            throw new ValidationException("Enter a display name of at most 200 characters.", "displayName");
+        if (normalizedEmail.Length > 256)
+            throw new ValidationException("Email addresses must be at most 256 characters.", "email");
+
+        // A concurrent request must not be able to claim the same last slot.
+        var demo = demoOptions.Value;
+        await using var transaction = demo.IsEnabled
+            ? await dbContext.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken)
+            : null;
         var now = DateTime.UtcNow;
+        await CheckDemoLimitAsync(invitedByUserId, normalizedEmail, now, cancellationToken);
+
+        var id = Guid.NewGuid();
+        var rawToken = codes.Protect(new InviteIdentity(id, normalizedEmail, name));
+        var tokenHash = HashToken(rawToken);
 
         var invite = new WorkspaceInvite
         {
-            Id = Guid.NewGuid(),
+            Id = id,
             WorkspaceId = workspaceId,
             Email = normalizedEmail,
             Role = role,
@@ -172,6 +256,9 @@ public sealed partial class WorkspaceService(AppDbContext dbContext)
         dbContext.WorkspaceInvites.Add(invite);
         await dbContext.SaveChangesAsync(cancellationToken);
 
+        if (transaction is not null)
+            await transaction.CommitAsync(cancellationToken);
+
         return new WorkspaceInviteCreatedDto(
             invite.Id,
             invite.WorkspaceId,
@@ -181,22 +268,34 @@ public sealed partial class WorkspaceService(AppDbContext dbContext)
             invite.ExpiresUtc);
     }
 
-    public async Task<WorkspaceInvite?> FindValidInviteAsync(
+    public async Task<ValidatedInvite?> FindValidInviteAsync(
         string? rawToken,
         string? email,
         CancellationToken cancellationToken = default,
         bool requireAdmin = false)
     {
-        if (string.IsNullOrWhiteSpace(rawToken) || string.IsNullOrWhiteSpace(email))
+        if (string.IsNullOrWhiteSpace(rawToken) || rawToken.Length > 8192)
             return null;
 
-        var hash = HashToken(rawToken.Trim());
-        var normalizedEmail = email.Trim().ToLowerInvariant();
+        var code = rawToken.Trim();
+        var hash = HashToken(code);
         var now = DateTime.UtcNow;
-        return await dbContext.WorkspaceInvites.SingleOrDefaultAsync(
-            i => i.TokenHash == hash && i.Email == normalizedEmail && i.AcceptedUtc == null && i.ExpiresUtc > now
+        var invite = await dbContext.WorkspaceInvites.SingleOrDefaultAsync(
+            i => i.TokenHash == hash && i.AcceptedUtc == null && i.ExpiresUtc > now
                 && (!requireAdmin || dbContext.Users.Any(u => u.Id == i.InvitedByUserId && u.IsSystemAdmin)),
             cancellationToken);
+        if (invite is null || (!string.IsNullOrWhiteSpace(email)
+            && !string.Equals(email.Trim(), invite.Email, StringComparison.OrdinalIgnoreCase)))
+            return null;
+
+        // Previously issued codes were 24 random bytes encoded as lowercase hex.
+        if (code.Length == 48 && code.All(Uri.IsHexDigit))
+            return new ValidatedInvite(invite, null);
+
+        var identity = codes.Read(code);
+        return identity is not null && identity.Id == invite.Id && identity.Email == invite.Email
+            ? new ValidatedInvite(invite, identity.DisplayName)
+            : null;
     }
 
     public async Task AcceptInviteAsync(

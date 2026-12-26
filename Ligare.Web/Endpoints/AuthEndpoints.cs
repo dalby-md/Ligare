@@ -61,7 +61,8 @@ public static class AuthEndpoints
                     updated.DemoMode,
                     updated.InviteOnly,
                     updated.AdminInvitesOnly,
-                    enableLocalLogin = !updated.DemoMode && updated.EnableLocalLogin,
+                    updated.AllowOwnerDirectory,
+                    enableLocalLogin = updated.EnableLocalLogin,
                     showExternalAuthInfo = updated.ShowExternalAuthInfo,
                     loginBanner = updated.LoginBanner,
                     googleEnabled = updated.DemoMode ? updated.GoogleHasCredentials : updated.GoogleEnabled,
@@ -81,7 +82,7 @@ public static class AuthEndpoints
 
         group.MapGet("/me", async (
             HttpContext httpContext,
-            ICurrentUserContext currentUser,
+            HttpCurrentUserContext currentUser,
             WorkspaceService workspaceService,
             WorkspaceRevisions revisions,
             SystemSettingsService systemSettings,
@@ -129,6 +130,7 @@ public static class AuthEndpoints
             return Results.Ok(new
             {
                 authenticated = true,
+                canBrowseUsers = !currentUser.IsApiTokenAuth && settings.CanBrowseUsers(currentUser.IsSystemAdmin, currentUser.WorkspaceRole),
                 canInviteUsers = settings.RegistrationMode != RegistrationModes.SingleUser
                     && (currentUser.IsSystemAdmin || !settings.AdminInvitesOnly),
                 csrfToken = tokens.RequestToken,
@@ -173,6 +175,18 @@ public static class AuthEndpoints
             return Results.Ok(new { acknowledged = true });
         }).RequireAuthorization();
 
+        // Only return the sender's suggestion. Never look up or expose a registered profile here.
+        group.MapPost("/invite-name", async (InviteNameRequest request, HttpContext http,
+            WorkspaceService workspaces, SystemSettingsService settings, CancellationToken ct) =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            var policy = await settings.GetAsync(ct);
+            var invite = policy.EnableLocalLogin && policy.RegistrationMode != RegistrationModes.SingleUser
+                ? await workspaces.FindValidInviteAsync(request.InviteToken, null, ct, policy.AdminInvitesOnly)
+                : null;
+            return Results.Ok(new { displayName = invite?.DisplayName });
+        }).AllowAnonymous().RequireRateLimiting("auth");
+
         group.MapPost("/register", async (
             RegisterRequest request,
             HttpContext httpContext,
@@ -188,7 +202,6 @@ public static class AuthEndpoints
             if (demo.Value.IsEnabled)
             {
                 await demoRetention.RunSweepAsync(force: false, ct);
-                return Results.BadRequest(new { error = "DemoMode", message = "Demo mode only allows signing in with Google." });
             }
 
             var settings = await systemSettings.GetAsync(ct);
@@ -198,8 +211,10 @@ public static class AuthEndpoints
             }
 
             var email = request.Email?.Trim().ToLowerInvariant() ?? string.Empty;
-            var displayName = string.IsNullOrWhiteSpace(request.DisplayName) ? email : request.DisplayName.Trim();
-            if (string.IsNullOrWhiteSpace(email) || !email.Contains('@'))
+            var displayName = string.IsNullOrWhiteSpace(request.DisplayName) ? null : request.DisplayName.Trim();
+            if (displayName is not null && (displayName.Length > 200 || displayName.Any(char.IsControl)))
+                return Results.BadRequest(new { message = "Enter a display name of at most 200 characters." });
+            if (string.IsNullOrWhiteSpace(request.InviteToken) && (string.IsNullOrWhiteSpace(email) || !email.Contains('@')))
             {
                 return Results.BadRequest(new { error = "ValidationFailed", message = "A valid email address is required." });
             }
@@ -218,13 +233,19 @@ public static class AuthEndpoints
                 return Results.Json(new { error = "InviteRequired", message = "Use a valid invitation link for this email address." },
                     statusCode: StatusCodes.Status403Forbidden);
 
+            if (validInvite is not null)
+            {
+                email = validInvite.Invitation.Email;
+                displayName ??= validInvite.DisplayName;
+            }
+
             var user = new AppUser
             {
                 Id = Guid.NewGuid(),
                 UserName = email,
                 Email = email,
                 EmailConfirmed = true,
-                DisplayName = displayName,
+                DisplayName = displayName ?? email,
                 IsSystemAdmin = !hasAnyUsers,
                 CreatedUtc = DateTime.UtcNow,
                 LastLoginUtc = DateTime.UtcNow
@@ -249,7 +270,7 @@ public static class AuthEndpoints
             return Results.Ok(new
             {
                 user = new { user.Id, user.Email, user.DisplayName, user.IsSystemAdmin },
-                activeWorkspaceId = validInvite?.WorkspaceId ?? personalWorkspace.Id,
+                activeWorkspaceId = validInvite?.Invitation.WorkspaceId ?? personalWorkspace.Id,
                 workspaces
             });
         }).AllowAnonymous().RequireRateLimiting("auth");
@@ -268,7 +289,6 @@ public static class AuthEndpoints
             if (demo.Value.IsEnabled)
             {
                 await demoRetention.RunSweepAsync(force: false, ct);
-                return Results.BadRequest(new { error = "DemoMode", message = "Demo mode only allows signing in with Google." });
             }
 
             if (!(await systemSettings.GetAsync(ct)).EnableLocalLogin)
@@ -277,8 +297,13 @@ public static class AuthEndpoints
             }
 
             var email = request.Email?.Trim().ToLowerInvariant() ?? string.Empty;
+            var invite = await workspaceService.FindValidInviteAsync(request.InviteToken, email, ct);
+            if (invite is not null)
+                email = invite.Invitation.Email;
+            if (string.IsNullOrWhiteSpace(email))
+                return Results.BadRequest(new { error = "InvalidInvite", message = "Use a valid invitation or sign in without the link." });
             var user = await userManager.FindByEmailAsync(email);
-            if (user is null)
+            if (user is null || (demo.Value.IsEnabled && await demoRetention.IsUserExpiredAsync(user.Id, ct)))
             {
                 return Results.Unauthorized();
             }
@@ -292,7 +317,6 @@ public static class AuthEndpoints
             user.LastLoginUtc = DateTime.UtcNow;
             await userManager.UpdateAsync(user);
             var personal = await workspaceService.EnsurePersonalWorkspaceAsync(user, ct);
-            var invite = await workspaceService.FindValidInviteAsync(request.InviteToken, user.Email, ct);
             if (invite is not null)
                 await AcceptAndSelectAsync(httpContext, workspaceService, invite, user, ct);
             var workspaces = await workspaceService.GetUserWorkspacesAsync(user.Id, ct);
@@ -300,7 +324,7 @@ public static class AuthEndpoints
             return Results.Ok(new
             {
                 user = new { user.Id, user.Email, user.DisplayName, user.IsSystemAdmin },
-                activeWorkspaceId = invite?.WorkspaceId ?? personal.Id,
+                activeWorkspaceId = invite?.Invitation.WorkspaceId ?? personal.Id,
                 workspaces
             });
         }).AllowAnonymous().RequireRateLimiting("auth");
@@ -323,7 +347,7 @@ public static class AuthEndpoints
         {
             if (demo.Value.IsEnabled && !string.Equals(provider, "google", StringComparison.OrdinalIgnoreCase))
             {
-                return Results.BadRequest(new { error = "DemoMode", message = "Demo mode only allows signing in with Google." });
+                return Results.BadRequest(new { error = "DemoMode", message = "Microsoft Entra ID is unavailable in demo mode." });
             }
 
             var settings = await systemSettings.GetAsync(ct);
@@ -402,7 +426,17 @@ public static class AuthEndpoints
                 ?? authResult.Principal.FindFirstValue("sub");
             var email = (authResult.Principal.FindFirstValue(ClaimTypes.Email)
                 ?? authResult.Principal.FindFirstValue("preferred_username"))?.Trim().ToLowerInvariant();
-            var displayName = authResult.Principal.FindFirstValue(ClaimTypes.Name) ?? email ?? "User";
+            var providerName = new[]
+            {
+                authResult.Principal.FindFirstValue("name"),
+                authResult.Principal.FindFirstValue(ClaimTypes.Name),
+                string.Join(" ", new[]
+                {
+                    authResult.Principal.FindFirstValue(ClaimTypes.GivenName) ?? authResult.Principal.FindFirstValue("given_name"),
+                    authResult.Principal.FindFirstValue(ClaimTypes.Surname) ?? authResult.Principal.FindFirstValue("family_name")
+                })
+            }.Select(value => value?.Trim()).FirstOrDefault(value =>
+                value is { Length: > 0 and <= 200 } && !string.Equals(value, email, StringComparison.OrdinalIgnoreCase));
 
             if (string.IsNullOrWhiteSpace(providerKey) || string.IsNullOrWhiteSpace(email))
             {
@@ -430,7 +464,7 @@ public static class AuthEndpoints
                     UserName = email,
                     Email = email,
                     EmailConfirmed = true,
-                    DisplayName = displayName,
+                    DisplayName = providerName ?? validInvite?.DisplayName ?? email,
                     IsSystemAdmin = !hasAnyUsers,
                     CreatedUtc = DateTime.UtcNow,
                     LastLoginUtc = DateTime.UtcNow
@@ -461,6 +495,8 @@ public static class AuthEndpoints
                     await userManager.AddLoginAsync(user, new UserLoginInfo(scheme, providerKey, scheme));
                 }
 
+                if (providerName is not null)
+                    user.DisplayName = providerName;
                 user.LastLoginUtc = DateTime.UtcNow;
                 await userManager.UpdateAsync(user);
                 await workspaceService.EnsurePersonalWorkspaceAsync(user, ct);
@@ -472,24 +508,28 @@ public static class AuthEndpoints
         }).AllowAnonymous();
     }
 
-    private static async Task<(WorkspaceInvite? Invite, string? Rejection)> CheckRegistrationAsync(
+    private static async Task<(ValidatedInvite? Invite, string? Rejection)> CheckRegistrationAsync(
         bool hasUsers, string? token, string email, string mode, SystemSettingsSnapshot settings,
         WorkspaceService workspaces, CancellationToken ct)
     {
-        if (!hasUsers) return (null, null);
+        // An empty demo must bootstrap through Google, never an uninvited local account.
+        if (!hasUsers)
+            return (null, string.IsNullOrWhiteSpace(email) || (settings.DemoMode && mode == RegistrationModes.InviteOnly)
+                ? "invite_required" : null);
         if (mode == RegistrationModes.SingleUser) return (null, "registration_closed");
         if (mode == RegistrationModes.Open && string.IsNullOrWhiteSpace(token)) return (null, null);
 
         var invite = await workspaces.FindValidInviteAsync(token, email, ct, settings.AdminInvitesOnly);
-        // An invalid link must never grant membership or block access to the public demo.
-        return (invite, invite is null && !settings.DemoMode ? "invite_required" : null);
+        // Only open Google registration can ignore an invalid link in the demo.
+        var optional = settings.DemoMode && mode == RegistrationModes.Open;
+        return (invite, invite is null && !optional ? "invite_required" : null);
     }
 
     private static async Task AcceptAndSelectAsync(HttpContext context, WorkspaceService workspaces,
-        WorkspaceInvite invite, AppUser user, CancellationToken ct)
+        ValidatedInvite invite, AppUser user, CancellationToken ct)
     {
-        await workspaces.AcceptInviteAsync(invite, user, ct);
-        if (invite.WorkspaceId is Guid id)
+        await workspaces.AcceptInviteAsync(invite.Invitation, user, ct);
+        if (invite.Invitation.WorkspaceId is Guid id)
             WorkspaceAndTokenEndpoints.SelectWorkspace(context, id);
     }
 
@@ -508,10 +548,11 @@ public static class AuthEndpoints
         settings.ExternalRegistrationMode,
         settings.InviteOnly,
         settings.AdminInvitesOnly,
+        settings.AllowOwnerDirectory,
         hasAnyUsers,
         demoMode = demo.IsEnabled,
         demoRetentionDays = demo.UserRetentionDays,
-        enableLocalLogin = demo.IsEnabled ? false : settings.EnableLocalLogin,
+        enableLocalLogin = settings.EnableLocalLogin,
         showExternalAuthInfo = settings.ShowExternalAuthInfo,
         loginBanner = settings.LoginBanner,
         googleEnabled = demo.IsEnabled ? settings.GoogleHasCredentials : settings.GoogleEnabled,
@@ -524,6 +565,7 @@ public static class AuthEndpoints
     };
 }
 
-public sealed record RegisterRequest(string Email, string Password, string? DisplayName, string? InviteToken);
-public sealed record LoginRequest(string Email, string Password, string? InviteToken = null);
+public sealed record InviteNameRequest(string InviteToken);
+public sealed record RegisterRequest(string? Email, string Password, string? DisplayName, string? InviteToken);
+public sealed record LoginRequest(string? Email, string Password, string? InviteToken = null);
 public sealed record DemoAcknowledgeRequest(string? Confirmation);

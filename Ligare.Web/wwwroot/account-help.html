@@ -30,7 +30,8 @@
         const config = await fetch('/api/auth/config', { cache: 'no-store' });
         if (!config.ok) throw new Error('Configuration unavailable');
         const guide = article.querySelector('a');
-        if ((await config.json()).demoMode) {
+        const regularGuide = new URLSearchParams(location.search).get('guide') === 'regular';
+        if ((await config.json()).demoMode && !regularGuide) {
           document.title = 'Sign-in, invitations and demo access — Ligare';
           guide.href = '/help/demo-access.md';
         }

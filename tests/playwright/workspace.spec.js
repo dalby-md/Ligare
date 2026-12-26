@@ -520,6 +520,7 @@ test.describe('Signed-in workspace', () => {
         savedPayload = route.request().postDataJSON();
         if ('localInviteOnly' in savedPayload) policy.localRegistrationMode = savedPayload.localInviteOnly ? 'InviteOnly' : 'Open';
         if ('externalInviteOnly' in savedPayload) policy.externalRegistrationMode = savedPayload.externalInviteOnly ? 'InviteOnly' : 'Open';
+        if ('allowOwnerDirectory' in savedPayload) policy.allowOwnerDirectory = savedPayload.allowOwnerDirectory;
         if ('adminInvitesOnly' in savedPayload) policy.adminInvitesOnly = savedPayload.adminInvitesOnly;
         await route.fulfill({
           status: 200,
@@ -563,6 +564,12 @@ test.describe('Signed-in workspace', () => {
     await invitations.getByText('System admins only').click();
     await expect(invitations.getByText('System admins only')).toHaveAttribute('aria-pressed', 'true');
     expect(savedPayload).toEqual({ adminInvitesOnly: true });
+    const directory = page.getByRole('group', { name: 'Who can browse registered users?' });
+    await expect(directory.getByText('System admins only')).toHaveAttribute('aria-pressed', 'true');
+    await directory.getByText('All workspace owners').click();
+    await expect(directory.getByText('All workspace owners')).toHaveAttribute('aria-pressed', 'true');
+    expect(savedPayload).toEqual({ allowOwnerDirectory: true });
+    await expect(invitations.getByText('System admins only')).toHaveAttribute('aria-pressed', 'true');
     await expect(registration.getByText('Invited users only')).toHaveAttribute('aria-pressed', 'true');
     await page.locator('#system-admin-login-banner').fill('Maintenance tonight');
     await page.locator('#system-admin-save-banner').click();
@@ -581,8 +588,8 @@ test.describe('Signed-in workspace', () => {
     });
     const policy = {
       demoMode: true, localRegistrationMode: 'InviteOnly', externalRegistrationMode: 'Open',
-      enableLocalLogin: false, googleEnabled: true, googleHasCredentials: true,
-      entraIdEnabled: false, adminInvitesOnly: false
+      enableLocalLogin: true, googleEnabled: true, googleHasCredentials: true,
+      entraIdEnabled: false, adminInvitesOnly: true
     };
     await page.route('**/api/auth/config', route => route.fulfill({ json: policy }));
     await page.route('**/api/auth/settings', route =>
@@ -595,14 +602,17 @@ test.describe('Signed-in workspace', () => {
     const external = page.getByRole('group', { name: 'Google and Microsoft Entra ID', exact: true });
     await expect(local.getByText('Invited users only')).toHaveAttribute('aria-pressed', 'true');
     await expect(external.getByText('Anyone')).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('#local-registration-help')).toContainText('even with an invitation');
+    await expect(page.locator('#local-registration-help')).toContainText('require a valid invitation');
     for (const group of [local, external]) {
       await expect(group.getByText('Anyone')).toBeDisabled();
       await expect(group.getByText('Invited users only')).toBeDisabled();
     }
-    const admins = page.getByRole('button', { name: 'System admins only', exact: true });
-    await admins.click();
+    const directory = page.getByRole('group', { name: 'Who can browse registered users?' });
+    await expect(directory.getByText('System admins only')).toHaveAttribute('aria-pressed', 'true');
+    const admins = page.getByRole('group', { name: 'Who can invite new users?' }).getByText('System admins only');
     await expect(admins).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('button', { name: 'All users', exact: true }).click();
+    await expect(admins).toHaveAttribute('aria-pressed', 'false');
     await expect(local.getByText('Anyone')).toBeDisabled();
     await expect(external.getByText('Invited users only')).toBeDisabled();
   });
@@ -708,18 +718,25 @@ test.describe('Signed-in workspace', () => {
     await page.locator('#shell-account').click();
     await page.getByRole('button', { name: 'Invite to Ligare' }).click();
     await expect(page.locator('#ws-invite-role')).toHaveCount(0);
+    await page.locator('#ws-invite-name').fill('Søren Jensen');
+    const submitted = page.waitForRequest(request => request.url().endsWith('/api/invites'));
     await page.locator('#ws-invite-email').fill(email);
     await page.getByRole('button', { name: 'Create invite link' }).click();
+    expect((await submitted).postDataJSON()).toEqual({ email, displayName: 'Søren Jensen' });
     const guest = await browser.newPage();
     try {
       await guest.goto(await page.locator('#ws-invite-link').inputValue());
-      await guest.locator('#email').fill(email);
-      await guest.locator('#displayName').fill('Guest');
+      await expect(guest.locator('#email')).toBeHidden();
+      await expect(guest.locator('#displayName')).toHaveValue('Søren Jensen');
+      await guest.locator('#displayName').fill('Søren J.');
+      await expect(guest.locator('#authForm input:visible')).toHaveCount(3);
       await guest.locator('#password').fill('Password123!');
       await guest.locator('#confirmPassword').fill('Password123!');
       await guest.locator('#submitBtn').click();
       await expect(guest.locator('#okf-workspace-select option')).toHaveCount(1);
       const me = await (await guest.request.get('/api/auth/me')).json();
+      expect(me.user.displayName).toBe('Søren J.');
+      expect(me.user.email).toBe(email);
       expect(me.activeRole).toBe('Owner');
       expect(me.activeWorkspaceId).not.toBe(await page.locator('#okf-workspace-select').inputValue());
     } finally {
@@ -727,10 +744,82 @@ test.describe('Signed-in workspace', () => {
     }
   });
 
+  test('both invitation dialogs show the configured demo limit and explain a full allowance', async ({ page }) => {
+    await page.route('**/api/auth/me', async route => {
+      const response = await route.fetch();
+      const json = await response.json();
+      json.demo = { enabled: true, isExempt: true, maxInvitedUsersPerUser: 3 };
+      await route.fulfill({ response, json });
+    });
+    await page.route('**/api/**/invites', route => route.fulfill({
+      status: 400, json: { message: 'You have reached the demo limit of 3 people across all workspaces.' }
+    }));
+    await page.reload();
+    await page.locator('#first-run-skip-button').click();
+    await page.getByRole('button', { name: 'Invite', exact: true }).click();
+    const modal = page.locator('#web-shell-modal-overlay');
+    await expect(modal).toContainText('3 people across all your workspaces');
+    await page.locator('#ws-invite-email').fill('extra@example.com');
+    await page.getByRole('button', { name: 'Create invite link' }).click();
+    await expect(modal).toContainText('reached the demo limit');
+    await expect(page.locator('#ws-invite-email')).toHaveValue('extra@example.com');
+    await page.keyboard.press('Escape');
+    await page.locator('#shell-account').click();
+    await page.getByRole('button', { name: 'Invite to Ligare' }).click();
+    await expect(modal).toContainText('3 people across all your workspaces');
+  });
+
+  test('owner searches registered users, switches modes and adds a viewer without a link', async ({ page }) => {
+    const id = randomUUID();
+    await page.route('**/api/auth/me', async route => {
+      const response = await route.fetch();
+      await route.fulfill({ response, json: { ...await response.json(), canBrowseUsers: true } });
+    });
+    await page.route('**/member-candidates?*', route => {
+      const q = new URL(route.request().url()).searchParams.get('q');
+      return route.fulfill({ json: q === 'Alex' ? [{ id, displayName: 'Alex Grant', email: 'alex@example.com' }] : [] });
+    });
+    let payload;
+    await page.route('**/workspaces/*/members', route => {
+      payload = route.request().postDataJSON();
+      return route.fulfill({ json: { added: true } });
+    });
+    await page.reload();
+    await page.locator('#first-run-skip-button').click();
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.getByRole('button', { name: 'Invite', exact: true }).click();
+    const modal = page.locator('#web-shell-modal-overlay');
+    const search = modal.getByLabel('Find a registered user');
+    await expect(search).toBeFocused();
+    await expect(modal).toContainText('No matching users');
+    await modal.getByRole('button', { name: 'New user' }).click();
+    await expect(modal.locator('#ws-invite-email')).toBeFocused();
+    await modal.getByRole('button', { name: 'Existing user' }).click();
+    await search.fill('Alex');
+    const person = modal.getByRole('radio', { name: /Alex Grant.*alex@example.com/ });
+    await person.check();
+    expect((await person.boundingBox()).width).toBeLessThanOrEqual(20);
+    expect(await modal.locator('.web-shell-modal').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await search.fill('missing');
+    await expect(person).toHaveCount(0);
+    await modal.getByText('Add to workspace').click();
+    await expect(modal).toContainText('Select a registered user first');
+    expect(payload).toBeUndefined();
+    await search.fill('Alex');
+    await person.check();
+    await modal.getByLabel('Workspace role').selectOption('Viewer');
+    await modal.getByText('Add to workspace').click();
+    await expect(modal).toContainText('added as Viewer');
+    expect(payload).toEqual({ userId: id, role: 'Viewer' });
+    await expect(modal.locator('#ws-invite-link')).toHaveCount(0);
+    await modal.getByText('Done').click();
+    await expect(modal).toBeHidden();
+  });
+
   test('restricted owners can invite existing members but cannot issue account links', async ({ page }) => {
     await page.route('**/api/auth/me', async route => {
       const response = await route.fetch();
-      await route.fulfill({ response, json: { ...await response.json(), canInviteUsers: false } });
+      await route.fulfill({ response, json: { ...await response.json(), canInviteUsers: false, canBrowseUsers: false } });
     });
     await page.reload();
     await page.locator('#first-run-skip-button').click();
@@ -740,6 +829,8 @@ test.describe('Signed-in workspace', () => {
     await page.getByRole('button', { name: 'Invite', exact: true }).click();
     await expect(page.locator('#web-shell-modal-overlay')).toContainText('Invite an existing Ligare user');
     await expect(page.locator('#ws-invite-role')).toBeVisible();
+    await expect(page.locator('#ws-invite-search')).toHaveCount(0);
+    await expect(page.locator('#ws-invite-email')).toBeVisible();
   });
 
   test('an invited viewer can open the shared queue in a second browser context', async ({ page, browser }) => {
@@ -754,14 +845,17 @@ test.describe('Signed-in workspace', () => {
     const viewer = await browser.newPage();
     try {
       await viewer.goto(invite);
-      await viewer.locator('#displayName').fill('Reader');
-      await viewer.locator('#email').fill(email);
+      expect(invite).toContain('#invite=');
+      expect(invite).not.toContain(email);
+      await expect(viewer.locator('#authForm input:visible')).toHaveCount(3);
+      await viewer.locator('#displayName').fill('Viewer Name');
       await viewer.locator('#password').fill('Password123!');
       await viewer.locator('#confirmPassword').fill('Password123!');
       const registration = viewer.waitForResponse(response =>
         response.url().endsWith('/api/auth/register') && response.request().method() === 'POST');
       await viewer.locator('#submitBtn').click();
       expect((await registration).status(), 'Invited viewer registration').toBe(200);
+      await expect(viewer.locator('#shell-account')).toContainText('Viewer Name');
       const workspace = viewer.locator('#okf-workspace-select');
       await expect(workspace.locator('option')).toHaveCount(2);
       if (await workspace.inputValue() !== await page.locator('#okf-workspace-select').inputValue()) {

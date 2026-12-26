@@ -156,6 +156,46 @@ public static class WorkspaceAndTokenEndpoints
             return Results.Ok(await workspaceService.GetMembersAsync(workspaceId, ct));
         });
 
+        wsGroup.MapGet("/{workspaceId:guid}/member-candidates", async (
+            Guid workspaceId, string? q, HttpContext http, HttpCurrentUserContext currentUser,
+            WorkspaceService workspaces, SystemSettingsService settings, AppDbContext db, CancellationToken ct) =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            if (currentUser.UserId is not Guid userId) return Results.Unauthorized();
+            var membership = await workspaces.GetMembershipAsync(userId, workspaceId, ct);
+            if (currentUser.IsApiTokenAuth || !(await settings.GetAsync(ct)).CanBrowseUsers(currentUser.IsSystemAdmin, membership?.Role))
+                return Results.Forbid();
+
+            var term = q?.Trim().ToUpperInvariant() ?? "";
+            if (term.Length > 256) return Results.BadRequest();
+            var candidates = db.Users.AsNoTracking().Where(u => u.Email != null &&
+                !u.WorkspaceMemberships.Any(m => m.WorkspaceId == workspaceId));
+            if (term.Length > 0)
+                candidates = candidates.Where(u => u.DisplayName.ToUpper().Contains(term) ||
+                    (u.NormalizedEmail != null && u.NormalizedEmail.Contains(term)));
+            return Results.Ok(await candidates.OrderBy(u => u.DisplayName).ThenBy(u => u.Email)
+                .Select(u => new { u.Id, u.DisplayName, u.Email }).Take(20).ToListAsync(ct));
+        });
+
+        wsGroup.MapPost("/{workspaceId:guid}/members", async (
+            Guid workspaceId, AddMemberRequest request, HttpCurrentUserContext currentUser,
+            WorkspaceService workspaces, SystemSettingsService settings, CancellationToken ct) =>
+        {
+            if (currentUser.UserId is not Guid userId) return Results.Unauthorized();
+            var membership = await workspaces.GetMembershipAsync(userId, workspaceId, ct);
+            if (currentUser.IsApiTokenAuth || !(await settings.GetAsync(ct)).CanBrowseUsers(currentUser.IsSystemAdmin, membership?.Role))
+                return Results.Forbid();
+            try
+            {
+                await workspaces.AddExistingMemberAsync(workspaceId, request.UserId, request.Role, userId, ct);
+                return Results.Ok(new { added = true });
+            }
+            catch (ValidationException ex)
+            {
+                return Results.BadRequest(new { message = ex.Message });
+            }
+        });
+
         wsGroup.MapPost("/{workspaceId:guid}/invites", async (
             Guid workspaceId,
             CreateInviteRequest request,
@@ -190,6 +230,7 @@ public static class WorkspaceAndTokenEndpoints
                     request.Email ?? string.Empty,
                     request.Role ?? WorkspaceRoles.Editor,
                     userId,
+                    request.DisplayName,
                     request.ExpiresInDays ?? 7,
                     ct);
                 return Results.Ok(invite);
@@ -385,6 +426,7 @@ public static class WorkspaceAndTokenEndpoints
                     request.Email ?? string.Empty,
                     request.Role ?? WorkspaceRoles.Editor,
                     userId,
+                    request.DisplayName,
                     request.ExpiresInDays ?? 7,
                     ct);
                 return Results.Ok(invite);
@@ -400,6 +442,7 @@ public static class WorkspaceAndTokenEndpoints
 public sealed record CreateWorkspaceRequest(string Name);
 public sealed record ImportWorkspaceRequest(string? Name, WorkspaceExportDocument? Data);
 public sealed record ImportCurrentWorkspaceRequest(WorkspaceExportDocument? Data);
-public sealed record CreateInviteRequest(string Email, string? Role, int? ExpiresInDays);
+public sealed record CreateInviteRequest(string Email, string? Role, int? ExpiresInDays, string? DisplayName = null);
+public sealed record AddMemberRequest(Guid UserId, string Role);
 public sealed record UpdateMemberRoleRequest(string Role);
-public sealed record CreateTokenRequest(string Name, Guid? WorkspaceId, string? Scopes, int? ExpiresInDays);
+public sealed record CreateTokenRequest(string Name, Guid? WorkspaceId, string? Scopes, int? ExpiresInDays, string? DisplayName = null);

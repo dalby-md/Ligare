@@ -40,6 +40,7 @@
 
     state.user = data.user;
     state.canInviteUsers = !!data.canInviteUsers;
+    state.canBrowseUsers = !!data.canBrowseUsers;
     state.activeWorkspaceId = data.activeWorkspaceId;
     state.workspaceRevision = data.workspaceRevision;
     state.activeRole = data.activeRole;
@@ -1297,31 +1298,148 @@
     fileInput.click();
   }
 
+  function buildMemberPicker(panel, workspacePath) {
+    const search = document.createElement('input');
+    search.type = 'search';
+    search.maxLength = 256;
+    search.placeholder = 'Search by name or email';
+    const results = document.createElement('div');
+    results.className = 'ws-invite-results';
+    results.setAttribute('role', 'radiogroup');
+    results.setAttribute('aria-label', 'Registered users');
+    const status = document.createElement('p');
+    status.className = 'web-shell-modal-desc';
+    status.setAttribute('role', 'status');
+    panel.append(makeField('ws-invite-search', 'Find a registered user', search), status, results);
+
+    let timer;
+    let version = 0;
+    async function load(current) {
+      if (!panel.isConnected || panel.hidden) return;
+      try {
+        const res = await fetch(workspacePath + '/member-candidates?q=' + encodeURIComponent(search.value.trim()));
+        if (!res.ok) throw new Error(res.status === 403
+          ? 'Directory access is restricted. Refresh the page to update your permissions.'
+          : 'Could not load users. Try searching again.');
+        const users = await res.json();
+        if (version !== current) return;
+        status.textContent = users.length === 0 ? 'No matching users outside this workspace.'
+          : users.length === 20 ? 'Showing the first 20 results. Refine your search to see others.'
+          : 'Select a person to add immediately. No invitation link is needed.';
+        for (const user of users) {
+          const label = document.createElement('label');
+          const radio = document.createElement('input');
+          radio.type = 'radio';
+          radio.name = 'memberCandidate';
+          radio.value = user.id;
+          const name = document.createElement('span');
+          name.textContent = user.displayName || user.email;
+          if (user.displayName && user.displayName !== user.email) {
+            const email = document.createElement('small');
+            email.textContent = user.email;
+            name.append(email);
+          }
+          label.append(radio, name);
+          results.append(label);
+        }
+      } catch (error) {
+        if (version === current) status.textContent = error.message;
+      }
+    }
+    function refresh(delay) {
+      clearTimeout(timer);
+      results.replaceChildren();
+      status.textContent = 'Searching…';
+      const current = ++version;
+      timer = setTimeout(() => load(current), delay);
+    }
+    search.addEventListener('input', () => refresh(200));
+    return { search, refresh, selected: () => results.querySelector('input:checked') };
+  }
+
   function openInviteModal(triggerEl, accountOnly = false) {
+    const workspacePath = '/api/workspaces/' + encodeURIComponent(state.activeWorkspaceId);
+    let direct = !accountOnly && state.canBrowseUsers;
+    let picker;
+    let nameInput;
     let emailInput;
     let roleSelect;
     openWebModal({
       title: accountOnly ? 'Invite to Ligare' : 'Invite to ' + (state.workspaces.find(ws => ws.id === state.activeWorkspaceId)?.name || 'workspace'),
       triggerEl,
       submitLabel: 'Create invite link',
-      buildBody: function ({ body }) {
+      buildBody: function ({ body, submitBtn, showError }) {
         emailInput = document.createElement('input');
         emailInput.type = 'email';
         emailInput.placeholder = 'colleague@example.com';
         emailInput.required = true;
 
+        const limit = state.demo?.maxInvitedUsersPerUser;
+        if (state.demo?.enabled && Number.isInteger(limit)) {
+          const note = document.createElement('p');
+          note.className = 'web-shell-modal-desc';
+          note.textContent = limit === 0
+            ? 'Invitations are disabled on this demo server.'
+            : `Demo limit: ${limit} ${limit === 1 ? 'person' : 'people'} across all your workspaces. Repeat invitations to the same email count once.`;
+          body.append(note);
+        }
+        const linkPanel = document.createElement('div');
+        linkPanel.className = 'ws-invite-panel';
         if (accountOnly || !state.canInviteUsers) {
           const note = document.createElement('p');
           note.className = 'web-shell-modal-desc';
           note.textContent = accountOnly
             ? 'This link lets someone create an account without joining any of your workspaces.'
             : 'Invite an existing Ligare user. Only system administrators can invite new users.';
-          body.append(note);
+          linkPanel.append(note);
         }
-        if (accountOnly) {
-          body.append(makeField('ws-invite-email', 'Email address', emailInput));
-          return emailInput;
+        linkPanel.append(makeField('ws-invite-email', 'Email address', emailInput));
+        if (accountOnly || state.canInviteUsers) {
+          nameInput = document.createElement('input');
+          nameInput.placeholder = 'Full name for a new account';
+          nameInput.maxLength = 200;
+          linkPanel.append(makeField('ws-invite-name', 'Display name (optional)', nameInput));
         }
+        if (direct) {
+          const modes = document.createElement('div');
+          modes.className = 'preferences-segmented-control ws-invite-switch';
+          modes.setAttribute('role', 'group');
+          modes.setAttribute('aria-label', 'Add people');
+          const members = document.createElement('div');
+          members.className = 'ws-invite-panel';
+          body.append(modes, members);
+          picker = buildMemberPicker(members, workspacePath);
+          function setMode(existing) {
+            direct = existing;
+            members.hidden = !direct;
+            linkPanel.hidden = direct;
+            emailInput.disabled = direct;
+            if (nameInput) nameInput.disabled = direct;
+            picker.search.disabled = !direct;
+            showError('');
+            submitBtn.textContent = direct ? 'Add to workspace' : 'Create invite link';
+            for (const button of modes.children) {
+              const active = (button === modes.firstChild) === direct;
+              button.classList.toggle('is-selected', active);
+              button.setAttribute('aria-pressed', String(active));
+            }
+            if (direct) picker.refresh(0);
+          }
+          for (const existing of [true, false]) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'preference-choice';
+            button.textContent = existing ? 'Existing user' : state.canInviteUsers ? 'New user' : 'Invite by email';
+            button.addEventListener('click', () => {
+              if (direct !== existing) setMode(existing);
+              (existing ? picker.search : emailInput).focus();
+            });
+            modes.append(button);
+          }
+          setMode(true);
+        }
+        body.append(linkPanel);
+        if (accountOnly) return emailInput;
         roleSelect = document.createElement('select');
         ['Editor', 'Viewer', 'Owner'].forEach(function (r) {
           const opt = document.createElement('option');
@@ -1344,32 +1462,60 @@
         }
         roleSelect.addEventListener('change', describeRole);
         describeRole();
-        body.append(
-          makeField('ws-invite-email', 'Email address', emailInput),
-          makeField('ws-invite-role', 'Workspace role', roleSelect), hint
-        );
-        return emailInput;
+        body.append(makeField('ws-invite-role', 'Workspace role', roleSelect), hint);
+        return direct ? picker.search : emailInput;
       },
       onSubmit: async function ({ body, errorEl, showError, close, setFooter }) {
+        if (direct) {
+          const selected = picker.selected();
+          if (!selected) {
+            showError('Select a registered user first.');
+            picker.search.focus();
+            return;
+          }
+          const role = roleSelect.value;
+          const person = selected.parentElement.innerText.replaceAll('\n', ' ');
+          const res = await fetch(workspacePath + '/members', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ userId: selected.value, role })
+          });
+          if (!res.ok) {
+            const data = await res.json().catch(() => ({}));
+            showError(data.message || 'Could not add this person. Check your permissions and try again.');
+            return;
+          }
+          const message = document.createElement('p');
+          message.textContent = person + ' added as ' + role + '.';
+          body.replaceChildren(message);
+          const done = document.createElement('button');
+          done.type = 'button';
+          done.className = 'web-shell-btn-primary';
+          done.textContent = 'Done';
+          done.onclick = close;
+          setFooter([done]);
+          done.focus();
+          return;
+        }
         const email = emailInput.value.trim();
         if (!emailInput.validity.valid) {
           showError('Please enter a valid email address.');
           emailInput.focus();
           return;
         }
-        const endpoint = accountOnly ? '/api/invites' : `/api/workspaces/${encodeURIComponent(state.activeWorkspaceId)}/invites`;
+        const endpoint = accountOnly ? '/api/invites' : workspacePath + '/invites';
         const res = await fetch(endpoint, {
           method: 'POST',
           credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(accountOnly ? { email } : { email, role: roleSelect.value })
+          body: JSON.stringify({ email, displayName: nameInput?.value.trim() || undefined, role: roleSelect?.value })
         });
         const data = await res.json().catch(function () { return {}; });
         if (!res.ok) {
           showError(data.message || 'Could not create invite.');
           return;
         }
-        const link = `${window.location.origin}/login.html?invite=${encodeURIComponent(data.token)}`;
+        const link = `${window.location.origin}/login.html#invite=${encodeURIComponent(data.token)}`;
         body.innerHTML = '';
         const desc = document.createElement('p');
         desc.className = 'web-shell-modal-desc';

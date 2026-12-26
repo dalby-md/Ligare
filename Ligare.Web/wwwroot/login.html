@@ -46,9 +46,9 @@
       <form id="authForm" class="hidden">
         <div id="nameGroup" class="web-shell-modal-field hidden">
           <label for="displayName">Display name</label>
-          <input id="displayName" type="text" autocomplete="name" placeholder="Your name">
+          <input id="displayName" type="text" maxlength="200" autocomplete="name" placeholder="Your name">
         </div>
-        <div class="web-shell-modal-field">
+        <div id="emailGroup" class="web-shell-modal-field">
           <label for="email">Email</label>
           <input id="email" type="email" required autocomplete="email" placeholder="you@example.com">
         </div>
@@ -129,18 +129,28 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
         </div>
       </details>
     </aside>
+    <details id="demoLocal" class="hidden">
+      <summary>Sign in locally or accept an invitation</summary>
+      <div id="demoLocalBody">
+        <p id="demoLocalHint" class="web-shell-modal-desc"></p>
+      </div>
+    </details>
     <a class="account-help-link" href="/account-help.html" target="_blank" rel="noopener noreferrer">Sign-in and invitations</a>
     <section id="demoPreview" class="demo-preview hidden" aria-labelledby="demoPreviewNote">
-      <p id="demoPreviewNote">Only available in full deployments</p>
+      <p id="demoPreviewNote">Available in full deployments</p>
       <button type="button" disabled>Microsoft Entra ID</button>
-      <button type="button" disabled>Local accounts</button>
     </section>
   </main>
 
   <script>
     (async function () {
       const params = new URLSearchParams(window.location.search);
-      const urlInvite = params.get('invite') || '';
+      const readInvite = () => new URLSearchParams(location.hash.slice(1)).get('invite') || params.get('invite') || '';
+      const urlInvite = readInvite();
+      // A pasted invitation can change only the fragment of an already open login page.
+      window.addEventListener('hashchange', () => {
+        if (readInvite() !== urlInvite) location.reload();
+      });
       const urlError = params.get('error') || '';
       let mode = 'login';
       let config = {};
@@ -153,12 +163,16 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
       const tabRegister = document.getElementById('tabRegister');
       const modeTabs = document.getElementById('modeTabs');
       const nameGroup = document.getElementById('nameGroup');
+      const nameInput = document.getElementById('displayName');
       const inviteGroup = document.getElementById('inviteGroup');
       const inviteInput = document.getElementById('inviteToken');
       const submitBtn = document.getElementById('submitBtn');
       const authForm = document.getElementById('authForm');
 
       function showError(msg) {
+        if (document.getElementById('demoLocal').open && msg) {
+          document.getElementById('demoLocalBody').insertBefore(errorBox, authForm);
+        }
         errorBox.textContent = msg;
       }
 
@@ -170,7 +184,7 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
         invite_required: 'Use a valid invitation link for your email address.',
         registration_closed: 'New account registration is disabled on this server.',
         external_failed: 'External sign-in was cancelled or failed.',
-        demo_google_only: 'Demo mode only allows signing in with Google.',
+        demo_google_only: 'Microsoft Entra ID is unavailable in demo mode.',
         provider_disabled: 'That sign-in provider is currently disabled on this server.',
         missing_claims: 'Your identity provider did not return an email address.'
       };
@@ -202,7 +216,13 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
         if (config.hasAnyUsers) {
           document.title = isRegister ? 'Create account — Ligare' : 'Sign in — Ligare';
         }
-        nameGroup.classList.toggle('hidden', !isRegister);
+        const needsInvite = isDemoMode || (config.hasAnyUsers && localMode === 'InviteOnly');
+        const invited = !!urlInvite || (isRegister && needsInvite);
+        const showName = isRegister && !invited;
+        nameGroup.classList.toggle('hidden', !showName);
+        nameInput.disabled = !showName;
+        document.getElementById('emailGroup').classList.toggle('hidden', invited);
+        document.getElementById('email').disabled = invited;
         confirmPasswordGroup.classList.toggle('hidden', !isRegister);
         confirmPasswordInput.required = isRegister;
         passwordInput.autocomplete = isRegister ? 'new-password' : 'current-password';
@@ -210,14 +230,19 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
         if (!isRegister) {
           confirmPasswordInput.value = '';
         }
-        const needsInvite = config.hasAnyUsers && localMode === 'InviteOnly';
-        inviteInput.required = isRegister && needsInvite;
-        inviteGroup.classList.toggle('hidden', !isRegister || (!needsInvite && !urlInvite));
+        if (isDemoMode) {
+          document.getElementById('demoLocalHint').textContent = isRegister
+            ? (urlInvite ? 'Choose a password to accept your invitation.' : 'Paste your invitation code and choose a password.')
+            : (urlInvite ? 'Enter your current password to accept the invitation.' : 'Use the email and password for your existing local account.');
+        }
+        inviteInput.required = isRegister && needsInvite && !urlInvite;
+        inviteGroup.classList.toggle('hidden', !inviteInput.required);
         submitBtn.textContent = isRegister
-          ? (!config.hasAnyUsers ? 'Create admin account' : 'Create account')
+          ? (invited ? 'Set password and join' : !config.hasAnyUsers ? 'Create admin account' : 'Create account')
           : 'Sign in';
       }
 
+      authForm.prepend(inviteGroup);
       tabLogin.addEventListener('click', () => setMode('login'));
       tabRegister.addEventListener('click', () => setMode('register'));
 
@@ -256,21 +281,30 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
       }
 
       const firstRun = !config.hasAnyUsers;
+      const demoLocal = document.getElementById('demoLocal');
+      if (isDemoMode && config.enableLocalLogin && !firstRun) {
+        demoLocal.classList.remove('hidden');
+        demoLocal.open = !!urlInvite;
+        tabRegister.textContent = 'Accept invitation';
+        document.getElementById('demoLocalBody').append(modeTabs, authForm);
+      }
       const canSwitch = config.enableLocalLogin && !firstRun && (Boolean(urlInvite) || localMode !== 'SingleUser');
       modeTabs.classList.toggle('hidden', !canSwitch);
-      subtitle.classList.toggle('hidden', canSwitch);
-      authForm.classList.toggle('hidden', !config.enableLocalLogin);
+      subtitle.classList.toggle('hidden', canSwitch && !isDemoMode);
+      authForm.classList.toggle('hidden', !config.enableLocalLogin || (isDemoMode && firstRun));
 
       if (firstRun) {
         document.title = 'First-run setup — Ligare';
         subtitle.textContent = 'Set up Ligare';
-        infoBox.textContent = 'The first account becomes the system administrator.';
+        infoBox.textContent = isDemoMode
+          ? 'Continue with Google to create the first system administrator account.'
+          : 'The first account becomes the system administrator.';
       } else if (isDemoMode) {
         infoBox.textContent = urlInvite
-          ? 'Use the invited Google account to join the shared workspace. Any Google account can try the demo.'
+          ? 'Use the invited email address with Google or accept the invitation below.'
           : 'Any Google account can try the demo. No invitation needed.';
       } else if (urlInvite) {
-        infoBox.textContent = 'You’ve been invited to Ligare. Use the invited email address to create an account or sign in.';
+        infoBox.textContent = 'Your invitation includes your email address. Choose a password or sign in with your existing account.';
       } else {
         const restricted = [];
         if (config.enableLocalLogin && localMode === 'InviteOnly') restricted.push('email and password');
@@ -282,7 +316,7 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
           infoBox.textContent = 'You need an invitation to register with ' + restricted.join(' or ') + '. Existing users can sign in as usual.';
         }
       }
-      setMode(firstRun || (urlInvite && config.enableLocalLogin) ? 'register' : 'login');
+      setMode((firstRun && !isDemoMode) || (urlInvite && config.enableLocalLogin) ? 'register' : 'login');
       if (urlError && errorMap[urlError]) showError(errorMap[urlError]);
 
       const ssoSection = document.getElementById('ssoSection');
@@ -302,13 +336,13 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
 
       if (hasProvider || hasGuides) {
         ssoSection.classList.remove('hidden');
-        ssoDivider.classList.toggle('hidden', !hasProvider || !config.enableLocalLogin);
+        ssoDivider.classList.toggle('hidden', isDemoMode || !hasProvider || !config.enableLocalLogin);
         document.getElementById('setupHeading').classList.toggle('hidden', !hasGuides);
-        if (config.enableLocalLogin) {
+        if (config.enableLocalLogin && !isDemoMode) {
           authCard.classList.add('split');
         }
       }
-      if (!config.enableLocalLogin && !config.googleEnabled && !config.entraIdEnabled) {
+      if ((!config.enableLocalLogin || (firstRun && isDemoMode)) && !config.googleEnabled && !config.entraIdEnabled) {
         showError(isDemoMode
           ? 'Demo mode requires Google sign-in, which is not configured on this server.'
           : 'No sign-in method is configured. Contact your administrator.');
@@ -374,18 +408,14 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
         submitBtn.disabled = true;
         try {
           const endpoint = mode === 'register' ? '/api/auth/register' : '/api/auth/login';
-          const body = mode === 'register'
-            ? {
-                email: document.getElementById('email').value,
-                password: passwordInput.value,
-                displayName: document.getElementById('displayName').value,
-                inviteToken: inviteInput.value.trim() || null
-              }
-            : {
-                email: document.getElementById('email').value,
-                password: passwordInput.value,
-                inviteToken: urlInvite || null
-              };
+          const inviteToken = mode === 'register' ? inviteInput.value.trim() : urlInvite;
+          const body = { password: passwordInput.value };
+          if (inviteToken) {
+            body.inviteToken = inviteToken;
+          } else {
+            body.email = document.getElementById('email').value;
+          }
+          if (mode === 'register' && !nameInput.disabled && nameInput.value.trim()) body.displayName = nameInput.value.trim();
           const res = await fetch(endpoint, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },

@@ -4,7 +4,7 @@ Use Ligare in your browser to track tasks on your own or with a team.
 
 ## Getting started
 
-1. Sign in (or create the initial System Admin account on first launch). In **MultiUser** mode, choose a workspace in the top bar. Your role applies to the selected workspace. Use **New workspace** beside the switcher to create a shared space. Owners and system admins can use **Invite** to create a link for a Viewer, Editor or Owner. Check the workspace name and role before sharing the link.
+1. Sign in (or create the initial System Admin account on first launch). In **MultiUser** mode, choose a workspace in the top bar. Your role applies to the selected workspace. Use **New workspace** beside the switcher to create a shared space. Owners and system admins can use **Invite** to create a link for a Viewer, Editor or Owner. With directory access, choose **Existing user** to add someone directly. Check the workspace name and role before sharing the link.
 2. Choose a list in the **List** switcher and press **Alt+N** to create a new task.
 3. Enter a clear title and select **Create task** (**Ctrl+S** / **Cmd+S**). The task opens in the task details area.
 4. Add priority, deadline, tags, checklist items, or a description, then save with **Ctrl+S** / **Cmd+S**.

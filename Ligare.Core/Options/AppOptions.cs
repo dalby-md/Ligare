@@ -127,5 +127,7 @@ public sealed class DemoOptions
 
     public int UserRetentionDays { get; set; }
 
+    public int MaxInvitedUsersPerUser { get; set; } = 5;
+
     public bool IsEnabled => UserRetentionDays > 0;
 }
