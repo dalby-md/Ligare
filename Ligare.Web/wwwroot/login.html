@@ -75,6 +75,7 @@
       <h2 id="ssoDivider" class="hidden">Other sign-in options</h2>
       <button type="button" id="googleBtn" class="web-shell-btn-secondary hidden">Continue with Google</button>
       <button type="button" id="entraBtn" class="web-shell-btn-secondary hidden">Continue with Microsoft Entra ID</button>
+      <button type="button" id="localDisabledBtn" class="web-shell-btn-secondary hidden">Continue with local accounts (disabled in demo mode)</button>
 
       <h2 id="setupHeading" class="hidden">Server setup guides</h2>
 
@@ -240,12 +241,10 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
       }
 
       const firstRun = !config.hasAnyUsers;
-      const showLocalControls = config.enableLocalLogin || isDemoMode;
       const canSwitch = config.enableLocalLogin && !firstRun && (Boolean(urlInvite) || config.registrationMode !== 'SingleUser');
-      const showModeTabs = canSwitch || isDemoMode;
-      modeTabs.classList.toggle('hidden', !showModeTabs);
-      subtitle.classList.toggle('hidden', showModeTabs);
-      authForm.classList.toggle('hidden', !showLocalControls);
+      modeTabs.classList.toggle('hidden', !canSwitch);
+      subtitle.classList.toggle('hidden', canSwitch);
+      authForm.classList.toggle('hidden', !config.enableLocalLogin);
 
       if (firstRun) {
         document.title = 'First-run setup — Ligare';
@@ -255,21 +254,13 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
         infoBox.textContent = 'You’ve been invited to join a workspace.';
       }
       setMode(firstRun || (urlInvite && config.enableLocalLogin) ? 'register' : 'login');
-      if (isDemoMode && !config.enableLocalLogin) {
-        authForm.classList.add('demo-disabled');
-        authForm.setAttribute('title', 'Disabled in demo mode — Google sign-in only');
-        authForm.querySelectorAll('input, button').forEach((el) => { el.disabled = true; });
-        modeTabs.classList.add('demo-disabled');
-        modeTabs.setAttribute('title', 'Disabled in demo mode — Google sign-in only');
-        modeTabs.querySelectorAll('button').forEach((el) => { el.disabled = true; });
-        infoBox.textContent = 'Local accounts are disabled in demo mode — please use Google sign-in.';
-      }
       if (urlError && errorMap[urlError]) showError(errorMap[urlError]);
 
       const ssoSection = document.getElementById('ssoSection');
       const ssoDivider = document.getElementById('ssoDivider');
       const googleBtn = document.getElementById('googleBtn');
       const entraBtn = document.getElementById('entraBtn');
+      const localDisabledBtn = document.getElementById('localDisabledBtn');
       const googleInfo = document.getElementById('googleInfo');
       const entraInfo = document.getElementById('entraInfo');
       const dbInfo = document.getElementById('dbInfo');
@@ -277,16 +268,17 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
       const showExternalInfo = config.showExternalAuthInfo !== false;
       const showGoogleInfo = !config.googleEnabled && (showExternalInfo || config.googleMissingCredentials);
       const showEntraInfo = !config.entraIdEnabled && !isDemoMode && (showExternalInfo || config.entraIdMissingCredentials);
-      const showDbInfo = showExternalInfo;
+      const showDbInfo = showExternalInfo && !isDemoMode;
       const showEntraButton = config.entraIdEnabled || isDemoMode;
-      const hasProvider = config.googleEnabled || showEntraButton;
+      const showLocalDisabledButton = isDemoMode && !config.enableLocalLogin;
+      const hasProvider = config.googleEnabled || showEntraButton || showLocalDisabledButton;
       const hasGuides = showGoogleInfo || showEntraInfo || showDbInfo;
 
       if (hasProvider || hasGuides) {
         ssoSection.classList.remove('hidden');
-        ssoDivider.classList.toggle('hidden', !hasProvider || !showLocalControls);
+        ssoDivider.classList.toggle('hidden', !hasProvider || !config.enableLocalLogin);
         document.getElementById('setupHeading').classList.toggle('hidden', !hasGuides);
-        if (showLocalControls) {
+        if (config.enableLocalLogin) {
           authCard.classList.add('split');
         }
       }
@@ -336,6 +328,13 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
         } else {
           intro.textContent = 'Microsoft Entra ID (OIDC) is supported and ready to configure.';
         }
+      }
+
+      if (showLocalDisabledButton) {
+        localDisabledBtn.classList.remove('hidden');
+        localDisabledBtn.disabled = true;
+        localDisabledBtn.classList.add('demo-disabled');
+        localDisabledBtn.setAttribute('title', 'Disabled in demo mode — Google sign-in only');
       }
 
       if (showDbInfo) {

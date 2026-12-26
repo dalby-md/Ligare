@@ -1899,6 +1899,10 @@ body.is-resizing-editor * {
   row-gap: 1.25rem;
 }
 
+#shortcuts-groups > * {
+  min-width: 0;
+}
+
 #shortcuts-groups h3 {
   margin: 0 0 5px;
   color: var(--accent-teal);
@@ -1914,6 +1918,8 @@ body.is-resizing-editor * {
 
 #shortcuts-groups td {
   padding: 5px 0;
+  vertical-align: top;
+  overflow-wrap: break-word;
 }
 
 #shortcuts-groups tr:not([hidden]) ~ tr td {
@@ -1925,7 +1931,8 @@ body.is-resizing-editor * {
   padding-left: 8px;
   color: var(--text-muted);
   font-size: 0.78rem;
-  white-space: nowrap;
+  line-height: 1.75;
+  white-space: normal;
 }
 
 #shortcuts-close,

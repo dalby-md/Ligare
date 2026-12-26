@@ -333,6 +333,41 @@ public sealed class DemoModeTests(ITestOutputHelper output)
         }
     }
 
+    [Fact]
+    public async Task StaleAuthCookie_ForDeletedUser_SignsOutAndRejectsBridge()
+    {
+        await using var factory = CreateFactory(retentionDays: 0);
+        using var client = factory.CreateClient();
+
+        (await client.PostAsJsonAsync("/api/auth/register", new
+        {
+            email = "stale@example.com", password = "Password123!", displayName = "Stale"
+        })).EnsureSuccessStatusCode();
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var user = await db.Users.IgnoreQueryFilters().SingleAsync(u => u.Email == "stale@example.com");
+            var workspaces = await db.Workspaces.IgnoreQueryFilters().ToListAsync();
+            var lists = await db.TaskLists.IgnoreQueryFilters().ToListAsync();
+            db.TaskLists.RemoveRange(lists);
+            db.Workspaces.RemoveRange(workspaces);
+            db.Users.Remove(user);
+            await db.SaveChangesAsync();
+        }
+
+        var me = await client.GetFromJsonAsync<JsonElement>("/api/auth/me");
+        Assert.False(me.GetProperty("authenticated").GetBoolean());
+
+        using var bridge = await client.PostAsJsonAsync("/api/bridge", new
+        {
+            messageId = "stale-test",
+            type = "taskList.list",
+            payload = new { }
+        });
+        Assert.Equal(HttpStatusCode.Unauthorized, bridge.StatusCode);
+    }
+
     private TestServerFactory CreateFactory(int retentionDays, Dictionary<string, string?>? extraConfig = null) =>
         new(output, retentionDays, extraConfig);
 

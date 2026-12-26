@@ -1,4 +1,6 @@
 using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Ligare.Core.Data;
 using Ligare.Core.Services;
@@ -36,6 +38,33 @@ public sealed class WorkspaceResolutionMiddleware(RequestDelegate next)
                 }
                 else
                 {
+                    var userRecord = await dbContext.Users
+                        .AsNoTracking()
+                        .Where(u => u.Id == userId)
+                        .Select(u => new { u.IsSystemAdmin, u.DisplayName, u.Email })
+                        .SingleOrDefaultAsync(context.RequestAborted);
+
+                    if (userRecord is null)
+                    {
+                        // The account behind this cookie no longer exists (e.g. database reset or demo expiry).
+                        currentUser.IsAuthenticated = false;
+                        currentUser.UserId = null;
+                        currentUser.Email = null;
+                        currentUser.DisplayName = null;
+                        currentUser.IsSystemAdmin = false;
+                        currentUser.WorkspaceId = null;
+                        currentUser.WorkspaceRole = null;
+                        await context.SignOutAsync(IdentityConstants.ApplicationScheme);
+                        context.Response.Cookies.Delete(WorkspaceCookieName);
+                        context.User = new ClaimsPrincipal(new ClaimsIdentity());
+                        await next(context);
+                        return;
+                    }
+
+                    currentUser.IsSystemAdmin = userRecord.IsSystemAdmin;
+                    currentUser.DisplayName = userRecord.DisplayName;
+                    currentUser.Email = userRecord.Email;
+
                     var requestedWorkspaceId = TryReadRequestedWorkspaceId(context);
                     var memberships = await dbContext.WorkspaceMembers
                         .AsNoTracking()
@@ -44,19 +73,6 @@ public sealed class WorkspaceResolutionMiddleware(RequestDelegate next)
                         .OrderByDescending(m => m.Workspace!.IsPersonal)
                         .ThenBy(m => m.JoinedUtc)
                         .ToListAsync(context.RequestAborted);
-
-                    var userRecord = await dbContext.Users
-                        .AsNoTracking()
-                        .Where(u => u.Id == userId)
-                        .Select(u => new { u.IsSystemAdmin, u.DisplayName, u.Email })
-                        .SingleOrDefaultAsync(context.RequestAborted);
-
-                    if (userRecord is not null)
-                    {
-                        currentUser.IsSystemAdmin = userRecord.IsSystemAdmin;
-                        currentUser.DisplayName = userRecord.DisplayName;
-                        currentUser.Email = userRecord.Email;
-                    }
 
                     WorkspaceMember? selected = null;
                     if (requestedWorkspaceId is Guid reqId)
