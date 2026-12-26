@@ -1765,16 +1765,16 @@
                   </div>
 
                   <div class="preferences-subsection-heading">
-                    <h4>External sign-in (Google &amp; Microsoft Entra ID)</h4>
-                    <p>Configure OAuth/OIDC sign-in in server configuration, and control whether setup instructions appear on the sign-in page.</p>
+                    <h4>External sign-in &amp; database configuration</h4>
+                    <p>Configure OAuth/OIDC sign-in and database provider in server configuration, and control whether setup guides appear on the sign-in page.</p>
                   </div>
 
                   <div class="preference-row">
                     <div class="preference-row-copy">
-                      <strong>Show OAuth setup info on sign-in page</strong>
-                      <span id="external-auth-toggle-help">When enabled, unconfigured providers (Google / Microsoft Entra ID) show a collapsible setup guide on <code>/login.html</code>.</span>
+                      <strong>Show setup info on sign-in page</strong>
+                      <span id="external-auth-toggle-help">When enabled, unconfigured sign-in providers (Google / Microsoft Entra ID) and database configuration info show collapsible setup guides on <code>/login.html</code>.</span>
                     </div>
-                    <div class="preferences-segmented-control" id="external-auth-showinfo-control" role="group" aria-label="Show OAuth setup info on sign-in page">
+                    <div class="preferences-segmented-control" id="external-auth-showinfo-control" role="group" aria-label="Show setup info on sign-in page">
                       <button class="preference-choice" type="button" data-external-auth-showinfo="true" aria-pressed="true">Show info</button>
                       <button class="preference-choice" type="button" data-external-auth-showinfo="false" aria-pressed="false">Hide</button>
                     </div>
@@ -1784,9 +1784,10 @@
                     <div class="external-auth-status-row">
                       <span><strong>Google OAuth:</strong> <span id="external-auth-google-status">Checking…</span></span>
                       <span><strong>Microsoft Entra ID:</strong> <span id="external-auth-entra-status">Checking…</span></span>
+                      <span><strong>Database:</strong> <span id="external-auth-db-status">Checking…</span></span>
                     </div>
                     <details class="external-auth-details">
-                      <summary>How to enable Google or Microsoft Entra ID sign-in</summary>
+                      <summary>How to configure Google, Microsoft Entra ID, or database provider</summary>
                       <div class="external-auth-details-body">
                         <p><strong>Google OAuth</strong> — add redirect URI <code id="settings-google-redirect"></code> in Google Cloud Console, then run:</p>
                         <pre>dotnet user-secrets set "Auth:Google:Enabled" "true" --project Ligare.Web
@@ -1797,6 +1798,14 @@ dotnet user-secrets set "Auth:Google:ClientSecret" "YOUR_CLIENT_SECRET" --projec
 dotnet user-secrets set "Auth:EntraId:TenantId" "YOUR_TENANT_ID" --project Ligare.Web
 dotnet user-secrets set "Auth:EntraId:ClientId" "YOUR_CLIENT_ID" --project Ligare.Web
 dotnet user-secrets set "Auth:EntraId:ClientSecret" "YOUR_CLIENT_SECRET" --project Ligare.Web</pre>
+                        <p><strong>Database provider</strong> — SQLite works out of the box (local file). To switch to PostgreSQL or SQL Server (MSSQL), run:</p>
+                        <pre># PostgreSQL
+dotnet user-secrets set "Database:Provider" "Postgres" --project Ligare.Web
+dotnet user-secrets set "Database:ConnectionString" "Host=localhost;Database=ligare;Username=ligare;Password=YOUR_PASSWORD;" --project Ligare.Web
+
+# SQL Server (MSSQL)
+dotnet user-secrets set "Database:Provider" "SqlServer" --project Ligare.Web
+dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=Ligare;User Id=sa;Password=YOUR_PASSWORD;TrustServerCertificate=True;" --project Ligare.Web</pre>
                         <p>Restart the server after updating secrets. See <a href="https://github.com/dalby-md/Ligare/blob/main/docs/DEPLOYMENT.md" target="_blank" rel="noopener">docs/DEPLOYMENT.md</a> for environment variables and Docker configuration.</p>
                       </div>
                     </details>
@@ -8391,6 +8400,7 @@ dotnet user-secrets set "Auth:EntraId:ClientSecret" "YOUR_CLIENT_SECRET" --proje
   async function loadExternalAuthSettings() {
     const $googleStatus = $('#external-auth-google-status')
     const $entraStatus = $('#external-auth-entra-status')
+    const $dbStatus = $('#external-auth-db-status')
     const $buttons = $('#external-auth-showinfo-control [data-external-auth-showinfo]')
     const $help = $('#external-auth-toggle-help')
 
@@ -8412,6 +8422,12 @@ dotnet user-secrets set "Auth:EntraId:ClientSecret" "YOUR_CLIENT_SECRET" --proje
           : cfg.entraIdMissingCredentials ? 'Enabled (missing credentials)'
           : 'Disabled'
       )
+      const dbLabels = {
+        Sqlite: 'SQLite (default)',
+        Postgres: 'PostgreSQL',
+        SqlServer: 'SQL Server (MSSQL)'
+      }
+      $dbStatus.text(dbLabels[cfg.databaseProvider] || cfg.databaseProvider || 'SQLite (default)')
 
       const showInfo = cfg.showExternalAuthInfo !== false
       $buttons.each(function () {
@@ -8422,7 +8438,7 @@ dotnet user-secrets set "Auth:EntraId:ClientSecret" "YOUR_CLIENT_SECRET" --proje
       const isAdmin = !!(window.okfWebState && window.okfWebState.user && window.okfWebState.user.isSystemAdmin)
       $buttons.prop('disabled', !isAdmin)
       if (!isAdmin) {
-        $help.text('Only a System Admin can change whether OAuth setup info appears on the sign-in page.')
+        $help.text('Only a System Admin can change whether setup info appears on the sign-in page.')
       }
 
       if (!$('#external-auth-showinfo-control').data('bound')) {
@@ -8447,7 +8463,7 @@ dotnet user-secrets set "Auth:EntraId:ClientSecret" "YOUR_CLIENT_SECRET" --proje
               const isVal = $(this).attr('data-external-auth-showinfo') === String(nextVal)
               $(this).toggleClass('is-selected', isVal).attr('aria-pressed', String(isVal))
             })
-            setStatus(nextVal ? 'OAuth setup info will appear on the sign-in page.' : 'OAuth setup info hidden from the sign-in page.', 'success')
+            setStatus(nextVal ? 'Setup info will appear on the sign-in page.' : 'Setup info hidden from the sign-in page.', 'success')
           } catch (error) {
             setStatus(getErrorMessage(error, 'Could not save external sign-in setting'), 'error')
           } finally {
@@ -8458,6 +8474,7 @@ dotnet user-secrets set "Auth:EntraId:ClientSecret" "YOUR_CLIENT_SECRET" --proje
     } catch {
       $googleStatus.text('Unavailable')
       $entraStatus.text('Unavailable')
+      $dbStatus.text('Unavailable')
     }
   }
 
