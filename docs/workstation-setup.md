@@ -47,13 +47,25 @@ Review all three migrations and snapshots together. The script does not apply mi
 
 ## Configuring OAuth Locally (without committing secrets)
 
-Use `dotnet user-secrets` so client secrets never enter Git:
+Use `dotnet user-secrets` so client secrets never enter Git (`Ligare.Web.csproj` already defines a `UserSecretsId`):
 
-```bash
-dotnet user-secrets init --project Ligare.Web
+```powershell
 dotnet user-secrets set "Auth:Google:Enabled" "true" --project Ligare.Web
 dotnet user-secrets set "Auth:Google:ClientId" "YOUR_CLIENT_ID" --project Ligare.Web
 dotnet user-secrets set "Auth:Google:ClientSecret" "YOUR_CLIENT_SECRET" --project Ligare.Web
 ```
 
-See [DEPLOYMENT.md](DEPLOYMENT.md) for Google OAuth, Microsoft Entra ID, SQLite, SQL Server and PostgreSQL settings.
+Start Ligare in `Development` so ASP.NET Core loads user secrets:
+
+```powershell
+# PowerShell
+$env:ASPNETCORE_ENVIRONMENT = "Development"
+dotnet run --project Ligare.Web
+```
+
+```bash
+# Bash
+ASPNETCORE_ENVIRONMENT=Development dotnet run --project Ligare.Web
+```
+
+See [google-auth.md](google-auth.md), [entra-auth.md](entra-auth.md), and [DEPLOYMENT.md](DEPLOYMENT.md) for full provider, database, and hosting instructions.

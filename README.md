@@ -12,7 +12,7 @@ The browser and all 40 MCP tools use ordinary HTTP requests and responses. The h
 
 - **Multi-database support:** **SQLite** out of the box, **PostgreSQL**, and **SQL Server (MSSQL)** with separate EF Core migration assemblies.
 - **Flexible deployment & authentication:** `Personal` (single-owner) or `MultiUser` (shared workspaces + RBAC roles `Owner` / `Editor` / `Viewer`), with Local Identity, **Google OAuth**, and **Microsoft Entra ID (OIDC)**.
-- **Built-in OAuth setup guidance:** `appsettings.json` keeps simple `Enabled` (`true` / `false`) flags for Google and Entra ID, while **Settings → General → External sign-in** lets System Admins toggle whether setup instructions appear on `/login.html` (on by default).
+- **Built-in setup guidance & admin controls:** `appsettings.json` keeps simple `Enabled` (`true` / `false`) flags for Google and Entra ID. **Settings → System admin** lets System Admins toggle sign-in methods at runtime, set an optional login message banner, and show or hide setup instructions on `/login.html` (on by default).
 - **Browser-safe keyboard navigation & searchable help:** Editor-safe `Ctrl/Cmd+S`, `Ctrl+Shift+F`, and `Alt+<key>` shortcuts everywhere, paired with a searchable **Keyboard shortcuts** modal (`?`).
 - **Remote AI / MCP integration:** Scoped Personal Access Tokens (`Bearer`) and a Streamable HTTP MCP endpoint (`/mcp`) with **Open Knowledge Format (OKF)** resources (`okf://todo/index.md` and `GET /api/okf/index.md`).
 - **Workspace updates:** The visible tab checks for changes every 10 seconds. It refreshes the task lists and leaves the open editor alone. You can install the web app and export a workspace as JSON.
@@ -50,23 +50,12 @@ docker compose --profile mssql up -d --build
 
 ## Google & Microsoft Entra ID Sign-In
 
-External providers in `Ligare.Web/appsettings.json` use simple boolean `"Enabled": true | false` flags. By default, when a provider is not yet enabled, a collapsible setup guide is shown on `/login.html` and inside **Settings → General → External sign-in** (where a System Admin can toggle **Show info / Hide** at any time, persisted in the database).
+External providers in `Ligare.Web/appsettings.json` use boolean `"Enabled": true | false` flags. By default, when a provider is not yet configured, a collapsible setup guide is shown on `/login.html`. System Admins can toggle **Show info / Hide** and switch configured providers On/Off at runtime in **Settings → System admin** (persisted in the database).
 
-### Quick Google OAuth setup
+- **[docs/google-auth.md](docs/google-auth.md)** — Full Google OAuth setup (consent screen, subdomains, publishing status, `/signin-google`, reverse proxy headers, troubleshooting).
+- **[docs/entra-auth.md](docs/entra-auth.md)** — Full Microsoft Entra ID (OIDC) setup (app registration, Secret Value vs. Secret ID, `/signin-oidc`, `AutoProvisionTenantUsers`, troubleshooting).
 
-1. In Google Cloud Console (**APIs & Services → Credentials → Create Credentials → OAuth client ID → Web application**), add the redirect URI:
-   - Local: `http://localhost:5000/signin-google`
-   - Production: `https://<your-domain>/signin-google`
-2. Store credentials with `dotnet user-secrets` (recommended so secrets stay out of Git):
-   ```bash
-   dotnet user-secrets init --project Ligare.Web
-   dotnet user-secrets set "Auth:Google:Enabled" "true" --project Ligare.Web
-   dotnet user-secrets set "Auth:Google:ClientId" "YOUR_GOOGLE_CLIENT_ID" --project Ligare.Web
-   dotnet user-secrets set "Auth:Google:ClientSecret" "YOUR_GOOGLE_CLIENT_SECRET" --project Ligare.Web
-   ```
-3. Run `ASPNETCORE_ENVIRONMENT=Development dotnet run --project Ligare.Web` in Bash to load user secrets.
-
-See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for Google OAuth, Microsoft Entra ID, SQLite, SQL Server, PostgreSQL, Docker and IIS setup.
+Ligare does not send email; workspace invitations use copyable links. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for SQLite, SQL Server, PostgreSQL, Demo Mode, Docker, and IIS setup.
 
 ---
 
@@ -101,7 +90,9 @@ See [test coverage and prerequisites](docs/testing/ui-tests.md) and [interactive
 
 See the [documentation index](docs/README.md) for product requirements, implementation plans and architecture decisions.
 
-- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — Docker, SQLite, PostgreSQL, SQL Server, Google OAuth, Entra ID, IIS, and MCP setup
+- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — Docker, SQLite, PostgreSQL, SQL Server, IIS, Demo Mode, and MCP setup
+- [docs/google-auth.md](docs/google-auth.md) — Google OAuth sign-in setup and troubleshooting
+- [docs/entra-auth.md](docs/entra-auth.md) — Microsoft Entra ID (OIDC) sign-in setup and troubleshooting
 - [docs/workstation-setup.md](docs/workstation-setup.md) — Local setup and [PowerShell migrations for SQLite, SQL Server and PostgreSQL](docs/workstation-setup.md#adding-ef-core-migrations)
 - [docs/DATA_MODEL.md](docs/DATA_MODEL.md) — Multi-tenant workspace & task schema
 - [docs/help/using-ligare.md](docs/help/using-ligare.md) — User guide & browser-safe keyboard shortcut map

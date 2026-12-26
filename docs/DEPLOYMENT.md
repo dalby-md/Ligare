@@ -74,44 +74,17 @@ dotnet run --project Ligare.Web/Ligare.Web.csproj
 
 Both **Google OAuth** and **Microsoft Entra ID** are configured with boolean `"Enabled": true | false` flags in `appsettings.json` (or `user-secrets` / environment variables).
 
-- **Setup info on `/login.html` (User Settings):** Controlled by a database-backed System Admin toggle in **Settings → General → External sign-in** (`Show info` by default). When enabled and a provider is not yet configured, `/login.html` shows a collapsible setup guide with your host's redirect URI and configuration commands; switch it to **Hide** to hide unconfigured providers from `/login.html`.
+- **System admin controls:** Once provider credentials are configured at startup, System Admins can toggle **Local**, **Google**, and **Microsoft Entra ID** sign-in On/Off at runtime in **Settings → System admin**, set an optional plain-text login message banner, and choose whether collapsible setup guides appear on `/login.html` (`Show info` by default).
+- **Local user secrets:** `Ligare.Web` defaults to `Production`. Start in `Development` so `dotnet user-secrets` load (`$env:ASPNETCORE_ENVIRONMENT = "Development"; dotnet run --project Ligare.Web` in PowerShell, or `ASPNETCORE_ENVIRONMENT=Development dotnet run --project Ligare.Web` in Bash).
 
-For local user secrets, start the app in the Development environment with `ASPNETCORE_ENVIRONMENT=Development dotnet run --project Ligare.Web` in Bash.
+### Setup guides
 
-### Enabling Google OAuth
+- **[Google OAuth setup guide](google-auth.md)** — Google Auth Platform consent screen, root Authorized domain (for subdomains), Publishing status, `/signin-google` redirect URI, `user-secrets` and env vars, reverse proxy headers, and troubleshooting.
+- **[Microsoft Entra ID setup guide](entra-auth.md)** — App registration, single-tenant vs. multi-tenant, Secret **Value** vs. **Secret ID**, `/signin-oidc` redirect URI, `AutoProvisionTenantUsers`, `user-secrets` and env vars, reverse proxy headers, and troubleshooting.
 
-1. Open Google Cloud Console → **APIs & Services → Credentials → Create Credentials → OAuth client ID → Web application**.
-2. Add the **Authorized redirect URI**:
-   - Local development: `http://localhost:5000/signin-google`
-   - Production: `https://<your-domain>/signin-google`
-3. Configure credentials using `dotnet user-secrets` (local dev) or environment variables (Docker/production):
-   ```bash
-   dotnet user-secrets init --project Ligare.Web
-   dotnet user-secrets set "Auth:Google:Enabled" "true" --project Ligare.Web
-   dotnet user-secrets set "Auth:Google:ClientId" "YOUR_GOOGLE_CLIENT_ID" --project Ligare.Web
-   dotnet user-secrets set "Auth:Google:ClientSecret" "YOUR_GOOGLE_CLIENT_SECRET" --project Ligare.Web
-   ```
-   Environment variable equivalents:
-   - `Auth__Google__Enabled=true`
-   - `Auth__Google__ClientId=...`
-   - `Auth__Google__ClientSecret=...`
-4. Restart Ligare. The **Continue with Google** button will appear on `/login.html`.
+## Email
 
-### Enabling Microsoft Entra ID (OIDC)
-
-1. Register a Web application in Microsoft Entra ID (**App registrations → New registration**).
-2. Add the **Redirect URI**:
-   - Local development: `http://localhost:5000/signin-oidc`
-   - Production: `https://<your-domain>/signin-oidc`
-3. Configure credentials:
-   ```bash
-   dotnet user-secrets init --project Ligare.Web
-   dotnet user-secrets set "Auth:EntraId:Enabled" "true" --project Ligare.Web
-   dotnet user-secrets set "Auth:EntraId:TenantId" "YOUR_TENANT_ID" --project Ligare.Web
-   dotnet user-secrets set "Auth:EntraId:ClientId" "YOUR_CLIENT_ID" --project Ligare.Web
-   dotnet user-secrets set "Auth:EntraId:ClientSecret" "YOUR_CLIENT_SECRET" --project Ligare.Web
-   ```
-4. Set `Auth__EntraId__AutoProvisionTenantUsers=true` to allow tenant users to sign in without a separate invite, or `false` to require an invite token when `Auth__RegistrationMode=InviteOnly`.
+Ligare does **not** currently send email (there is no SMTP/MailKit integration). Workspace invitations are shared as copyable links generated in the **Invite** dialog.
 
 ## Configuration Reference
 
@@ -122,12 +95,13 @@ For local user secrets, start the app in the Development environment with `ASPNE
 | `Database__ConnectionString` | Connection string | SQLite file path, PostgreSQL connection string, or SQL Server connection string. |
 | `Database__AutoMigrateOnStartup` | `true` \| `false` | Defaults to `true`. If you set `false`, apply the provider’s migrations before starting Ligare. In both modes Ligare seeds empty lookup tables and creates a default list for each workspace without lists. |
 | `Attachments__Storage` | `Database` \| `FileSystem` | Stores attachments in DB blobs (default) or on disk under `Attachments__FileSystemRoot`. |
+| `Demo__UserRetentionDays` | Non-negative integer, default `0` | Any value `> 0` activates Demo Mode: restricts login to Google (keeping local and Entra ID controls visible but disabled), shows a blocking `UNDERSTOOD` warning modal and upper red warning bar, and automatically deletes non-admin users and the workspaces they own after `N` days. |
 | `Auth__RegistrationMode` | `SingleUser` \| `InviteOnly` \| `Open` | Controls who can register after the initial admin account is created. |
 | `Auth__RequestsPerMinute` | Positive integer, default `30` | Shared per-server limit for local registration and sign-in requests. Excess requests return HTTP 429. |
-| `Auth__EnableLocalLogin` | `true` \| `false` | Enables email/password sign-in. |
-| `Auth__Google__Enabled` | `true` \| `false` | Enables Google OAuth (`ClientId`, `ClientSecret`). Callback: `/signin-google`. |
-| `Auth__EntraId__Enabled` | `true` \| `false` | Enables Microsoft Entra ID OIDC (`TenantId`, `ClientId`, `ClientSecret`). Callback: `/signin-oidc`. |
-| `Auth__EntraId__AutoProvisionTenantUsers` | `true` \| `false` | When `true`, valid Entra ID tenant users are provisioned without an invite. |
+| `Auth__EnableLocalLogin` | `true` \| `false` | Default value for email/password sign-in (can be overridden at runtime in **Settings → System admin**). |
+| `Auth__Google__Enabled` | `true` \| `false` | Default value for Google OAuth (`ClientId`, `ClientSecret`). Callback: `/signin-google`. See [google-auth.md](google-auth.md). |
+| `Auth__EntraId__Enabled` | `true` \| `false` | Default value for Microsoft Entra ID OIDC (`TenantId`, `ClientId`, `ClientSecret`). Callback: `/signin-oidc`. See [entra-auth.md](entra-auth.md). |
+| `Auth__EntraId__AutoProvisionTenantUsers` | `true` \| `false` | When `true`, valid Entra ID tenant users are provisioned without an invite in `MultiUser` mode. |
 
 ## Connecting Remote AI Assistants (MCP)
 

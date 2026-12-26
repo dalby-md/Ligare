@@ -3,7 +3,9 @@
 ## Setup and use
 
 - [Minimal hosting](adr-0004-minimal-hosting.md) — core requirement and design decisions for the browser and MCP
-- [DEPLOYMENT.md](DEPLOYMENT.md) — Docker, SQLite, PostgreSQL, SQL Server (MSSQL), Google OAuth, Microsoft Entra ID, IIS, and remote MCP setup
+- [DEPLOYMENT.md](DEPLOYMENT.md) — Docker, SQLite, PostgreSQL, SQL Server (MSSQL), IIS, Demo Mode, and remote MCP setup
+- [google-auth.md](google-auth.md) — Google OAuth sign-in setup, subdomains, consent screen publishing, and troubleshooting
+- [entra-auth.md](entra-auth.md) — Microsoft Entra ID (OIDC) app registration, secret handling, provisioning, and troubleshooting
 - [workstation-setup.md](workstation-setup.md) — Local .NET 10 development setup and EF Core migrations for all three providers
 - [DATA_MODEL.md](DATA_MODEL.md) — Multi-tenant workspace, auth, and task data model
 - [help/using-ligare.md](help/using-ligare.md) — In-app user guide and browser-safe keyboard shortcut map
