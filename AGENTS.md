@@ -15,7 +15,7 @@ Keep the browser and MCP usable on one ASP.NET Core instance with ordinary HTTPS
 
 ## Key Conventions
 
-- **Auth providers & ShowInfo:** `Auth:Google:Enabled` and `Auth:EntraId:Enabled` are booleans in config; whether unconfigured OAuth setup info appears on `/login.html` (`showExternalAuthInfo`, default `true`) is stored in `UserPreferences` and toggled by System Admins in **Settings → General** (`PUT /api/auth/settings`).
+- **Auth providers, System admin settings & Demo Mode:** `Auth:Google:Enabled` and `Auth:EntraId:Enabled` are booleans in config (schemes register at startup whenever credentials exist). Server-wide admin settings (`showExternalAuthInfo`, `loginBanner`, runtime toggles for Local/Google/Entra ID, and `allowSystemAdminLogEntryDeletion`) are stored in the System Admin user's `UserPreferences` and managed in **Settings → System admin** (`PUT /api/auth/settings`). Setting `Demo:UserRetentionDays > 0` activates Demo Mode (Google-only login with disabled preview controls, `UNDERSTOOD` modal, upper expiry warning bar, and automatic deletion of non-admin users and owned workspaces).
 - **Browser-safe hotkeys:** Never bind desktop F-keys (`F1`–`F9`) or `Ctrl+Tab`. Prefer modifier shortcuts (`Ctrl/Cmd+S`, `Ctrl+Shift+F`, `Alt+<key>`) that work everywhere, keeping `?` as the only single-key shortcut outside inputs, and keep `docs/help/using-ligare.md` (`## Hotkey map`) in sync with `Ligare.Web/wwwroot/js/app.js`.
 - **In-app modals:** Never use native `window.prompt()` or `window.alert()` in web UI code; use `.modal-overlay` dialogs.
 - **Verification:** Run `dotnet test Ligare.slnx` and confirm 0 warnings, 0 errors, and all tests passing before finishing any change.

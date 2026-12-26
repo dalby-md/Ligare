@@ -1870,7 +1870,7 @@ dotnet user-secrets set "Database:ConnectionString" "Host=localhost;Database=lig
 # SQL Server (MSSQL)
 dotnet user-secrets set "Database:Provider" "SqlServer" --project Ligare.Web
 dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=Ligare;User Id=sa;Password=YOUR_PASSWORD;TrustServerCertificate=True;" --project Ligare.Web</pre>
-                        <p>Restart the server after updating secrets. See <a href="https://github.com/dalby-md/Ligare/blob/main/docs/DEPLOYMENT.md" target="_blank" rel="noopener">docs/DEPLOYMENT.md</a> for environment variables and Docker configuration.</p>
+                        <p>Restart the server after updating secrets. See <a href="https://github.com/dalby-md/Ligare/blob/main/docs/google-auth.md" target="_blank" rel="noopener">docs/google-auth.md</a>, <a href="https://github.com/dalby-md/Ligare/blob/main/docs/entra-auth.md" target="_blank" rel="noopener">docs/entra-auth.md</a>, and <a href="https://github.com/dalby-md/Ligare/blob/main/docs/DEPLOYMENT.md" target="_blank" rel="noopener">docs/DEPLOYMENT.md</a> for full setup, environment variables, and Docker configuration.</p>
                       </div>
                     </details>
                   </div>

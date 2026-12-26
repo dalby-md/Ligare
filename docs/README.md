@@ -19,6 +19,7 @@
 - [Product requirements](PRD.md) and [implementation plan](IMPLEMENTATION_PLAN.md)
 - [Task bodies and embedded images](adr-0001-task-bodies-and-images.md)
 - [Automatic database migrations](adr-0002-automatic-database-migrations.md)
+- [PWA specification](pwa-spec.md) — installable, online-first app-shell PWA recommendations
 - [Test coverage and release checks](testing/ui-tests.md)
 - [Domain documentation](agents/domain.md), [issue tracker](agents/issue-tracker.md) and [triage labels](agents/triage-labels.md)
 - [Release downloads](../tools/downloads-weekly.ps1) grouped by the week each release was published
