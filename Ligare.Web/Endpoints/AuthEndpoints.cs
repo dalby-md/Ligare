@@ -34,6 +34,35 @@ public static class AuthEndpoints
             return Results.Ok(ToConfigResponse(deployment.Value, database.Value, demo.Value, hasAnyUsers, settings));
         }).AllowAnonymous();
 
+        group.MapPut("/profile", async (
+            UpdateProfileRequest request, HttpContext http, HttpCurrentUserContext currentUser,
+            UserManager<AppUser> users, IAntiforgery antiforgery) =>
+        {
+            if (currentUser.IsApiTokenAuth) return Results.Forbid();
+            if (currentUser.UserId is not Guid userId) return Results.Unauthorized();
+            try
+            {
+                await antiforgery.ValidateRequestAsync(http);
+            }
+            catch (AntiforgeryValidationException)
+            {
+                return Results.BadRequest(new { message = "Refresh the page and try again." });
+            }
+
+            var name = request.DisplayName?.Trim();
+            if (string.IsNullOrEmpty(name) || name.Length > 200 || name.Any(char.IsControl))
+                return Results.BadRequest(new { message = "Enter a display name of 1 to 200 characters on one line." });
+
+            var user = await users.FindByIdAsync(userId.ToString());
+            if (user is null) return Results.Unauthorized();
+            user.DisplayName = name;
+            user.HasCustomDisplayName = true;
+            var result = await users.UpdateAsync(user);
+            if (!result.Succeeded)
+                return Results.Conflict(new { message = "Could not save your name. Refresh the page and try again." });
+            return Results.Ok(new { user.DisplayName });
+        }).RequireAuthorization();
+
         group.MapPut("/settings", async (
             UpdateSystemSettingsRequest request,
             ICurrentUserContext currentUser,
@@ -495,7 +524,7 @@ public static class AuthEndpoints
                     await userManager.AddLoginAsync(user, new UserLoginInfo(scheme, providerKey, scheme));
                 }
 
-                if (providerName is not null)
+                if (providerName is not null && !user.HasCustomDisplayName)
                     user.DisplayName = providerName;
                 user.LastLoginUtc = DateTime.UtcNow;
                 await userManager.UpdateAsync(user);
@@ -565,6 +594,7 @@ public static class AuthEndpoints
     };
 }
 
+public sealed record UpdateProfileRequest(string? DisplayName);
 public sealed record InviteNameRequest(string InviteToken);
 public sealed record RegisterRequest(string? Email, string Password, string? DisplayName, string? InviteToken);
 public sealed record LoginRequest(string? Email, string Password, string? InviteToken = null);

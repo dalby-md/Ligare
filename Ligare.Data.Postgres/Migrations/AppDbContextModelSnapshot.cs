@@ -106,6 +106,9 @@ namespace Ligare.Data.Postgres.Migrations
                     b.Property<bool>("EmailConfirmed")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("HasCustomDisplayName")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("IsSystemAdmin")
                         .HasColumnType("boolean");
 

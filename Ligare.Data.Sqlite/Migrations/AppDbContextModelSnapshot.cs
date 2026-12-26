@@ -227,6 +227,9 @@ namespace Ligare.Data.Sqlite.Migrations
                     b.Property<bool>("EmailConfirmed")
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("HasCustomDisplayName")
+                        .HasColumnType("INTEGER");
+
                     b.Property<bool>("IsSystemAdmin")
                         .HasColumnType("INTEGER");
 

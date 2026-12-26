@@ -32,7 +32,11 @@ The same rules apply to Google and local accounts.
 
 Open the workspace invitation. Use the invited email address with Google, choose **Sign in** and enter your current local password or create one using the invitation. The link opens the workspace with the role the owner selected. An account-only invitation gives you your own workspace. It does not grant access to a shared workspace.
 
-Ligare saves the name provided by Google when you sign in. If the provider omits your name, Ligare keeps your saved name. For a local account created from an invitation, Ligare uses the display name from the invitation (or your email address if blank).
+## Change your display name
+
+Select your name or email in the top bar and choose **Profile**. Edit **Display name** and choose **Save name**. People in all your workspaces will see the new name. Your sign-in email and workspace names stay the same.
+
+For an invited local account, Ligare starts with the name on the invitation or your email address. If you use Google, Ligare uses the name your provider supplies until you save your own in **Profile**.
 
 ## If an invitation fails
 

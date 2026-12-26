@@ -750,6 +750,48 @@ test.describe('Signed-in workspace', () => {
     }
   }
 
+  test('invited users can update their profile name and keep it after signing in again', async ({ page, browser }) => {
+    const email = `profile-${randomUUID()}@example.com`;
+    const initial = 'Anna Nielsen';
+    const renamed = 'Anna N.';
+    const invitation = await page.request.post('/api/invites', { data: { email, displayName: initial } });
+    await expect(invitation).toBeOK();
+    const { token } = await invitation.json();
+    const guest = await browser.newPage({ viewport: { width: 390, height: 800 } });
+    try {
+      await acceptWithPassword(guest, new URL('/login.html#invite=' + token, page.url()).href, email, initial);
+      await guest.locator('#first-run-skip-button').click();
+      const account = guest.locator('#shell-account');
+      const profile = guest.getByRole('button', { name: 'Profile', exact: true });
+      const name = guest.locator('#profile-display-name');
+      const save = guest.getByRole('button', { name: 'Save name' });
+      await account.click();
+      await profile.click();
+      await expect(name).toBeFocused();
+      await expect(name).toHaveValue(initial);
+      await expect(guest.locator('#profile-email')).toHaveValue(email);
+      await expect(guest.locator('#profile-email')).toHaveJSProperty('readOnly', true);
+      await name.fill('Discard this');
+      await guest.keyboard.press('Escape');
+      await expect(account).toBeFocused();
+      await account.click();
+      await profile.click();
+      await expect(name).toHaveValue(initial);
+      await name.fill('   ');
+      await save.click();
+      await expect(guest.locator('#web-shell-modal-overlay [role="alert"]')).toContainText('Enter your display name');
+      await name.fill('  ' + renamed + '  ');
+      await save.click();
+      await expect(account).toHaveText(renamed);
+      await expect(account).toBeFocused();
+      await guest.reload();
+      await expect(account).toHaveText(renamed);
+    } finally {
+      await guest.close();
+    }
+    await verifyNameAfterSignIn(browser, email, renamed);
+  });
+
   test('account invitation creates only a personal workspace', async ({ page, browser }) => {
     const email = `account-${randomUUID()}@example.com`;
     await page.locator('#shell-account').click();

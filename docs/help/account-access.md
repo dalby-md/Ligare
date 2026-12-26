@@ -18,13 +18,17 @@ Your account and workspaces stay on the server where you created them. Ligare do
 
 The link contains an encrypted code with your email address and any suggested name. Keep the link private.
 
-- **New local account** — Open the link, check or enter your display name, enter your password twice and choose **Set password and join**.
+- **New local account** — Open the link, enter your password twice and choose **Set password and join**.
 - **Existing local account** — Open the link, choose **Sign in** and enter your current password. Your existing display name stays the same.
 - **Google or Microsoft** — Choose the account with the invited email address.
 
 A workspace invitation opens the shared workspace. An account-only invitation gives you a personal workspace.
 
-Ligare saves the name provided by Google or Microsoft Entra ID when you sign in. If the provider omits your name, Ligare keeps your saved name. For a local account, the name you enter at signup takes precedence over the invitation. If both are blank, Ligare uses your email address.
+## Change your display name
+
+Select your name or email in the top bar and choose **Profile**. Edit **Display name** and choose **Save name**. People in all your workspaces will see the new name. Your sign-in email and workspace names stay the same.
+
+For an invited local account, Ligare starts with the name on the invitation or your email address. If you use Google or Microsoft Entra ID, Ligare uses the name your provider supplies until you save your own in **Profile**.
 
 ## If an invitation fails
 

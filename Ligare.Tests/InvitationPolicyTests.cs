@@ -590,6 +590,57 @@ public sealed partial class WebIntegrationTests
         var members = await admin.GetFromJsonAsync<JsonElement>($"/api/workspaces/{id}/members");
         Assert.Contains(members.EnumerateArray(), m => m.GetProperty("email").GetString() == email
             && m.GetProperty("displayName").GetString() == "Updated Name");
+
+        me = await guest.GetFromJsonAsync<JsonElement>("/api/auth/me");
+        guest.DefaultRequestHeaders.Add("X-CSRF-TOKEN", me.GetProperty("csrfToken").GetString());
+        (await guest.PutAsJsonAsync("/api/auth/profile", new { displayName = "My chosen name" })).EnsureSuccessStatusCode();
+        (await guest.PostAsync("/api/auth/logout", null)).EnsureSuccessStatusCode();
+        using var returning = factory.CreateClient(new() { AllowAutoRedirect = false });
+        Assert.Equal("/", await ExternalCallback(factory, returning, scheme, email, name: "Another provider name"));
+        var profile = await returning.GetFromJsonAsync<JsonElement>("/api/auth/me");
+        Assert.Equal("My chosen name", profile.GetProperty("user").GetProperty("displayName").GetString());
+    }
+
+    [Fact]
+    public async Task ProfileRenameRequiresSessionAndCsrfAndChangesOnlyTheCurrentUsersName()
+    {
+        await using var factory = CreateFactory("MultiUser", "Open");
+        using var admin = factory.CreateClient();
+        using var user = factory.CreateClient();
+        using var api = factory.CreateClient(new() { AllowAutoRedirect = false });
+        const string email = "invited@example.com";
+        (await RegisterAccount(admin, "admin@example.com")).EnsureSuccessStatusCode();
+        var owner = await admin.GetFromJsonAsync<JsonElement>("/api/auth/me");
+        var workspace = owner.GetProperty("activeWorkspaceId").GetGuid();
+        var token = await Invite(admin, email, $"/api/workspaces/{workspace}/invites");
+        (await RegisterAccount(user, email, token)).EnsureSuccessStatusCode();
+        const string path = "/api/auth/profile";
+        var update = new { displayName = "  Søren J.  ", userId = owner.GetProperty("user").GetProperty("id"),
+            email = "changed@example.com", isSystemAdmin = true };
+        Assert.Equal(HttpStatusCode.Unauthorized, (await api.PutAsJsonAsync(path, update)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await user.PutAsJsonAsync(path, update)).StatusCode);
+        var me = await user.GetFromJsonAsync<JsonElement>("/api/auth/me");
+        user.DefaultRequestHeaders.Add("X-CSRF-TOKEN", me.GetProperty("csrfToken").GetString());
+        foreach (var displayName in new string?[] { null, " ", "two\nlines", new string('x', 201) })
+            Assert.Equal(HttpStatusCode.BadRequest, (await user.PutAsJsonAsync(path, new { displayName })).StatusCode);
+
+        var pat = await admin.PostAsJsonAsync("/api/tokens", new { name = "Test", scopes = "read" });
+        var secret = (await pat.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("rawToken").GetString();
+        api.DefaultRequestHeaders.Authorization = new("Bearer", secret);
+        Assert.Equal(HttpStatusCode.Forbidden, (await api.PutAsJsonAsync(path, update)).StatusCode);
+
+        (await user.PutAsJsonAsync(path, update)).EnsureSuccessStatusCode();
+        me = await user.GetFromJsonAsync<JsonElement>("/api/auth/me");
+        var profile = me.GetProperty("user");
+        Assert.Equal("Søren J.", profile.GetProperty("displayName").GetString());
+        Assert.Equal(email, profile.GetProperty("email").GetString());
+        Assert.False(profile.GetProperty("isSystemAdmin").GetBoolean());
+        var members = await admin.GetFromJsonAsync<JsonElement>($"/api/workspaces/{workspace}/members");
+        Assert.Contains(members.EnumerateArray(), m => m.GetProperty("email").GetString() == email
+            && m.GetProperty("displayName").GetString() == "Søren J." && m.GetProperty("role").GetString() == "Viewer");
+        var unchanged = await admin.GetFromJsonAsync<JsonElement>("/api/auth/me");
+        Assert.Equal(owner.GetProperty("user").GetProperty("displayName").GetString(),
+            unchanged.GetProperty("user").GetProperty("displayName").GetString());
     }
 
     private static async Task<string?> ExternalCallback(TestServerFactory factory, HttpClient browser,

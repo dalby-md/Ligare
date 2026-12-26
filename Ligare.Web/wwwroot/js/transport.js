@@ -238,6 +238,7 @@
     report.hidden = true;
 
     const account = disclosure('account', state.user.displayName || state.user.email);
+    account('Profile', openProfileModal);
     if (state.canInviteUsers) account('Invite to Ligare', trigger => openInviteModal(trigger, true));
     account('MCP Tokens', openMcpTokenModal);
     account('Sign out', async function () {
@@ -1296,6 +1297,55 @@
 
     fileInput.value = '';
     fileInput.click();
+  }
+
+  function openProfileModal(triggerEl) {
+    const name = document.createElement('input');
+    name.type = 'text';
+    name.autocomplete = 'name';
+    name.maxLength = 200;
+    name.required = true;
+    name.value = state.user.displayName || '';
+    openWebModal({
+      title: 'Profile',
+      triggerEl,
+      submitLabel: 'Save name',
+      buildBody: function ({ body }) {
+        const email = document.createElement('input');
+        email.type = 'email';
+        email.value = state.user.email;
+        email.readOnly = true;
+        const hint = document.createElement('p');
+        hint.className = 'web-shell-modal-desc';
+        hint.id = 'profile-name-help';
+        hint.textContent = 'This name appears across your workspaces. Signing in with Google or Microsoft will keep the name you save here.';
+        name.setAttribute('aria-describedby', hint.id);
+        body.append(makeField('profile-display-name', 'Display name', name), hint,
+          makeField('profile-email', 'Sign-in email', email));
+        return name;
+      },
+      onSubmit: async function ({ showError, close }) {
+        const displayName = name.value.trim();
+        if (!displayName) {
+          showError('Enter your display name.');
+          name.focus();
+          return;
+        }
+        const response = await fetch('/api/auth/profile', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': state.csrfToken },
+          body: JSON.stringify({ displayName })
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || !data.displayName) {
+          showError(data.message || 'Could not save your name. Please try again.');
+          return;
+        }
+        state.user.displayName = data.displayName;
+        triggerEl.textContent = data.displayName;
+        close();
+      }
+    });
   }
 
   function buildMemberPicker(panel, workspacePath) {

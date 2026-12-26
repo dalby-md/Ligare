@@ -237,6 +237,9 @@ namespace Ligare.Data.SqlServer.Migrations
                     b.Property<bool>("EmailConfirmed")
                         .HasColumnType("bit");
 
+                    b.Property<bool>("HasCustomDisplayName")
+                        .HasColumnType("bit");
+
                     b.Property<bool>("IsSystemAdmin")
                         .HasColumnType("bit");
 

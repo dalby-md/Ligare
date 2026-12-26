@@ -25,6 +25,8 @@ public sealed class AppUser : IdentityUser<Guid>
 {
     public string DisplayName { get; set; } = string.Empty;
 
+    public bool HasCustomDisplayName { get; set; }
+
     public bool IsSystemAdmin { get; set; }
 
     public DateTime CreatedUtc { get; set; } = DateTime.UtcNow;
