@@ -41,4 +41,9 @@ async function createTask(page, title) {
   await waitForEditorReady(page, mode);
 }
 
-module.exports = { createTask, ensureSignedIn, waitForEditorReady };
+async function openTaskExport(page) {
+  await page.locator('#shell-data').click();
+  await page.getByRole('button', { name: 'Export tasks', exact: true }).click();
+}
+
+module.exports = { createTask, ensureSignedIn, openTaskExport, waitForEditorReady };

@@ -1486,21 +1486,6 @@ html.theme-dark .first-run-choice-sample:hover:not(:disabled) {
   box-shadow: 0 0 0 3px rgb(237 178 73 / 10%);
 }
 
-.task-export-button {
-  border-color: #4a5055;
-  color: #e7e2d7;
-  background: #232629;
-  box-shadow: none;
-}
-
-.task-export-button:hover:not(:disabled),
-.task-export-button:focus-visible {
-  border-color: #d29b2b;
-  color: #ffd166;
-  background: #2b2e31;
-  box-shadow: 0 0 0 3px rgb(210 155 43 / 16%);
-}
-
 .task-export-dialog {
   border-color: #4b5156;
   background: #1d2023;
@@ -2308,8 +2293,6 @@ textarea:focus {
   box-shadow: inset 3px 0 #edb249;
 }
 
-.task-export-button:hover:not(:disabled),
-.task-export-button:focus-visible,
 .task-export-close-button:hover:not(:disabled),
 .task-export-close-button:focus-visible,
 .task-action-menu-item:hover:not(:disabled),
@@ -2512,6 +2495,7 @@ textarea:focus {
 }
 
 #okf-web-shell-bar,
+.task-export-presets,
 #task-export-selection,
 .web-shell-modal {
   --surface-panel: var(--theme-surface-raised);

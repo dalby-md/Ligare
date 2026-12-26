@@ -19,6 +19,8 @@ public sealed class ApplicationCommandService(IServiceProvider scopedServices, W
         "task.export.markdown",
         "task.export.html",
         "task.export.checklists.get",
+        "task.export.layouts.get",
+        "task.export.layouts.update",
         "task.export.columns.get",
         "task.export.columns.save",
         "task.lookups.get",
@@ -75,6 +77,10 @@ public sealed class ApplicationCommandService(IServiceProvider scopedServices, W
                 .GetChecklistPreviewAsync(
                     GetPayload<TaskExportChecklistPreviewRequest>(command),
                     cancellationToken),
+            "task.export.layouts.get" => await scopedServices.GetRequiredService<AppPreferenceService>()
+                .GetExportLayoutsAsync(cancellationToken),
+            "task.export.layouts.update" => await scopedServices.GetRequiredService<AppPreferenceService>()
+                .UpdateExportLayoutsAsync(GetPayload<ExportLayoutChange>(command), cancellationToken),
             "task.export.columns.get" => await scopedServices.GetRequiredService<AppPreferenceService>()
                 .GetTaskExportColumnPreferenceAsync(cancellationToken),
             "task.export.columns.save" => await scopedServices.GetRequiredService<AppPreferenceService>()

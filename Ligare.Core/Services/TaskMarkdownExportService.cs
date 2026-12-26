@@ -402,7 +402,7 @@ public sealed class TaskMarkdownExportService(
         IReadOnlyList<string> columns,
         IReadOnlyDictionary<string, string> sortDirections)
     {
-        return "Export recipe: " + string.Join(", then ", columns.Select(column =>
+        return "Column order: " + string.Join(", then ", columns.Select(column =>
             $"{GetColumnHeader(column)} {(sortDirections.GetValueOrDefault(column) == TaskMarkdownExportSortDirections.Descending ? "descending" : "ascending")}"));
     }
 

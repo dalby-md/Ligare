@@ -136,6 +136,6 @@ test('field reordering and removal update the live preview', async ({page}) => {
   await expect(headers).toHaveText(['Title','Status','Deadline']);
   await page.getByRole('button',{name:'Move Deadline up'}).click();
   await expect(headers).toHaveText(['Title','Deadline','Status']);
-  await page.getByRole('button',{name:'Remove Status from export recipe'}).click();
+  await page.getByRole('button',{name:'Remove Status from layout'}).click();
   await expect(headers).toHaveText(['Title','Deadline']);
 });

@@ -85,12 +85,6 @@
     currentTaskOrder: 'CURRENT_TASK_ORDER',
     recipe: 'RECIPE'
   }
-  // Presets select existing inventory fields; they never include bodies or files.
-  const taskExportPresets = {
-    brief: ['TITLE', 'LIST', 'STATUS', 'DEADLINE'],
-    support: ['ID', 'TITLE', 'LIST', 'STATUS', 'PRIORITY', 'WAITING_FOR', 'OWNER', 'RESPONSIBLE', 'DEADLINE', 'CHECKLIST', 'UPDATED'],
-    full: taskExportColumns.map(function (column) { return column.code })
-  }
   const lookupSettingsGroups = {
     taskTypes: 'Task types',
     taskPriorities: 'Priorities',
@@ -283,7 +277,10 @@
     return directions
   }, {})
   let taskExportDraggedColumn = null
-  let taskExportColumnSavePromise = Promise.resolve()
+  let exportLayouts = null
+  let exportLayout = null
+  let layoutDraft = false
+  let layoutAction = null
   let taskExportChecklistItemsByTaskId = new Map()
   let taskExportChecklistPreviewPromise = null
   const taskExportExpandedChecklistTaskIds = new Set()
@@ -1255,10 +1252,6 @@
                 </div>
               </div>
               <div class="sidebar-header-actions">
-                <button id="task-export-button" class="secondary-button task-export-button" type="button">
-                  <span class="fluent-icon" aria-hidden="true">&#xEDE1;</span>
-                  <span>Export</span>
-                </button>
                 <button id="task-select-mode-button" class="secondary-button task-select-mode-button" type="button" aria-describedby="task-selection-coachmark" aria-keyshortcuts="Alt+X" title="Select tasks (Alt+X)" hidden>
                   <span class="fluent-icon task-select-mode-icon" aria-hidden="true">&#xE73A;</span>
                   <span class="task-select-mode-label">Select tasks</span>
@@ -2330,7 +2323,7 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
             </header>
 
             <p id="task-export-intro" class="sr-only">
-              Build the table from left to right, then choose whether its recipe should also order the rows.
+              Choose tasks and a layout for Markdown or HTML. Layouts save columns and sorting only.
             </p>
             <details id="task-export-selection" open>
               <summary>Choose tasks</summary>
@@ -2338,14 +2331,15 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
             </details>
 
             <div class="task-export-presets">
-              <label for="task-export-preset">Start with</label>
-              <select id="task-export-preset">
-                <option value="saved">Saved recipe</option>
-                <option value="brief">Brief list</option>
-                <option value="support">Support handover</option>
-                <option value="full">Full inventory</option>
-              </select>
-              <button id="task-export-customize" class="secondary-button" type="button" aria-expanded="false" aria-controls="task-export-composer">Customize</button>
+              <label for="task-export-preset">Export layout</label>
+              <select id="task-export-preset" aria-describedby="task-export-included-fields"></select>
+              <button id="task-export-customize" class="secondary-button" type="button" aria-expanded="false" aria-controls="task-export-composer">Edit layout</button>
+              <div id="export-layout-actions" hidden>
+                <span id="export-layout-state" role="status"></span>
+                <button id="layout-discard" class="secondary-button" type="button">Discard changes</button>
+                <button id="layout-copy" class="secondary-button" type="button">Save as new…</button>
+                <button id="layout-save" type="button">Save layout</button>
+              </div>
             </div>
             <p id="task-export-included-fields" class="task-export-current-description"></p>
             <p class="task-export-current-description">Inventory fields only. Bodies, comments, and attachments are not included.</p>
@@ -2368,7 +2362,7 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
               <section class="task-export-recipe" aria-labelledby="task-export-recipe-title">
                 <div class="task-export-section-heading">
                   <div>
-                    <strong id="task-export-recipe-title">Export recipe</strong>
+                    <strong id="task-export-recipe-title">Selected columns</strong>
                     <span id="task-export-columns-summary">Drag fields to set the table's left-to-right order.</span>
                   </div>
                 </div>
@@ -2381,7 +2375,7 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
                   </button>
                   <button type="button" data-task-export-sort-mode="RECIPE" aria-pressed="false">
                     <span class="fluent-icon" aria-hidden="true">&#xE8CB;</span>
-                    <span>Sort by recipe</span>
+                    <span>Sort by column order</span>
                   </button>
                 </div>
                 <p id="task-export-sort-explanation" class="task-export-sort-explanation"></p>
@@ -2397,7 +2391,7 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
               </section>
             </div>
 
-            <p id="task-export-error" class="form-error" hidden></p>
+            <p id="task-export-error" class="form-error" role="alert" hidden></p>
             <div class="modal-actions task-export-actions">
               <button id="task-export-cancel-button" class="secondary-button" type="button">Cancel</button>
               <button id="task-export-copy-html-button" class="secondary-button" type="button">
@@ -2464,6 +2458,29 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
               <button id="complete-wait-cancel-button" class="secondary-button" type="button">Cancel</button>
               <button id="complete-wait-clear-button" type="button">Clear waiting and complete</button>
             </div>
+          </section>
+        </div>
+
+        <div id="export-layout-overlay" class="modal-overlay" hidden>
+          <section class="web-shell-modal" role="dialog" aria-modal="true" aria-labelledby="export-layout-title">
+            <header class="web-shell-modal-header"><h2 id="export-layout-title"></h2></header>
+            <form id="export-layout-form">
+              <div class="web-shell-modal-body">
+                <p class="web-shell-modal-desc">Your layouts are available in all your workspaces. They save columns and sorting only.</p>
+                <label id="layout-managed-field" class="web-shell-modal-field">My layouts
+                  <select id="layout-managed"></select>
+                </label>
+                <label class="web-shell-modal-field">Layout name
+                  <input id="layout-name" type="text" maxlength="80" autocomplete="off">
+                </label>
+                <p id="layout-error" class="web-shell-modal-error" role="alert" hidden></p>
+              </div>
+              <footer class="web-shell-modal-actions">
+                <button id="layout-delete" type="button" class="web-shell-btn-secondary">Delete layout</button>
+                <button id="layout-cancel" type="button" class="web-shell-btn-secondary">Cancel</button>
+                <button id="layout-submit" type="submit" class="web-shell-btn-primary">Save layout</button>
+              </footer>
+            </form>
           </section>
         </div>
 
@@ -3143,7 +3160,7 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
   }
 
   function setTaskExportBusy(isBusy, busyAction) {
-    $('#task-export-selection, #task-export-composer').prop('inert', isBusy)
+    $('#task-export-selection, #task-export-composer, #export-layout-actions').prop('inert', isBusy)
     $('#task-export-close-button, #task-export-cancel-button').prop('disabled', isBusy)
     $('#task-export-preset, #task-export-customize').prop('disabled', isBusy)
     const isUnavailable = isBusy
@@ -3172,7 +3189,7 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
         const direction = taskExportSortDirections[code] === 'DESC' ? 'descending' : 'ascending'
         return `${column.label} ${direction}`
       })
-      return `Export recipe: ${parts.join(', then ')}`
+      return `Column order: ${parts.join(', then ')}`
     }
 
     const option = getTaskSortOption(getCurrentTaskSortMode())
@@ -3302,7 +3319,7 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
 
     $('#task-export-available-count').text(`${availableColumns.length} available`)
     $('#task-export-field-library-list').html(availableColumns.length === 0
-      ? `<p class="task-export-field-empty">${query ? 'No fields match this search.' : 'Every field is in the export recipe.'}</p>`
+      ? `<p class="task-export-field-empty">${query ? 'No fields match this search.' : 'All fields are selected.'}</p>`
       : availableColumns.map(function (column) {
           const unavailable = column.code === 'LIST' && !isGlobal
           return `
@@ -3312,7 +3329,7 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
                 <strong>${column.label}</strong>
                 ${unavailable ? '<span>All lists only</span>' : ''}
               </span>
-              <button class="task-export-add-field" type="button" data-column-code="${column.code}"${unavailable ? ' disabled' : ''} aria-label="Add ${column.label} to export recipe" title="Add ${column.label}">
+              <button class="task-export-add-field" type="button" data-column-code="${column.code}"${unavailable ? ' disabled' : ''} aria-label="Add ${column.label} to layout" title="Add ${column.label}">
                 <span class="fluent-icon" aria-hidden="true">&#xE710;</span>
               </button>
             </div>
@@ -3349,7 +3366,7 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
               <span class="fluent-icon" aria-hidden="true">&#xE70D;</span>
             </button>
           </span>
-          <button class="task-export-remove-field" type="button" data-column-code="${code}" aria-label="Remove ${column.label} from export recipe" title="Remove ${column.label}">
+          <button class="task-export-remove-field" type="button" data-column-code="${code}" aria-label="Remove ${column.label} from layout" title="Remove ${column.label}">
             <span class="fluent-icon" aria-hidden="true">&#xE711;</span>
           </button>
         </div>
@@ -3370,7 +3387,7 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
 
     const previewCountSummary = visibleTasks.length > previewTasks.length
       ? `${previewTasks.length} of ${visibleTasks.length} tasks`
-      : `${visibleTasks.length} tasks`
+      : `${visibleTasks.length} ${visibleTasks.length === 1 ? 'task' : 'tasks'}`
     $('#task-export-preview-summary').text(`${previewCountSummary} · ${sortSummary}`)
     $('#task-export-preview-table').html(columns.length === 0
       ? '<p class="task-export-preview-empty">Add a field to preview the exported table.</p>'
@@ -3393,7 +3410,11 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
 
   function renderTaskExportColumns() {
     const applicableColumns = getApplicableTaskExportColumns()
-    $('#task-export-included-fields').text(`Included fields: ${applicableColumns.map(function (code) { return getTaskExportColumn(code).label }).join(', ') || 'None'}.`)
+    const order = taskExportSortMode === taskExportSortModes.recipe
+      ? getTaskExportSortDescription() : 'Task queue order'
+    $('#task-export-included-fields').text(
+      `${applicableColumns.length} ${applicableColumns.length === 1 ? 'column' : 'columns'} · ${order} — ${applicableColumns.map(code => getTaskExportColumn(code).label).join(', ') || 'None'}`)
+    renderLayoutActions()
     $('#task-export-columns-summary').text(
       `${applicableColumns.length} ${applicableColumns.length === 1 ? 'field' : 'fields'} · drag to set column order`)
     $('[data-task-export-sort-mode]').each(function () {
@@ -3409,23 +3430,136 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
     renderTaskExportLivePreview()
   }
 
-  function queueTaskExportColumnPreferenceSave() {
-    if (taskExportSelectedColumns.length === 0) {
-      return
-    }
+  function setLayoutEditor(open) {
+    $('#task-export-selection').prop('open', !open)
+    $('#task-export-composer').prop('hidden', !open)
+    $('#task-export-customize').attr('aria-expanded', String(open)).text(open ? 'Done editing' : 'Edit layout')
+    renderLayoutActions()
+  }
 
-    const columns = taskExportSelectedColumns.slice()
-    const sortMode = taskExportSortMode
-    const sortDirections = { ...taskExportSortDirections }
-    taskExportColumnSavePromise = taskExportColumnSavePromise
-      .then(function () {
-        return sendBridgeMessage('task.export.columns.save', { columns, sortMode, sortDirections })
+  function layoutHasChanges() {
+    return layoutDraft || taskExportSortMode !== exportLayout.sortMode
+      || taskExportSelectedColumns.join() !== exportLayout.columns.join()
+      || taskExportColumns.some(({ code }) => taskExportSortDirections[code] !== exportLayout.sortDirections[code])
+  }
+
+  function renderLayoutActions() {
+    if (!exportLayout) return
+    const dirty = layoutHasChanges()
+    const builtIn = !layoutDraft && exportLayouts.builtIn.includes(exportLayout)
+    const empty = taskExportSelectedColumns.length === 0
+    $('#export-layout-actions').prop('hidden', !dirty && $('#task-export-composer').prop('hidden'))
+    $('#layout-discard').prop('disabled', !dirty)
+    $('#layout-save').prop('hidden', builtIn).prop('disabled', empty || !dirty)
+    $('#layout-copy').prop('hidden', layoutDraft).prop('disabled', empty)
+    $('#export-layout-state').text(dirty
+      ? 'Unsaved changes · Used for this export only unless saved'
+      : builtIn ? 'Built-in layout · Save a copy to keep changes' : 'Personal layout · Saved')
+  }
+
+  function renderLayoutOptions() {
+    const select = $('#task-export-preset').empty()[0]
+    for (const [label, layouts] of [['My layouts', exportLayouts.personal], ['Built-in layouts', exportLayouts.builtIn]]) {
+      if (!layouts.length) continue
+      const group = document.createElement('optgroup')
+      group.label = label
+      for (const layout of layouts) group.append(new Option(layout.name, layout.id))
+      select.append(group)
+    }
+    const actions = document.createElement('optgroup')
+    actions.label = 'Actions'
+    actions.append(new Option('New layout…', 'new'))
+    if (exportLayouts.personal.length) actions.append(new Option('Manage layouts…', 'manage'))
+    select.append(actions)
+    select.value = layoutDraft ? 'new' : exportLayout.id
+  }
+
+  function selectExportLayout(id) {
+    layoutDraft = id === 'new'
+    if (!layoutDraft) {
+      exportLayout = [...exportLayouts.personal, ...exportLayouts.builtIn].find(item => item.id === id)
+    }
+    taskExportSelectedColumns = layoutDraft ? ['TITLE'] : exportLayout.columns.slice()
+    taskExportSortMode = layoutDraft ? taskExportSortModes.currentTaskOrder : exportLayout.sortMode
+    taskExportSortDirections = { ...(layoutDraft ? exportLayouts.builtIn[0] : exportLayout).sortDirections }
+    $('#task-export-field-search').val('')
+    renderLayoutOptions()
+  }
+
+  function applyExportLayout(id) {
+    selectExportLayout(id)
+    updateTaskExportColumnSelection()
+    if (layoutDraft) setLayoutEditor(true)
+    if (taskExportSelectedColumns.includes('CHECKLIST_ITEMS')) {
+      ensureTaskExportChecklistPreview().then(renderTaskExportLivePreview).catch(function (error) {
+        $('#task-export-error').text(getErrorMessage(error, 'Could not load checklist preview')).prop('hidden', false)
       })
-      .catch(function (error) {
-        $('#task-export-error')
-          .text(getErrorMessage(error, 'Could not save the export recipe'))
-          .prop('hidden', false)
+    }
+  }
+
+  function openLayoutForm(action) {
+    layoutAction = action
+    const manage = action === 'rename'
+    $('#export-layout-title').text(manage ? 'Manage layouts' : layoutDraft ? 'New layout' : 'Save as new layout')
+    $('#layout-managed-field, #layout-delete').prop('hidden', !manage)
+    $('#layout-submit').text(manage ? 'Rename layout' : 'Save layout')
+    $('#layout-error').prop('hidden', true)
+    const managed = $('#layout-managed').empty()[0]
+    if (manage) {
+      for (const item of exportLayouts.personal) managed.add(new Option(item.name, item.id, false, item === exportLayout))
+    }
+    $('#layout-name').val(manage ? managed.selectedOptions[0].text : '')
+    $('#export-layout-overlay').prop('hidden', false)
+    $('#layout-name').trigger('focus').trigger('select')
+  }
+
+  async function changeExportLayout(action) {
+    const formOpen = action !== 'save'
+    const errorBox = $(formOpen ? '#layout-error' : '#task-export-error')
+    const managing = action === 'delete' || action === 'rename'
+    const id = managing ? $('#layout-managed').val() : exportLayout.id
+    const change = { action, id, name: $('#layout-name').val().trim() }
+    if (!managing) {
+      change.columns = taskExportSelectedColumns
+      change.sortMode = taskExportSortMode
+      change.sortDirections = taskExportSortDirections
+    }
+    errorBox.prop('hidden', true)
+    setTaskExportBusy(true)
+    $('#export-layout-form :input').prop('disabled', true)
+    try {
+      exportLayouts = await sendBridgeMessage('task.export.layouts.update', change)
+      $('#export-layout-overlay').prop('hidden', true)
+      const current = [...exportLayouts.personal, ...exportLayouts.builtIn].find(item => item.id === exportLayout.id)
+      if (managing && current) {
+        exportLayout = current
+        renderLayoutOptions()
+        renderLayoutActions()
+      } else {
+        applyExportLayout(exportLayouts.selectedId)
+      }
+    } catch (error) {
+      errorBox.text(getErrorMessage(error, 'Could not update layouts')).prop('hidden', false)
+    } finally {
+      $('#export-layout-form :input').prop('disabled', false)
+      setTaskExportBusy(false)
+      // Let the modal observer remove inert from the parent dialog before restoring focus.
+      queueMicrotask(() => {
+        const target = $('#export-layout-overlay').prop('hidden') ? '#task-export-preset' : '#layout-name'
+        $(target).trigger('focus')
       })
+    }
+  }
+
+  async function rememberExportLayout() {
+    if (layoutDraft) return ''
+    try {
+      await sendBridgeMessage('task.export.layouts.update', { action: 'use', id: exportLayout.id })
+      return ''
+    } catch {
+      // The file or clipboard write has already succeeded.
+      return ' · Could not remember the last layout'
+    }
   }
 
   function updateTaskExportColumnSelection() {
@@ -3435,7 +3569,6 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
       .text(hasApplicableColumns ? '' : 'Select at least one column available in this list scope.')
       .prop('hidden', hasApplicableColumns)
     setTaskExportBusy(false)
-    queueTaskExportColumnPreferenceSave()
   }
 
   function moveTaskExportColumn(code, targetIndex) {
@@ -3489,36 +3622,22 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
     $('#task-export-overlay').prop('hidden', false)
     setTaskExportBusy(true)
     $('#task-export-close-button, #task-export-cancel-button').prop('disabled', false)
-    $('#task-export-customize').attr('aria-expanded', 'false').text('Customize')
-    $('#task-export-composer').prop('hidden', true)
-    $('#task-export-preset').val('saved').prop('disabled', true)
+    exportLayouts = null
+    exportLayout = null
+    layoutDraft = false
+    $('#export-layout-actions').prop('hidden', true)
+    $('#task-export-included-fields').empty()
+    $('#task-export-preset').empty()
+    setLayoutEditor(false)
 
     try {
-      const [preference, inventory] = await Promise.all([
-        sendBridgeMessage('task.export.columns.get', {}),
+      const [layouts, inventory] = await Promise.all([
+        sendBridgeMessage('task.export.layouts.get', {}),
         sendBridgeMessage('task.list', { view: 'all', taskListId: null })
       ])
       if (generation !== taskExportGeneration) return
-      taskExportSelectedColumns = (preference.columns || []).filter(function (column) {
-        return taskExportColumns.some(function (availableColumn) {
-          return availableColumn.code === column
-        })
-      })
-      taskExportSortMode = preference.sortMode === taskExportSortModes.recipe
-        ? taskExportSortModes.recipe
-        : taskExportSortModes.currentTaskOrder
-      taskExportSortDirections = taskExportColumns.reduce(function (directions, column) {
-        directions[column.code] = preference.sortDirections
-          && preference.sortDirections[column.code] === 'DESC'
-            ? 'DESC'
-            : (column.code === 'UPDATED' ? 'DESC' : 'ASC')
-        return directions
-      }, {})
-      $('#task-export-preset').data('saved-recipe', {
-        columns: taskExportSelectedColumns.slice(),
-        sortMode: taskExportSortMode,
-        sortDirections: { ...taskExportSortDirections }
-      }).prop('disabled', false)
+      exportLayouts = layouts
+      selectExportLayout(layouts.selectedId)
       window.okfWebState.mountTaskPicker(document.getElementById('task-export-picker'),
         { lists: taskLists, tasks: sortTasksForCurrentView(inventory) }, { report: true },
         (_, scope, rows) => renderTaskExportPreview(rows, scope))
@@ -3556,7 +3675,6 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
       }
     }
 
-    await taskExportColumnSavePromise
     return true
   }
 
@@ -3584,10 +3702,11 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
       const result = await sendBridgeMessage('task.export.markdown', getTaskExportRequest())
       downloadFile(result.fileName, new Blob([result.markdown], { type: 'text/markdown;charset=utf-8' }))
 
+      const rememberWarning = await rememberExportLayout()
       closeTaskExportDialog()
       setStatus(
-        `Exported ${result.taskCount} ${result.taskCount === 1 ? 'task' : 'tasks'}`,
-        'saved')
+        `Exported ${result.taskCount} ${result.taskCount === 1 ? 'task' : 'tasks'}` + rememberWarning,
+        rememberWarning ? 'error' : 'saved')
     } catch (error) {
       const message = getErrorMessage(error, 'Could not export tasks')
       $('#task-export-error').text(message).prop('hidden', false)
@@ -3624,10 +3743,11 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
 
       const result = await sendBridgeMessage('task.export.html', getTaskExportRequest())
       await writeHtmlToClipboard(result.html, result.plainText)
+      const rememberWarning = await rememberExportLayout()
       closeTaskExportDialog()
       setStatus(
-        `Copied ${result.taskCount} ${result.taskCount === 1 ? 'task' : 'tasks'} as HTML`,
-        'saved')
+        `Copied ${result.taskCount} ${result.taskCount === 1 ? 'task' : 'tasks'} as HTML` + rememberWarning,
+        rememberWarning ? 'error' : 'saved')
     } catch (error) {
       const message = getErrorMessage(error, 'Could not copy tasks as HTML')
       $('#task-export-error').text(message).prop('hidden', false)
@@ -5950,7 +6070,7 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
       .attr('aria-label', `About the ${viewLabels[currentView]} view`)
       .attr('title', viewDescriptions[currentView])
     $('#task-list-header-count').text(`${visibleTasks.length} ${visibleTasks.length === 1 ? 'task' : 'tasks'}`)
-    $('#task-export-button, #shell-export-tasks').prop('hidden', currentView === 'trash')
+    $('#shell-export-tasks').prop('hidden', currentView === 'trash')
     const isFirstRun = hasLoadedDatabaseStatus
       && (Number(databaseStatus.totalTaskCount) || 0) === 0
       && !hasSkippedFirstRunPrompt
@@ -8897,6 +9017,7 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
       'lookup-list-overlay': '#lookup-list-close-button',
       'help-overlay': '#help-close-button',
       'task-export-overlay': '#task-export-cancel-button',
+      'export-layout-overlay': '#layout-cancel',
       'unsaved-changes-overlay': '#unsaved-cancel-button',
       'complete-wait-overlay': '#complete-wait-cancel-button',
       'settings-overlay': '#settings-close-button',
@@ -9357,25 +9478,38 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
       }
     })
     $('#task-export-customize').on('click', function () {
-      const show = $('#task-export-composer').prop('hidden')
-      $('#task-export-selection').prop('open', !show)
-      $('#task-export-composer').prop('hidden', !show)
-      $(this).attr('aria-expanded', String(show)).text(show ? 'Hide customization' : 'Customize')
+      setLayoutEditor($('#task-export-composer').prop('hidden'))
     })
     $('#task-export-preset').on('change', async function () {
-      const preset = taskExportPresets[this.value]
-      const saved = $(this).data('saved-recipe')
-      taskExportSelectedColumns = preset ? preset.slice() : saved.columns.slice()
-      taskExportSortMode = preset ? taskExportSortModes.currentTaskOrder : saved.sortMode
-      taskExportSortDirections = preset ? {} : { ...saved.sortDirections }
-      updateTaskExportColumnSelection()
-      if (taskExportSelectedColumns.includes('CHECKLIST_ITEMS')) {
-        try {
-          await ensureTaskExportChecklistPreview()
-          renderTaskExportLivePreview()
-        } catch (error) {
-          $('#task-export-error').text(getErrorMessage(error, 'Could not load checklist preview')).prop('hidden', false)
-        }
+      const id = this.value
+      this.value = layoutDraft ? 'new' : exportLayout.id
+      if (id === 'manage') {
+        openLayoutForm('rename')
+        return
+      }
+      if (layoutHasChanges() && !await showConfirmationDialog(
+        'Discard layout changes?', 'Switching layouts will discard your unsaved column and sorting changes.', 'Discard changes')) return
+      applyExportLayout(id)
+    })
+    $('#layout-discard').on('click', function () { applyExportLayout(exportLayout.id) })
+    $('#layout-copy').on('click', function () { openLayoutForm('create') })
+    $('#layout-save').on('click', function () {
+      if (layoutDraft) openLayoutForm('create')
+      else changeExportLayout('save')
+    })
+    $('#layout-managed').on('change', function () {
+      $('#layout-name').val(this.selectedOptions[0].text)
+      $('#layout-error').prop('hidden', true)
+    })
+    $('#layout-cancel').on('click', function () { $('#export-layout-overlay').prop('hidden', true) })
+    $('#export-layout-form').on('submit', function (event) {
+      event.preventDefault()
+      if (!$('#layout-submit').prop('disabled')) changeExportLayout(layoutAction)
+    })
+    $('#layout-delete').on('click', async function () {
+      const name = $('#layout-managed option:selected').text()
+      if (await showConfirmationDialog('Delete layout?', `Delete “${name}” from all your workspaces? Tasks will be kept.`, 'Delete layout')) {
+        await changeExportLayout('delete')
       }
     })
     $('#task-list-switcher').on('change', function () {
@@ -9473,11 +9607,6 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
     $('#task-list-move-confirm').on('click', function () {
       moveSelectedTasksToList().catch(function (error) {
         setStatus(getErrorMessage(error, 'Could not move selected tasks'), 'error')
-      })
-    })
-    $('#task-export-button').on('click', function () {
-      openTaskExportDialog(this).catch(function (error) {
-        setStatus(getErrorMessage(error, 'Could not prepare the task export'), 'error')
       })
     })
     $('#task-export-close-button, #task-export-cancel-button').on('click', closeTaskExportDialog)
@@ -9855,6 +9984,10 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
       }
       if (event.key === 'Escape' && !$('#help-overlay').prop('hidden')) {
         closeHelp()
+        return
+      }
+      if (event.key === 'Escape' && !$('#export-layout-overlay').prop('hidden')) {
+        $('#layout-cancel').trigger('click')
         return
       }
       if (event.key === 'Escape' && !$('#task-export-overlay').prop('hidden')) {

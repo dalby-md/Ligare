@@ -6,7 +6,7 @@ using Ligare.Core.Data;
 
 namespace Ligare.Core.Services;
 
-public sealed class AppPreferenceService(
+public sealed partial class AppPreferenceService(
     AppDbContext dbContext,
     IAppPreferencePathProvider pathProvider,
     ILogger<AppPreferenceService> logger)
@@ -1130,4 +1130,6 @@ internal sealed record StoredPreferences(
     IReadOnlyDictionary<string, string>? TaskExportSortDirections = null,
     string? UnsavedChangesAction = null,
     int? UpcomingDeadlineDays = null,
-    string? FinishedTaskNavigation = null);
+    string? FinishedTaskNavigation = null,
+    IReadOnlyList<ExportLayout>? ExportLayouts = null,
+    string? LastExportLayoutId = null);

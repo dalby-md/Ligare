@@ -1,11 +1,11 @@
 const { test, expect } = require('@playwright/test');
 const { readFile } = require('node:fs/promises');
-const { ensureSignedIn, createTask } = require('./helpers');
+const { ensureSignedIn, createTask, openTaskExport } = require('./helpers');
 
 test.beforeEach(async ({ page }) => ensureSignedIn(page));
 
 async function openReport(page) {
-  await page.locator('#task-export-button').click();
+  await openTaskExport(page);
   const dialog = page.locator('#task-export-overlay');
   await expect(dialog.locator('.import-tree')).toBeVisible();
   return dialog;
@@ -83,10 +83,10 @@ test('report starts with search results, can include other tasks and filters fin
   expect(output).not.toMatch(/Private|Finished/);
 });
 
-test('Data opens the same report and empty selection disables both outputs', async ({ page }) => {
+test('Data is the only report entry point and empty selection disables both outputs', async ({ page }) => {
   await createTask(page, 'Plan');
-  await page.locator('#shell-data').click();
-  await page.locator('#shell-export-tasks').click();
+  await expect(page.locator('.sidebar-header-actions').getByRole('button', { name: /export/i })).toHaveCount(0);
+  await openTaskExport(page);
   await page.getByText('Select none', { exact: true }).click();
   await expect(page.locator('#task-export-confirm-button')).toBeDisabled();
   await expect(page.locator('#task-export-copy-html-button')).toBeDisabled();
@@ -171,9 +171,9 @@ test('no search matches can expand to all lists', async ({ page }) => {
   await expect(dialog.getByLabel('Available')).toBeChecked();
 });
 
-test('trash has no report action in either location', async ({ page }) => {
+test('Trash keeps JSON export available and hides task reports', async ({ page }) => {
   await page.locator('[data-task-view="trash"]').click();
-  await expect(page.locator('#task-export-button')).toBeHidden();
+  await expect(page.locator('#task-list-title')).toHaveText('Trash');
   await page.locator('#shell-data').click();
   await expect(page.locator('#shell-export-tasks')).toBeHidden();
   await expect(page.getByRole('button', {name:'Export JSON'})).toBeVisible();

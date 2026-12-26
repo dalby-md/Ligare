@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { ensureSignedIn, createTask } = require('./helpers');
+const { ensureSignedIn, createTask, openTaskExport } = require('./helpers');
 
 test.beforeEach(async ({ page }) => ensureSignedIn(page));
 
@@ -106,18 +106,17 @@ test('a late empty view cannot replace the latest queue', async ({ page }) => {
   await expect(page.locator('#task-list-title')).toHaveText('All');
 });
 
-for (const type of ['task.export.columns.get', 'task.list']) {
+for (const type of ['task.export.layouts.get', 'task.list']) {
   test(type + ' failure leaves report safely dismissible and retryable', async ({ page }) => {
     await createTask(page, 'Task');
     await expect(page.locator('.task-row')).toHaveCount(1);
     await rejectOnce(page, type);
-    const open = page.locator('#task-export-button');
-    await open.click();
+    await openTaskExport(page);
     await expect(page.locator('#task-export-error')).toContainText('Please retry');
     await expect(page.locator('#task-export-confirm-button')).toBeDisabled();
     await page.keyboard.press('Escape');
-    await expect(open).toBeFocused();
-    await open.click();
+    await expect(page.locator('#shell-data')).toBeFocused();
+    await openTaskExport(page);
     await expect(page.locator('#task-export-confirm-button')).toBeEnabled();
   });
 }
@@ -127,7 +126,7 @@ for (const [type, action] of [['markdown','confirm'], ['html','copy-html']]) {
     await createTask(page, 'Keep');
     await createTask(page, 'Drop');
     await rejectOnce(page, 'task.export.' + type);
-    await page.locator('#task-export-button').click();
+    await openTaskExport(page);
     const excluded = page.locator('#task-export-picker').getByLabel('Drop');
     await excluded.uncheck();
     const button = page.locator('#task-export-' + action + '-button');

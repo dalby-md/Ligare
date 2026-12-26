@@ -1,7 +1,7 @@
 const { test, expect } = require('@playwright/test');
 const { randomUUID } = require('node:crypto');
 const { readFile } = require('node:fs/promises');
-const { ensureSignedIn, createTask } = require('./helpers');
+const { ensureSignedIn, createTask, openTaskExport } = require('./helpers');
 
 async function assertUiNotFrozen(page) {
   await expect(page.locator('body')).not.toHaveClass(/has-blocking-modal/);
@@ -211,7 +211,7 @@ test.describe('Signed-in workspace', () => {
 
   test('Markdown export downloads the current task inventory in the browser', async ({ page }) => {
     await createTask(page, 'Check København export');
-    await page.locator('#task-export-button').click();
+    await openTaskExport(page);
     const pending = page.waitForEvent('download');
     await page.locator('#task-export-confirm-button').click();
     const download = await pending;
@@ -377,6 +377,55 @@ test.describe('Signed-in workspace', () => {
     await assertUiNotFrozen(page);
   });
 
+  test('regular users keep a red warning above the workspace after demo acknowledgement and reload', async ({ page }) => {
+    const banner = page.locator('#okf-demo-warning-bar');
+    await expect(banner).toHaveCount(0);
+    const demo = { enabled: true, isExempt: false, requiresAcknowledgement: false, retentionDays: 10 };
+    await page.route('**/api/auth/me', async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ response, json: { ...await response.json(), demo } });
+    });
+    await page.reload();
+    await expect(banner).toContainText('Demo warning');
+    await expect(banner).toContainText('may be deleted');
+    await expect(page.locator('#demo-ack-overlay')).toHaveCount(0);
+    demo.userExpiresUtc = demo.activeWorkspaceExpiresUtc = '2027-01-10T12:00:00Z';
+    await page.reload();
+    await expect(banner).toContainText('2027-01-10 12:00 UTC');
+    await expect(banner).not.toHaveClass(/is-blinking/);
+    await expect(banner).toHaveCSS('background-color', 'rgb(185, 28, 28)');
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 800 });
+      await expect(banner).toBeInViewport({ ratio: 1 });
+      const bar = await banner.boundingBox();
+      const header = await page.locator('#okf-web-shell-bar').boundingBox();
+      expect(bar.y).toBe(0);
+      expect(bar.y + bar.height).toBeLessThanOrEqual(header.y);
+    }
+  });
+
+  test('demo banner remains visible for exempt admins without expiry dates and stays off outside demo mode', async ({ page }) => {
+    const banner = page.locator('#okf-demo-warning-bar');
+    await expect(banner).toHaveCount(0);
+    await page.route('**/api/auth/me', async (route) => {
+      const response = await route.fetch();
+      const json = await response.json();
+      json.demo = {
+        enabled: true, isExempt: true, requiresAcknowledgement: false,
+        userExpiresUtc: null, activeWorkspaceExpiresUtc: null
+      };
+      await route.fulfill({ response, json });
+    });
+    await page.reload();
+    await expect(banner).toBeInViewport();
+    await expect(banner).toContainText('Demo mode');
+    await expect(banner).toContainText('System Admin account is exempt');
+    await expect(banner).not.toContainText('will be permanently deleted');
+    await expect(page.locator('#demo-ack-overlay')).toHaveCount(0);
+    await expect(banner).not.toHaveClass(/is-blinking/);
+    await expect(banner).toBeVisible();
+  });
+
   test('demo mode requires UNDERSTOOD acknowledgement, displays warning bar, and does not freeze UI', async ({ page }) => {
     await page.route('**/api/auth/me', async (route) => {
       const response = await route.fetch();
@@ -415,6 +464,7 @@ test.describe('Signed-in workspace', () => {
     await expect(continueBtn).toBeEnabled();
     await continueBtn.click();
     await expect(ackOverlay).toHaveCount(0);
+    await expect(warnBar).toBeInViewport();
 
     // Dismiss the first-run modal if it appeared behind the demo overlay, then verify UI is interactive.
     const skipBtn = page.locator('#first-run-skip-button');

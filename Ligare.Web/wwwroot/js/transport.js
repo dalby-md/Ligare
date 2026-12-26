@@ -257,13 +257,16 @@
 
     const demo = state.demo;
     if (!demo || !demo.enabled) return;
-    if (!demo.userExpiresUtc && !demo.activeWorkspaceExpiresUtc) return;
 
     const userDate = formatDemoUtc(demo.userExpiresUtc);
     const wsDate = formatDemoUtc(demo.activeWorkspaceExpiresUtc);
     let message = '';
 
-    if (!demo.isExempt) {
+    if (!demo.isExempt && !userDate) {
+      message = wsDate
+        ? `Demo warning: This workspace will be permanently deleted on ${wsDate} (follows owner).`
+        : 'Demo warning: Account and workspace data may be deleted. Keep a backup.';
+    } else if (!demo.isExempt) {
       if (!demo.activeWorkspaceExpiresUtc) {
         message = `Demo warning: Your account will be permanently deleted on ${userDate}. This workspace is owned by a System Admin and does not expire.`;
       } else if (demo.activeWorkspaceExpiresUtc === demo.userExpiresUtc) {
@@ -273,9 +276,9 @@
       }
     } else if (demo.activeWorkspaceExpiresUtc) {
       message = `Demo warning: This workspace will be permanently deleted on ${wsDate} (follows owner). Your System Admin account is exempt.`;
+    } else {
+      message = 'Demo mode: Your System Admin account is exempt from automatic deletion. Other users and their workspaces may expire.';
     }
-
-    if (!message) return;
 
     const warnBar = document.createElement('div');
     warnBar.id = 'okf-demo-warning-bar';

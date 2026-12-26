@@ -395,15 +395,18 @@ Select **Done selecting** (or **Done** on the selection bar) when finished.
 
 ## Export or copy a work inventory
 
-Select **Export** beside the task count when you need a task overview for a handover, incident review, planning note, or status update. Export is unavailable in **Trash**, and trashed tasks are never included.
+Choose **Data → Export tasks** in the top bar when you need a task overview for a handover, incident review, planning note, or status update. Export is unavailable in **Trash**, and trashed tasks are never included.
 
 **Choose tasks** starts with the current view, list, search and filters. This includes matching tasks inside collapsed groups such as **Finished** in **Starred**. Set **Scope** to **All** to see tasks across the workspace, then use **Only active** to leave out completed and cancelled tasks. Uncheck whole lists or individual tasks. Changing a filter remembers unchecked tasks while this dialog stays open.
 
-**Customize** folds the task picker to make room for the fields and preview. Expand **Choose tasks** to revise the selection. Both output buttons use the same checked rows.
+**Export layout** sets the columns, their order and how rows are sorted. Your layouts are private and available in all your workspaces. Choosing a layout leaves the checked tasks alone. Ligare reopens the layout you last saved or used for a successful export or copy. Your previous column settings appear as **My default layout**.
 
-- **Column presets (`Start with`):** open with your **Saved recipe**, or pick **Brief list** (Title, Status, Deadline), **Support handover** (adds ID, priority, waiting, ownership, checklist progress, and updated time), or **Full inventory** (every inventory field, including detailed checklist items). **List** is included automatically when the report covers all lists.
-- **Customize columns (`Customize`):** add, remove, or reorder ID, Title, List, Type, Status, Priority, Deadline, Waiting for, Owner, Responsible, Source, Tags, **Checklist progress** (compact `2/6`), **Checklist items** (every step labeled **Open** or **Done**), and Updated. Selecting **Saved recipe** restores the recipe loaded when the dialog opened, and Ligare remembers your ordered fields for future exports.
-- **Row order and preview:** choose **Keep task queue order** or **Sort by recipe** (sorting by each recipe field in order, with empty values last). The **Preview** shows up to 50 tasks (and up to three checklist items per task with **Show all N**; exported output always includes every item).
+- Pick **Essential columns** for Title, Status and Deadline, **Support handover** for ownership, priority, waiting and checklist progress, or **All columns** for every field including detailed checklist items. Reports across all lists include **List** automatically.
+- Choose **Edit layout** to search for fields, add or remove columns and drag them into order. **New layout…** starts with Title alone. Expand **Choose tasks** at any time to revise the selection.
+- Choose **Keep task queue order** or **Sort by column order**. The latter sorts by the first column, then uses the next column to break ties. Set each direction separately. Empty values come last.
+- **Done editing** closes the editor. Changes apply to the current export only until you choose **Save layout** or **Save as new…**. Built-in layouts can only be saved as personal copies. **Discard changes** restores the saved selection of columns and sorting.
+- Open **Manage layouts…** in the layout menu to rename or delete a personal layout. Deleting a layout leaves tasks untouched.
+- **Preview** shows up to 50 tasks. **Checklist progress** shows a count such as `2/6`. **Checklist items** shows up to three steps per task with **Show all N** to expand them. Both output formats include all checked tasks and every selected checklist step.
 - **Export Markdown** saves pending edits and downloads the table as a UTF-8 `.md` file through your browser.
 - **Copy as HTML** copies a formatted table. Editors that accept only plain text receive Markdown.
 
