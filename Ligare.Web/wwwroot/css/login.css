@@ -207,42 +207,85 @@ h2 {
   overflow-wrap: anywhere;
 }
 
+#googleBtn {
+  display: grid;
+  grid-template-columns: 36px 1fr 36px;
+  align-items: center;
+  min-height: 46px;
+  padding: 4px;
+  background: #131314;
+  color: #e3e3e3;
+  border: 1px solid #8e918f;
+  border-radius: 24px;
+  font: 500 14px/20px "Google Sans", Roboto, "Segoe UI", sans-serif;
+}
+
+#googleBtn:hover { background: #28282a; }
+#googleBtn:focus-visible {
+  outline: 3px solid var(--accent-teal);
+  outline-offset: 3px;
+}
+
+.theme-dark #googleBtn {
+  background: white;
+  border-color: #747775;
+  color: #1f1f1f;
+}
+.theme-dark #googleBtn:hover { background: #f2f2f2; }
+
+#authCard:has(.demo-preview:not(.hidden)) .auth-primary {
+  gap: 16px;
+  padding-bottom: 20px;
+}
+
+#authCard:has(.demo-preview:not(.hidden)) #subtitle {
+  font-size: 1.35rem;
+  letter-spacing: -.025em;
+}
+
 .demo-notice {
-  grid-column: 1 / -1;
-  padding: 12px var(--gutter);
-  border-bottom: 1px solid #dc2626;
-  background: #fef2f2;
-  color: #7f1d1d;
-  font-size: 0.88rem;
-  font-weight: 600;
-  line-height: 1.45;
-  white-space: pre-line;
+  display: grid;
+  gap: 4px;
+  padding: 14px 16px;
+  border: 1px solid #efdbb6;
+  border-radius: 10px;
+  background: #fff8eb;
+  color: #704313;
+  font-size: .86rem;
+  line-height: 1.5;
 }
 
-html.theme-dark .demo-notice {
-  border-bottom-color: #ef4444;
-  background: #450a0a;
-  color: #fee2e2;
+.theme-dark .demo-notice {
+  border-color: #68491d;
+  background: #342817;
+  color: #ffda99;
 }
 
-.demo-disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.demo-disabled input,
-.demo-disabled button,
-button.demo-disabled {
-  cursor: not-allowed;
-}
-
-.demo-preview-note {
-  grid-column: 1 / -1;
-  margin: 0;
-  padding: 12px var(--gutter);
+.demo-preview {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  padding: 16px var(--gutter) 20px;
   border-top: 1px solid var(--line-subtle);
-  font-size: 0.82rem;
+  background: var(--surface-subtle);
   color: var(--text-muted);
+  font-size: .8rem;
+  text-align: center;
+}
+
+.demo-preview p { width: 100%; margin: 0 0 3px; }
+
+.demo-preview button:disabled {
+  min-height: 0;
+  padding: 5px 10px;
+  border: 1px solid var(--line-subtle);
+  border-radius: 6px;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  cursor: not-allowed;
+  opacity: 1;
 }
 
 @media (max-width: 44rem) {

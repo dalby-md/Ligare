@@ -21,6 +21,7 @@ test('local registration, sign out, incorrect password and sign in', async ({ pa
   await page.locator('#confirmPassword').fill('Password123!');
   await page.locator('#submitBtn').click();
   await page.locator('#first-run-skip-button').click();
+  await page.locator('#shell-account').click();
   await page.getByRole('button', { name: 'Sign out' }).click();
   await page.locator('#email').fill(email);
   await page.locator('#password').fill('Incorrect123!');
@@ -245,6 +246,7 @@ test.describe('Signed-in workspace', () => {
     await page.locator('#checklist-new-text').fill('Verify export');
     await page.locator('#checklist-add-button').click();
     await expect(page.locator('.checklist-text')).toHaveValue('Verify export');
+    await page.locator('#shell-data').click();
     await page.getByRole('button', { name: 'Export JSON' }).click();
     const modal = page.locator('#web-shell-modal-overlay');
     await expect(modal).toBeVisible();
@@ -276,6 +278,7 @@ test.describe('Signed-in workspace', () => {
     await page.locator('#task-search').fill('Alpha');
     await expect(page.locator('.task-row')).toHaveCount(1);
 
+    await page.locator('#shell-data').click();
     await page.getByRole('button', { name: 'Export JSON' }).click();
     const modal = page.locator('#web-shell-modal-overlay');
     await expect(modal).toBeVisible();
@@ -308,6 +311,7 @@ test.describe('Signed-in workspace', () => {
     await assertUiNotFrozen(page);
 
     // Cancel must not leave the app shell inert.
+    await page.locator('#shell-data').click();
     await page.getByRole('button', { name: 'Export JSON' }).click();
     await expect(modal).toBeVisible();
     await modal.getByRole('button', { name: 'Cancel' }).click();
@@ -315,6 +319,7 @@ test.describe('Signed-in workspace', () => {
     await assertUiNotFrozen(page);
 
     // Escape must close the web-shell modal and leave the app shell interactive.
+    await page.locator('#shell-data').click();
     await page.getByRole('button', { name: 'Export JSON' }).click();
     await expect(modal).toBeVisible();
     await page.keyboard.press('Escape');
@@ -331,6 +336,7 @@ test.describe('Signed-in workspace', () => {
     await expect(page.locator('#settings-overlay')).toBeHidden();
 
     const modal = page.locator('#web-shell-modal-overlay');
+    await page.locator('#shell-data').click();
     await page.getByRole('button', { name: 'Export JSON' }).click();
     await expect(modal).toBeVisible();
     const isScrollable = await modal.locator('.import-tree').evaluate((el) => el.scrollHeight > el.clientHeight);
@@ -344,6 +350,7 @@ test.describe('Signed-in workspace', () => {
     await createTask(page, 'Import keep');
     await createTask(page, 'Import skip');
 
+    await page.locator('#shell-data').click();
     await page.getByRole('button', { name: 'Export JSON' }).click();
     const modal = page.locator('#web-shell-modal-overlay');
     const pending = page.waitForEvent('download');
@@ -353,6 +360,7 @@ test.describe('Signed-in workspace', () => {
     await assertUiNotFrozen(page);
 
     const fileChooserPromise = page.waitForEvent('filechooser');
+    await page.locator('#shell-data').click();
     await page.getByRole('button', { name: 'Import JSON' }).click();
     const fileChooser = await fileChooserPromise;
     await fileChooser.setFiles(exportPath);
@@ -487,6 +495,7 @@ test.describe('Signed-in workspace', () => {
   });
 
   test('generate a read-only token and verify its scope in the token list', async ({ page }) => {
+    await page.locator('#shell-account').click();
     await page.getByRole('button', { name: 'MCP Tokens' }).click();
     await page.locator('#mcp-token-name').fill('Reader');
     await page.locator('#mcp-token-scopes').selectOption('read');
@@ -549,7 +558,7 @@ test.describe('Signed-in workspace', () => {
   });
 
   async function createTeam(page) {
-    await page.getByRole('button', { name: '+ New Workspace' }).click();
+    await page.getByRole('button', { name: 'New workspace' }).click();
     await page.locator('#ws-create-name').fill('Team');
     await page.getByRole('button', { name: 'Create workspace' }).click();
     await expect(page.locator('#okf-workspace-select option:checked')).toContainText('Team');
@@ -594,6 +603,8 @@ test.describe('Signed-in workspace', () => {
         await workspace.selectOption({ label: 'Team (Viewer)' });
       }
       await expect(workspace.locator('option:checked')).toHaveText('Team (Viewer)');
+      await expect(viewer.getByRole('button', { name: 'New workspace' })).toBeVisible();
+      await expect(viewer.getByRole('button', { name: 'Invite', exact: true })).toHaveCount(0);
       await expect(viewer.locator('.task-row')).toHaveText([/Team review/]);
     } finally {
       await viewer.close();

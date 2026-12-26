@@ -272,6 +272,10 @@
   let pendingTaskListMoveIds = []
   let taskExportTaskListId = null
   let taskExportTaskIds = []
+  let taskExportRows = []
+  let taskExportAllLists = false
+  let taskExportGeneration = 0
+  let taskExportTrigger = null
   let taskExportSelectedColumns = taskExportColumns.map(function (column) { return column.code })
   let taskExportSortMode = taskExportSortModes.currentTaskOrder
   let taskExportSortDirections = taskExportColumns.reduce(function (directions, column) {
@@ -2058,7 +2062,7 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
 
                 <section class="preferences-page preferences-database-page" data-preference-panel="database" aria-labelledby="preferences-database-title" hidden>
                   <h4 id="preferences-database-title">Workspace exports and backups</h4>
-                  <p class="preferences-page-intro">Use <strong>Export JSON</strong> in the top bar to download lists and task details from the current workspace, including comments and checklists.</p>
+                  <p class="preferences-page-intro">Choose <strong>Data → Export JSON</strong> to download lists and task details from the current workspace, including comments and checklists.</p>
                   <p>Exports omit attachment files and embedded images. Ask your server administrator about backups and recovery.</p>
                 </section>
 
@@ -2316,7 +2320,7 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
           <section class="settings-dialog task-export-dialog" role="dialog" aria-modal="true" aria-labelledby="task-export-title" aria-describedby="task-export-intro">
             <header class="task-export-header">
               <div class="task-export-heading">
-                <h2 id="task-export-title">Export recipe</h2>
+                <h2 id="task-export-title">Export tasks</h2>
                 <span id="task-export-current-title" class="task-export-scope-pill">Current results</span>
                 <span id="task-export-current-count" class="task-export-option-count">0</span>
               </div>
@@ -2328,7 +2332,10 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
             <p id="task-export-intro" class="sr-only">
               Build the table from left to right, then choose whether its recipe should also order the rows.
             </p>
-            <p id="task-export-current-description" class="task-export-current-description">Current search and filters.</p>
+            <details id="task-export-selection" open>
+              <summary>Choose tasks</summary>
+              <div id="task-export-picker"></div>
+            </details>
 
             <div class="task-export-presets">
               <label for="task-export-preset">Start with</label>
@@ -3136,6 +3143,7 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
   }
 
   function setTaskExportBusy(isBusy, busyAction) {
+    $('#task-export-selection, #task-export-composer').prop('inert', isBusy)
     $('#task-export-close-button, #task-export-cancel-button').prop('disabled', isBusy)
     $('#task-export-preset, #task-export-customize').prop('disabled', isBusy)
     const isUnavailable = isBusy
@@ -3228,11 +3236,14 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
       return taskExportChecklistPreviewPromise
     }
 
-    const taskIds = taskExportTaskIds.slice()
+    const taskIds = taskExportTaskIds.slice(0, 50)
+    if (!taskIds.length) return
+    const selection = taskExportTaskIds
     taskExportChecklistPreviewPromise = sendBridgeMessage(
       'task.export.checklists.get',
       { taskIds: taskIds })
       .then(function (rows) {
+        if (selection !== taskExportTaskIds) return
         taskExportChecklistItemsByTaskId = new Map(taskIds.map(function (taskId) {
           return [taskId, []]
         }))
@@ -3241,6 +3252,7 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
         })
       })
       .catch(function (error) {
+        if (selection !== taskExportTaskIds) return
         taskExportChecklistPreviewPromise = null
         throw error
       })
@@ -3347,7 +3359,7 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
 
   function renderTaskExportLivePreview() {
     const columns = getApplicableTaskExportColumns()
-    const visibleTasks = currentView === 'trash' ? [] : getVisibleTasks()
+    const visibleTasks = taskExportRows
     const previewTasks = visibleTasks.slice(0, 50)
     const sortSummary = taskExportSortMode === taskExportSortModes.recipe
       ? columns.map(function (code) {
@@ -3437,14 +3449,16 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
     updateTaskExportColumnSelection()
   }
 
-  function renderTaskExportPreview() {
-    const scopeName = getTaskExportScopeName()
-    const visibleTasks = currentView === 'trash' ? [] : getVisibleTasks()
-    taskExportTaskIds = visibleTasks.map(function (task) { return task.id })
-
-    $('#task-export-current-title').text(`${viewLabels[currentView]} in ${scopeName}`)
-    $('#task-export-current-description').text(
-      'Current search and filters, including finished tasks hidden by a collapsed group.')
+  function renderTaskExportPreview(rows, scope) {
+    taskExportAllLists = scope === 'all'
+    taskExportTaskListId = taskExportAllLists ? null : activeTaskListId
+    taskExportRows = rows
+    taskExportTaskIds = rows.map(task => task.id)
+    taskExportChecklistPreviewPromise = null
+    taskExportChecklistItemsByTaskId.clear()
+    taskExportExpandedChecklistTaskIds.clear()
+    $('#task-export-current-title').text(taskExportAllLists
+      ? 'All lists' : `${viewLabels[currentView]} in ${getTaskExportScopeName()}`)
     $('#task-export-current-count').text(taskExportTaskIds.length)
     renderTaskExportColumns()
     const hasApplicableColumns = getApplicableTaskExportColumns().length > 0
@@ -3452,10 +3466,20 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
       .text(hasApplicableColumns ? '' : 'Select at least one column available in this list scope.')
       .prop('hidden', hasApplicableColumns)
     setTaskExportBusy(false)
+    if (taskExportSelectedColumns.includes('CHECKLIST_ITEMS')) {
+      ensureTaskExportChecklistPreview().then(renderTaskExportLivePreview).catch(function (error) {
+        $('#task-export-error').text(getErrorMessage(error, 'Could not load checklist preview')).prop('hidden', false)
+      })
+    }
   }
 
-  async function openTaskExportDialog() {
-    taskExportTaskListId = activeTaskListId
+  async function openTaskExportDialog(trigger) {
+    taskExportTrigger = trigger
+    const generation = ++taskExportGeneration
+    $('#task-export-selection').prop('open', true)
+    $('#task-export-picker').empty()
+    $('#task-export-current-title').text('Loading tasks…')
+    taskExportRows = []
     taskExportTaskIds = []
     taskExportChecklistItemsByTaskId = new Map()
     taskExportChecklistPreviewPromise = null
@@ -3463,13 +3487,18 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
     $('#task-export-error').text('').prop('hidden', true)
     $('#task-export-current-count').text('…')
     $('#task-export-overlay').prop('hidden', false)
-    $('#task-export-confirm-button').prop('disabled', true)
+    setTaskExportBusy(true)
+    $('#task-export-close-button, #task-export-cancel-button').prop('disabled', false)
     $('#task-export-customize').attr('aria-expanded', 'false').text('Customize')
     $('#task-export-composer').prop('hidden', true)
     $('#task-export-preset').val('saved').prop('disabled', true)
 
     try {
-      const preference = await sendBridgeMessage('task.export.columns.get', {})
+      const [preference, inventory] = await Promise.all([
+        sendBridgeMessage('task.export.columns.get', {}),
+        sendBridgeMessage('task.list', { view: 'all', taskListId: null })
+      ])
+      if (generation !== taskExportGeneration) return
       taskExportSelectedColumns = (preference.columns || []).filter(function (column) {
         return taskExportColumns.some(function (availableColumn) {
           return availableColumn.code === column
@@ -3490,22 +3519,27 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
         sortMode: taskExportSortMode,
         sortDirections: { ...taskExportSortDirections }
       }).prop('disabled', false)
-      renderTaskExportPreview()
-      if (taskExportSelectedColumns.includes('CHECKLIST_ITEMS')) {
-        await ensureTaskExportChecklistPreview()
-        renderTaskExportLivePreview()
-      }
-      $('#task-export-preset').trigger('focus')
+      window.okfWebState.mountTaskPicker(document.getElementById('task-export-picker'),
+        { lists: taskLists, tasks: sortTasksForCurrentView(inventory) }, { report: true },
+        (_, scope, rows) => renderTaskExportPreview(rows, scope))
+      $('#task-export-selection summary').trigger('focus')
     } catch (error) {
+      if (generation !== taskExportGeneration) return
+      $('#task-export-current-title').text('Unavailable')
+      $('#task-export-current-count').text('0')
       $('#task-export-error')
         .text(getErrorMessage(error, 'Could not prepare the task export'))
         .prop('hidden', false)
       setTaskExportBusy(false)
+      $('#task-export-preset, #task-export-customize').prop('disabled', true)
     }
   }
 
   function closeTaskExportDialog() {
+    taskExportGeneration++
+    $('#task-export-picker').empty()
     $('#task-export-overlay').prop('hidden', true)
+    taskExportTrigger?.focus()
     $('#task-export-error').text('').prop('hidden', true)
   }
 
@@ -3520,22 +3554,6 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
       if (!saved) {
         return false
       }
-
-    }
-
-    taskExportTaskListId = activeTaskListId
-    renderTaskExportPreview()
-    if (taskExportTaskIds.length === 0) {
-      $('#task-export-error')
-        .text('There are no tasks in the current results.')
-        .prop('hidden', false)
-      return false
-    }
-    if (getApplicableTaskExportColumns().length === 0) {
-      $('#task-export-error')
-        .text('Select at least one column available in this list scope.')
-        .prop('hidden', false)
-      return false
     }
 
     await taskExportColumnSavePromise
@@ -3546,7 +3564,7 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
     return {
       taskIds: taskExportTaskIds,
       taskListId: taskExportTaskListId,
-      viewName: viewLabels[currentView],
+      viewName: taskExportAllLists ? 'All' : viewLabels[currentView],
       sortDescription: getTaskExportSortDescription(),
       columns: taskExportSelectedColumns,
       sortMode: taskExportSortMode,
@@ -3563,8 +3581,6 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
 
     try {
       if (!await prepareTaskExportAction()) return
-      setTaskExportBusy(true, 'export')
-
       const result = await sendBridgeMessage('task.export.markdown', getTaskExportRequest())
       downloadFile(result.fileName, new Blob([result.markdown], { type: 'text/markdown;charset=utf-8' }))
 
@@ -5934,7 +5950,7 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
       .attr('aria-label', `About the ${viewLabels[currentView]} view`)
       .attr('title', viewDescriptions[currentView])
     $('#task-list-header-count').text(`${visibleTasks.length} ${visibleTasks.length === 1 ? 'task' : 'tasks'}`)
-    $('#task-export-button').prop('hidden', currentView === 'trash')
+    $('#task-export-button, #shell-export-tasks').prop('hidden', currentView === 'trash')
     const isFirstRun = hasLoadedDatabaseStatus
       && (Number(databaseStatus.totalTaskCount) || 0) === 0
       && !hasSkippedFirstRunPrompt
@@ -8814,7 +8830,7 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
     const title = $('#new-task-title-input').val().toString().trim()
     if (!title) {
       $('#new-task-title-input').addClass('is-invalid').trigger('focus')
-      $('#new-task-error').prop('hidden', false)
+      $('#new-task-error').text('Title is required.').prop('hidden', false)
       return
     }
 
@@ -8854,6 +8870,7 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
       setStatus('Saved', 'saved')
     } catch (error) {
       $('#new-task-save-button, #new-task-cancel-button').prop('disabled', false)
+      $('#new-task-error').text(getErrorMessage(error, 'Could not create task')).prop('hidden', false)
       throw error
     } finally {
       $('#new-task-save-button').text('Create task')
@@ -9341,6 +9358,7 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
     })
     $('#task-export-customize').on('click', function () {
       const show = $('#task-export-composer').prop('hidden')
+      $('#task-export-selection').prop('open', !show)
       $('#task-export-composer').prop('hidden', !show)
       $(this).attr('aria-expanded', String(show)).text(show ? 'Hide customization' : 'Customize')
     })
@@ -9458,13 +9476,13 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
       })
     })
     $('#task-export-button').on('click', function () {
-      openTaskExportDialog().catch(function (error) {
+      openTaskExportDialog(this).catch(function (error) {
         setStatus(getErrorMessage(error, 'Could not prepare the task export'), 'error')
       })
     })
     $('#task-export-close-button, #task-export-cancel-button').on('click', closeTaskExportDialog)
     $('#task-export-overlay').on('click', function (event) {
-      if (event.target === this) {
+      if (event.target === this && !$('#task-export-close-button').prop('disabled')) {
         closeTaskExportDialog()
       }
     })
@@ -9840,7 +9858,7 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
         return
       }
       if (event.key === 'Escape' && !$('#task-export-overlay').prop('hidden')) {
-        closeTaskExportDialog()
+        if (!$('#task-export-close-button').prop('disabled')) closeTaskExportDialog()
         return
       }
       if (event.key === 'Escape' && !$('#unsaved-changes-overlay').prop('hidden')) {
@@ -9853,7 +9871,7 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
         closeSettings()
       }
       if (event.key === 'Escape' && !$('#new-task-overlay').prop('hidden')) {
-        closeNewTaskDialog()
+        if (!$('#new-task-cancel-button').prop('disabled')) closeNewTaskDialog()
       }
     })
 
@@ -10438,6 +10456,9 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
       await loadTasks({ selectFirst: true })
       scheduleEditorPreload()
       if (window.okfWebState) {
+        window.okfWebState.openTaskExportDialog = openTaskExportDialog
+        window.okfWebState.allowContextSwitch = allowContextSwitch
+        window.okfWebState.reportError = message => setStatus(message, 'error')
         window.okfWebState.getCurrentViewExportInfo = function () {
           return {
             viewLabel: viewLabels[currentView] || currentView,

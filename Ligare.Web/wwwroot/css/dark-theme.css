@@ -2510,3 +2510,20 @@ textarea:focus {
   color: var(--theme-text);
   background: var(--theme-surface);
 }
+
+#okf-web-shell-bar,
+#task-export-selection,
+.web-shell-modal {
+  --surface-panel: var(--theme-surface-raised);
+  --surface-subtle: var(--theme-surface);
+  --line-subtle: var(--theme-border-strong);
+  --text-strong: var(--theme-text);
+  --text-muted: var(--theme-muted);
+  --accent-teal: var(--theme-accent);
+  --accent-teal-soft: var(--theme-accent-soft);
+}
+
+#task-export-overlay .task-export-row-order button[aria-pressed="false"] {
+  background: var(--theme-surface);
+  color: var(--theme-text);
+}

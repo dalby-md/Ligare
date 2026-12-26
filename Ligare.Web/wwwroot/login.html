@@ -28,10 +28,13 @@
     </header>
 
     <div id="loginBanner" class="login-banner hidden" role="status"></div>
-    <div id="demoNotice" class="demo-notice hidden" role="status"></div>
 
     <div class="auth-primary web-shell-modal-body">
       <h2 id="subtitle" class="hidden">Sign in to your workspace</h2>
+      <div id="demoNotice" class="demo-notice hidden" role="status">
+        <strong>Temporary data</strong>
+        <span id="demoRetention"></span>
+      </div>
       <div id="modeTabs" class="preferences-segmented-control hidden" role="group" aria-label="Account access">
         <button type="button" class="preference-choice" id="tabLogin">Sign in</button>
         <button type="button" class="preference-choice" id="tabRegister">Create account</button>
@@ -73,9 +76,11 @@
 
     <aside id="ssoSection" class="sso-panel web-shell-modal-body hidden" aria-label="Sign-in options and setup">
       <h2 id="ssoDivider" class="hidden">Other sign-in options</h2>
-      <button type="button" id="googleBtn" class="web-shell-btn-secondary hidden">Continue with Google</button>
+      <button type="button" id="googleBtn" class="hidden">
+        <img src="/icons/google-sign-in.svg" width="36" height="36" alt="">
+        Continue with Google
+      </button>
       <button type="button" id="entraBtn" class="web-shell-btn-secondary hidden">Continue with Microsoft Entra ID</button>
-      <button type="button" id="localDisabledBtn" class="web-shell-btn-secondary hidden">Continue with local accounts (disabled in demo mode)</button>
 
       <h2 id="setupHeading" class="hidden">Server setup guides</h2>
 
@@ -124,7 +129,11 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
         </div>
       </details>
     </aside>
-    <p id="demoPreviewNote" class="demo-preview-note hidden"></p>
+    <section id="demoPreview" class="demo-preview hidden" aria-labelledby="demoPreviewNote">
+      <p id="demoPreviewNote">Only available in full deployments</p>
+      <button type="button" disabled>Microsoft Entra ID</button>
+      <button type="button" disabled>Local accounts</button>
+    </section>
   </main>
 
   <script>
@@ -231,19 +240,14 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
 
       const isDemoMode = !!config.demoMode;
       const demoNotice = document.getElementById('demoNotice');
-      const demoPreviewNote = document.getElementById('demoPreviewNote');
       if (isDemoMode) {
-        const days = Number(config.demoRetentionDays) || 0;
+        const days = Number(config.demoRetentionDays);
         const dayLabel = days === 1 ? '1 day' : `${days} days`;
-        demoNotice.textContent = `DEMO ONLY !!\nSign in with Google only. Accounts, workspaces, and data can be deleted at any time, and ${dayLabel} after creation at the latest.`;
+        subtitle.textContent = 'Sign in to the demo';
+        document.getElementById('demoRetention').textContent =
+          `Demo accounts and their workspaces expire after ${dayLabel}. All demo data may be deleted at any time.`;
         demoNotice.classList.remove('hidden');
-        demoPreviewNote.textContent = 'Local accounts and Microsoft Entra ID are shown above for preview and are available in full deployments.';
-        demoPreviewNote.classList.remove('hidden');
-      } else {
-        demoNotice.textContent = '';
-        demoNotice.classList.add('hidden');
-        demoPreviewNote.textContent = '';
-        demoPreviewNote.classList.add('hidden');
+        document.getElementById('demoPreview').classList.remove('hidden');
       }
 
       const firstRun = !config.hasAnyUsers;
@@ -266,7 +270,6 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
       const ssoDivider = document.getElementById('ssoDivider');
       const googleBtn = document.getElementById('googleBtn');
       const entraBtn = document.getElementById('entraBtn');
-      const localDisabledBtn = document.getElementById('localDisabledBtn');
       const googleInfo = document.getElementById('googleInfo');
       const entraInfo = document.getElementById('entraInfo');
       const dbInfo = document.getElementById('dbInfo');
@@ -275,9 +278,7 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
       const showGoogleInfo = !config.googleEnabled && (showExternalInfo || config.googleMissingCredentials);
       const showEntraInfo = !config.entraIdEnabled && !isDemoMode && (showExternalInfo || config.entraIdMissingCredentials);
       const showDbInfo = showExternalInfo && !isDemoMode;
-      const showEntraButton = config.entraIdEnabled || isDemoMode;
-      const showLocalDisabledButton = isDemoMode && !config.enableLocalLogin;
-      const hasProvider = config.googleEnabled || showEntraButton || showLocalDisabledButton;
+      const hasProvider = config.googleEnabled || config.entraIdEnabled;
       const hasGuides = showGoogleInfo || showEntraInfo || showDbInfo;
 
       if (hasProvider || hasGuides) {
@@ -318,12 +319,6 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
           const tok = encodeURIComponent(inviteInput.value.trim());
           window.location.href = `/api/auth/external/entraid${tok ? `?inviteToken=${tok}` : ''}`;
         });
-      } else if (isDemoMode) {
-        entraBtn.classList.remove('hidden');
-        entraBtn.disabled = true;
-        entraBtn.classList.add('demo-disabled');
-        entraBtn.setAttribute('title', 'Disabled in demo mode — Google sign-in only');
-        entraBtn.textContent = 'Continue with Microsoft Entra ID (disabled in demo mode)';
       } else if (showEntraInfo) {
         entraInfo.classList.remove('hidden');
         document.getElementById('entraRedirectUri').textContent = `${window.location.origin}/signin-oidc`;
@@ -334,13 +329,6 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
         } else {
           intro.textContent = 'Microsoft Entra ID (OIDC) is supported and ready to configure.';
         }
-      }
-
-      if (showLocalDisabledButton) {
-        localDisabledBtn.classList.remove('hidden');
-        localDisabledBtn.disabled = true;
-        localDisabledBtn.classList.add('demo-disabled');
-        localDisabledBtn.setAttribute('title', 'Disabled in demo mode — Google sign-in only');
       }
 
       if (showDbInfo) {

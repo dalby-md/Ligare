@@ -4,7 +4,7 @@ Use Ligare in your browser to track tasks on your own or with a team.
 
 ## Getting started
 
-1. Sign in (or create the initial System Admin account on first launch). In **MultiUser** mode, use the workspace bar at the top to switch or create shared workspaces and invite teammates.
+1. Sign in (or create the initial System Admin account on first launch). In **MultiUser** mode, choose a workspace in the top bar. Your role applies to the selected workspace. Use **New workspace** beside the switcher to create a shared space. Owners and system admins can use **Invite** to create a link for a Viewer, Editor or Owner. Check the workspace name and role before sharing the link.
 2. Choose a list in the **List** switcher and press **Alt+N** to create a new task.
 3. Enter a clear title and select **Create task** (**Ctrl+S** / **Cmd+S**). The task opens in the task details area.
 4. Add priority, deadline, tags, checklist items, or a description, then save with **Ctrl+S** / **Cmd+S**.
@@ -132,6 +132,8 @@ If you keep editing while a save is in progress, **Unsaved changes** tells you t
 If you edit the open task while another task is loading, Ligare keeps the task you're editing open. Select the other task again when you're ready to switch.
 
 ## Understand the workspace
+
+Use **Data** for JSON import and export, or choose **Data → Export tasks** for a Markdown or HTML table. Open your name to create **MCP Tokens** or **Sign out**.
 
 The workspace has four parts:
 
@@ -395,9 +397,11 @@ Select **Done selecting** (or **Done** on the selection bar) when finished.
 
 Select **Export** beside the task count when you need a task overview for a handover, incident review, planning note, or status update. Export is unavailable in **Trash**, and trashed tasks are never included.
 
-The export contains every task matching the current results (selected list or **All lists**, active view, search text, and tag/type/status/priority filters), including matching tasks inside collapsed groups such as **Finished** in **Starred**. The dialog displays the scope and matching task count up front.
+**Choose tasks** starts with the current view, list, search and filters. This includes matching tasks inside collapsed groups such as **Finished** in **Starred**. Set **Scope** to **All** to see tasks across the workspace, then use **Only active** to leave out completed and cancelled tasks. Uncheck whole lists or individual tasks. Changing a filter remembers unchecked tasks while this dialog stays open.
 
-- **Column presets (`Start with`):** open with your **Saved recipe**, or pick **Brief list** (Title, Status, Deadline), **Support handover** (adds ID, priority, waiting, ownership, checklist progress, and updated time), or **Full inventory** (every inventory field, including detailed checklist items). **List** is included automatically only when **All lists** is selected.
+**Customize** folds the task picker to make room for the fields and preview. Expand **Choose tasks** to revise the selection. Both output buttons use the same checked rows.
+
+- **Column presets (`Start with`):** open with your **Saved recipe**, or pick **Brief list** (Title, Status, Deadline), **Support handover** (adds ID, priority, waiting, ownership, checklist progress, and updated time), or **Full inventory** (every inventory field, including detailed checklist items). **List** is included automatically when the report covers all lists.
 - **Customize columns (`Customize`):** add, remove, or reorder ID, Title, List, Type, Status, Priority, Deadline, Waiting for, Owner, Responsible, Source, Tags, **Checklist progress** (compact `2/6`), **Checklist items** (every step labeled **Open** or **Done**), and Updated. Selecting **Saved recipe** restores the recipe loaded when the dialog opened, and Ligare remembers your ordered fields for future exports.
 - **Row order and preview:** choose **Keep task queue order** or **Sort by recipe** (sorting by each recipe field in order, with empty values last). The **Preview** shows up to 50 tasks (and up to three checklist items per task with **Show all N**; exported output always includes every item).
 - **Export Markdown** saves pending edits and downloads the table as a UTF-8 `.md` file through your browser.
@@ -474,7 +478,7 @@ To restore shipped defaults:
 
 ### Export a workspace
 
-Select **Export JSON** in the top bar to download the current workspace's lists and tasks. The file includes task bodies, tags, checklists, comments and history. It omits attachment files and embedded images. Store it somewhere private.
+Choose **Data → Export JSON** to download lists and tasks from the current workspace. JSON starts with active tasks across all lists. Choose **All** under **Status** to include completed, cancelled and trashed tasks. Use **Data → Import JSON** to select lists and tasks from a saved file. The file includes task bodies, tags, checklists, comments and history. It omits attachment files and embedded images. Store it somewhere private.
 
 ### Recover data
 

@@ -105,7 +105,7 @@ test('external-only sign-in shows enabled providers without local fields or setu
   await expect(page.locator('details:visible')).toHaveCount(0);
 });
 
-test('demo mode login shows DEMO ONLY notice, disabled local/Entra buttons, and preview note at bottom', async ({ page }) => {
+test('demo login puts retention and Google above disabled provider previews', async ({ page }) => {
   await openAccountPage(page, {
     hasAnyUsers: true,
     enableLocalLogin: false,
@@ -117,20 +117,20 @@ test('demo mode login shows DEMO ONLY notice, disabled local/Entra buttons, and 
   });
   const demoNotice = page.locator('#demoNotice');
   await expect(demoNotice).toBeVisible();
-  await expect(demoNotice).toContainText('DEMO ONLY !!');
+  await expect(page.getByRole('heading', { name: 'Sign in to the demo' })).toBeVisible();
   await expect(demoNotice).toContainText('deleted at any time');
-  await expect(demoNotice).toContainText('10 days after creation at the latest');
+  await expect(demoNotice).toContainText('expire after 10 days');
 
   const previewNote = page.locator('#demoPreviewNote');
   await expect(previewNote).toBeVisible();
-  await expect(previewNote).toContainText('Local accounts and Microsoft Entra ID are shown above for preview');
+  await expect(previewNote).toContainText('Only available in full deployments');
   const ssoBox = await page.locator('#ssoSection').boundingBox();
   const noteBox = await previewNote.boundingBox();
   expect(noteBox.y).toBeGreaterThanOrEqual(ssoBox.y + ssoBox.height - 1);
 
   await expect(page.getByRole('button', { name: 'Continue with Google' })).toBeEnabled();
-  await expect(page.getByRole('button', { name: 'Continue with Microsoft Entra ID (disabled in demo mode)' })).toBeDisabled();
-  await expect(page.getByRole('button', { name: 'Continue with local accounts (disabled in demo mode)' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Microsoft Entra ID' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Local accounts' })).toBeDisabled();
   await expect(page.locator('#authForm')).toBeHidden();
   await expect(page.locator('#modeTabs')).toBeHidden();
   await expect(page.locator('#dbInfo')).toBeHidden();
@@ -146,4 +146,30 @@ test('login banner renders when configured and stays hidden when empty', async (
   await page.unroute('**/api/auth/config');
   await openAccountPage(page, { loginBanner: '' });
   await expect(page.locator('#loginBanner')).toBeHidden();
+});
+
+for (const theme of ['LIGHT', 'DARK']) {
+  test('demo Google sign-in fits narrow screens in ' + theme, async ({page}) => {
+    await page.setViewportSize({width:360,height:720});
+    await page.addInitScript(value => localStorage.setItem('ligare-color-scheme', value), theme);
+    await openAccountPage(page, {
+      enableLocalLogin:false, googleEnabled:true, demoMode:true, demoRetentionDays:1
+    });
+    const button = page.getByRole('button', {name:'Continue with Google'});
+    await expect(button).toBeEnabled();
+    await expect(button.locator('img')).toHaveJSProperty('naturalWidth', 40);
+    await expect(page.locator('#demoNotice')).toContainText('expire after 1 day.');
+    await expect(page.locator('button:enabled:visible')).toHaveCount(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+    await button.focus();
+    await expect(button).toBeFocused();
+    await expect(button).toHaveCSS('background-color', theme === 'DARK' ? 'rgb(255, 255, 255)' : 'rgb(19, 19, 20)');
+  });
+}
+
+test('Google button preserves the invite without contacting Google', async ({page}) => {
+  await page.route('**/api/auth/external/google*', route => route.fulfill({body:'Intercepted'}));
+  await openAccountPage(page, {enableLocalLogin:false, googleEnabled:true}, '?invite=team%2Btest');
+  await page.getByRole('button',{name:'Continue with Google'}).click();
+  await expect(page).toHaveURL(/external\/google\?inviteToken=team%2Btest$/);
 });

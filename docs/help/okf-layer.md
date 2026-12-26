@@ -5,7 +5,7 @@
 Ligare publishes its Open Knowledge Format (OKF) documentation as linked Markdown pages. These pages explain task fields, relationships and history. Your assistant can read them through the [MCP server](mcp-server.md).
 
 1. Switch to the workspace you want to use.
-2. Open **MCP Tokens** and connect your assistant to the server's `/mcp` endpoint. Use a read-only token for exploration.
+2. Open your name in the top bar, choose **MCP Tokens** and connect your assistant to the server's `/mcp` endpoint. Use a read-only token for exploration.
 3. Select **Copy prompt** and paste the prompt into your connected assistant. Keep the token in the client's credential settings.
 
 ```text

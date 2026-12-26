@@ -116,91 +116,138 @@
     }
   };
 
+  async function selectWorkspace(id) {
+    const response = await fetch(`/api/workspaces/${encodeURIComponent(id)}/select`, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'X-CSRF-TOKEN': state.csrfToken }
+    });
+    if (!response.ok) throw new Error('Could not switch workspace. Please try again.');
+    window.location.reload();
+  }
+
   function renderWebShellBar() {
     if (document.getElementById('okf-web-shell-bar')) return;
 
     const bar = document.createElement('div');
     bar.id = 'okf-web-shell-bar';
-    bar.style.cssText =
-      'display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 14px;' +
-      'background:#0f172a;color:#f8fafc;font-family:system-ui,-apple-system,sans-serif;font-size:13px;' +
-      'border-bottom:1px solid #1e293b;position:sticky;top:0;';
+    bar.setAttribute('role', 'navigation');
+    bar.setAttribute('aria-label', 'Workspace and account');
 
-    const left = document.createElement('div');
-    left.style.cssText = 'display:flex;align-items:center;gap:8px;';
+    let expanded;
+    function collapse() {
+      if (!expanded) return;
+      expanded.panel.hidden = true;
+      expanded.trigger.setAttribute('aria-expanded', 'false');
+      expanded = null;
+    }
+
+    function disclosure(id, label) {
+      const group = document.createElement('div');
+      group.className = 'shell-group';
+      const panel = document.createElement('div');
+      panel.className = 'shell-panel';
+      panel.id = 'shell-' + id + '-panel';
+      panel.hidden = true;
+      const trigger = makeBtn(label, function () {
+        const opening = panel.hidden;
+        collapse();
+        if (opening) {
+          panel.hidden = false;
+          trigger.setAttribute('aria-expanded', 'true');
+          expanded = { group, trigger, panel };
+        }
+      });
+      trigger.id = 'shell-' + id;
+      trigger.setAttribute('aria-expanded', 'false');
+      trigger.setAttribute('aria-controls', panel.id);
+      group.append(trigger, panel);
+      bar.appendChild(group);
+      return function (name, action) {
+        const button = makeBtn(name, function () {
+          collapse();
+          trigger.focus();
+          action(trigger);
+        });
+        panel.appendChild(button);
+        return button;
+      };
+    }
+
+    function dismissOutside(event) {
+      if (expanded && !expanded.group.contains(event.target)) collapse();
+    }
+    document.addEventListener('pointerdown', dismissOutside);
+    document.addEventListener('focusin', dismissOutside);
+    document.addEventListener('keydown', function (event) {
+      if (expanded && event.key === 'Escape') {
+        event.stopPropagation();
+        expanded.trigger.focus();
+        collapse();
+      }
+    }, true);
 
     if (!state.isPersonalMode) {
-      const wsLabel = document.createElement('span');
-      wsLabel.textContent = 'Workspace:';
-      wsLabel.style.color = '#94a3b8';
-      left.appendChild(wsLabel);
+      const label = document.createElement('label');
+      label.htmlFor = 'okf-workspace-select';
+      label.textContent = 'Workspace';
+      bar.appendChild(label);
 
       const select = document.createElement('select');
       select.id = 'okf-workspace-select';
-      select.style.cssText = 'background:#1e293b;color:#f8fafc;border:1px solid #334155;border-radius:6px;padding:3px 8px;font-size:13px;';
+      select.setAttribute('aria-label', 'Switch workspace');
       state.workspaces.forEach(function (ws) {
-        const opt = document.createElement('option');
-        opt.value = ws.id;
-        opt.textContent = ws.name + (ws.isPersonal ? ' (Personal)' : ` (${ws.role})`);
-        if (ws.id === state.activeWorkspaceId) opt.selected = true;
-        select.appendChild(opt);
+        const option = new Option(ws.name + (ws.isPersonal ? ` (Personal · ${ws.role})` : ` (${ws.role})`), ws.id);
+        option.selected = ws.id === state.activeWorkspaceId;
+        select.appendChild(option);
       });
       select.addEventListener('change', async function () {
         const wsId = select.value;
-        await fetch(`/api/workspaces/${encodeURIComponent(wsId)}/select`, {
-          method: 'POST',
-          credentials: 'same-origin'
-        });
-        window.location.reload();
+        select.value = state.activeWorkspaceId;
+        select.disabled = true;
+        try {
+          if (state.allowContextSwitch && !await state.allowContextSwitch()) return;
+          await selectWorkspace(wsId);
+        } catch {
+          state.reportError?.('Could not switch workspace. Please try again.');
+        } finally {
+          select.disabled = false;
+        }
       });
-      left.appendChild(select);
-
-      const newWsBtn = makeBtn('+ New Workspace', function () {
-        openNewWorkspaceModal(newWsBtn);
+      const create = makeBtn('New workspace', async function () {
+        if (!state.allowContextSwitch || await state.allowContextSwitch()) openNewWorkspaceModal(create);
       });
-      left.appendChild(newWsBtn);
-
-      const inviteBtn = makeBtn('Invite', function () {
-        openInviteModal(inviteBtn);
-      });
-      left.appendChild(inviteBtn);
+      bar.append(select, create);
+      if (state.activeRole === 'Owner' || state.user.isSystemAdmin) {
+        const invite = makeBtn('Invite', () => openInviteModal(invite));
+        bar.appendChild(invite);
+      }
     } else {
-      const badge = document.createElement('span');
-      badge.textContent = 'Ligare (Personal)';
-      badge.style.fontWeight = '600';
-      left.appendChild(badge);
+      bar.append('Personal workspace');
     }
 
-    const right = document.createElement('div');
-    right.style.cssText = 'display:flex;align-items:center;gap:8px;';
-
-    const tokensBtn = makeBtn('MCP Tokens', function () {
-      openMcpTokenModal(tokensBtn);
+    const data = disclosure('data', 'Data');
+    data('Import JSON', async function (trigger) {
+      if (!state.allowContextSwitch || await state.allowContextSwitch()) startWorkspaceJsonImport(trigger);
     });
-    right.appendChild(tokensBtn);
+    data('Export JSON', openJsonExportDialog);
+    const report = data('Export tasks', trigger => state.openTaskExportDialog(trigger));
+    report.id = 'shell-export-tasks';
+    report.hidden = true;
 
-    const importBtn = makeBtn('Import JSON', function () {
-      startWorkspaceJsonImport(importBtn);
+    const account = disclosure('account', state.user.displayName || state.user.email);
+    account('MCP Tokens', openMcpTokenModal);
+    account('Sign out', async function () {
+      if (state.allowContextSwitch && !await state.allowContextSwitch()) return;
+      try {
+        const response = await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
+        if (!response.ok) throw new Error();
+        window.location.href = '/login.html';
+      } catch {
+        state.reportError?.('Could not sign out. Please try again.');
+      }
     });
-    right.appendChild(importBtn);
 
-    const exportBtn = makeBtn('Export JSON', function () {
-      openJsonExportDialog(exportBtn);
-    });
-    right.appendChild(exportBtn);
-
-    const userSpan = document.createElement('span');
-    userSpan.textContent = `${state.user.displayName || state.user.email} (${state.activeRole || 'Member'})`;
-    userSpan.style.color = '#cbd5e1';
-    right.appendChild(userSpan);
-
-    right.appendChild(makeBtn('Sign out', async function () {
-      await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
-      window.location.href = '/login.html';
-    }));
-
-    bar.appendChild(left);
-    bar.appendChild(right);
     document.body.insertBefore(bar, document.body.firstChild);
   }
 
@@ -591,16 +638,12 @@
           showError(data.message || 'Could not create workspace.');
           return;
         }
-        await fetch(`/api/workspaces/${encodeURIComponent(data.id)}/select`, {
-          method: 'POST',
-          credentials: 'same-origin'
-        });
-        window.location.reload();
+        await selectWorkspace(data.id);
       }
     });
   }
 
-  function buildImportTree(parsed, onSelectionChange) {
+  function buildTaskTree(parsed, onSelectionChange, excluded = new Set()) {
     const sourceLists = Array.isArray(parsed.lists)
       ? parsed.lists.slice().sort(function (a, b) { return (a.sortOrder || 0) - (b.sortOrder || 0); })
       : [];
@@ -656,6 +699,7 @@
     btnGroup.append(selectAllBtn, selectNoneBtn);
 
     const counterEl = document.createElement('span');
+    counterEl.setAttribute('aria-live', 'polite');
     counterEl.className = 'import-tree-counter';
     toolbar.append(btnGroup, counterEl);
 
@@ -667,7 +711,7 @@
     function getSelectionSummary() {
       let selectedLists = 0;
       let totalLists = 0;
-      let selectedTasks = 0;
+      const ids = new Set();
       let totalTasks = 0;
       groupEntries.forEach(function (entry) {
         if (!entry.isOrphan) {
@@ -678,10 +722,10 @@
         }
         entry.taskEntries.forEach(function (t) {
           totalTasks++;
-          if (t.checkbox.checked) selectedTasks++;
+          if (t.checkbox.checked) ids.add(t.task.id);
         });
       });
-      return { selectedLists, totalLists, selectedTasks, totalTasks };
+      return { selectedLists, totalLists, selectedTasks: ids.size, totalTasks, ids };
     }
 
     function syncGroup(entry) {
@@ -709,7 +753,7 @@
       const empty = document.createElement('p');
       empty.className = 'web-shell-modal-desc';
       empty.style.margin = '8px 0';
-      empty.textContent = 'No lists or tasks found in this export.';
+      empty.textContent = 'No lists or tasks match this selection.';
       tree.appendChild(empty);
     } else {
       groups.forEach(function (group) {
@@ -720,6 +764,7 @@
         const summary = document.createElement('summary');
         const listCheckbox = document.createElement('input');
         listCheckbox.type = 'checkbox';
+        listCheckbox.setAttribute('aria-label', group.name);
         listCheckbox.checked = true;
         listCheckbox.addEventListener('click', function (e) { e.stopPropagation(); });
 
@@ -743,7 +788,7 @@
 
           const cb = document.createElement('input');
           cb.type = 'checkbox';
-          cb.checked = true;
+          cb.checked = !excluded.has(task.id);
 
           const title = document.createElement('span');
           title.className = 'import-tree-task-title';
@@ -756,12 +801,12 @@
             tag.className = 'import-tree-tag';
             tag.textContent = 'Trash';
             row.appendChild(tag);
-          } else if (task.completedAt) {
+          } else if (task.completedAt || task.taskStatusCode === 'COMPLETED') {
             const tag = document.createElement('span');
             tag.className = 'import-tree-tag';
             tag.textContent = 'Completed';
             row.appendChild(tag);
-          } else if (task.cancelledAt) {
+          } else if (task.cancelledAt || task.taskStatusCode === 'CANCELLED') {
             const tag = document.createElement('span');
             tag.className = 'import-tree-tag';
             tag.textContent = 'Cancelled';
@@ -889,7 +934,7 @@
           body.append(makeField('ws-import-name', 'New workspace name', nameInput));
         }
 
-        treeApi = buildImportTree(parsed, function (summary) {
+        treeApi = buildTaskTree(parsed, function (summary) {
           submitBtn.disabled = summary.selectedLists === 0 && summary.selectedTasks === 0;
         });
         body.append(treeApi.element);
@@ -922,11 +967,7 @@
             showError(data.message || 'Could not import workspace.');
             return;
           }
-          await fetch(`/api/workspaces/${encodeURIComponent(data.id)}/select`, {
-            method: 'POST',
-            credentials: 'same-origin'
-          });
-          window.location.reload();
+          await selectWorkspace(data.id);
           return;
         }
 
@@ -956,49 +997,16 @@
 
   state.openJsonImportDialog = openJsonImportDialog;
 
-  async function openJsonExportDialog(triggerEl) {
-    if (triggerEl) triggerEl.disabled = true;
-    let parsed;
-    try {
-      const headers = {};
-      if (state.activeWorkspaceId) headers['X-Workspace-Id'] = state.activeWorkspaceId;
-      const res = await fetch('/api/workspaces/export', {
-        method: 'GET',
-        credentials: 'same-origin',
-        headers
-      });
-      if (!res.ok) {
-        const err = await res.json().catch(function () { return {}; });
-        throw new Error(err.message || 'Could not load workspace export.');
-      }
-      parsed = await res.json();
-    } catch (err) {
-      openWebModal({
-        title: 'Export JSON',
-        triggerEl,
-        buildBody: function ({ showError, close, setFooter }) {
-          showError(err && err.message ? err.message : 'Could not load workspace export.');
-          const closeBtn = document.createElement('button');
-          closeBtn.type = 'button';
-          closeBtn.className = 'web-shell-btn-primary';
-          closeBtn.textContent = 'Close';
-          closeBtn.addEventListener('click', close);
-          setFooter([closeBtn]);
-        }
-      });
-      return;
-    } finally {
-      if (triggerEl) triggerEl.disabled = false;
-    }
-
+  state.mountTaskPicker = function (host, parsed, { report = false }, onChange) {
     const currentViewInfo = typeof state.getCurrentViewExportInfo === 'function'
       ? state.getCurrentViewExportInfo()
       : null;
     const hasCurrentView = !!(currentViewInfo && Array.isArray(currentViewInfo.taskIds));
-    const currentViewIdSet = hasCurrentView ? new Set(currentViewInfo.taskIds) : null;
+    const currentOrder = new Map((currentViewInfo?.taskIds || []).map((id, index) => [id, index]));
 
-    let scopeMode = 'all';
-    let statusMode = 'active';
+    const excluded = new Set();
+    let scopeMode = report ? 'current' : 'all';
+    let statusMode = report ? 'all' : 'active';
     let treeApi;
 
     function buildScopedExportSource() {
@@ -1006,17 +1014,21 @@
       const sourceLists = Array.isArray(parsed.lists) ? parsed.lists : [];
 
       const filteredTasks = sourceTasks.filter(function (task) {
-        if (scopeMode === 'current' && currentViewIdSet && !currentViewIdSet.has(task.id)) {
+        if (scopeMode === 'current' && !currentOrder.has(task.id)) {
           return false;
         }
-        if (statusMode === 'active' && (task.deletedAt || task.completedAt || task.cancelledAt)) {
+        if (statusMode === 'active' && (task.deletedAt || task.completedAt || task.cancelledAt || task.taskStatusCode === 'COMPLETED' || task.taskStatusCode === 'CANCELLED')) {
           return false;
         }
         return true;
       });
 
+      if (report && scopeMode === 'current') {
+        filteredTasks.sort((a, b) => currentOrder.get(a.id) - currentOrder.get(b.id));
+      }
+
       let filteredLists;
-      if (scopeMode === 'all' && statusMode === 'all') {
+      if (!report && scopeMode === 'all' && statusMode === 'all') {
         filteredLists = sourceLists;
       } else {
         const listIdsWithTasks = new Set(filteredTasks.map(function (t) { return t.taskListId; }));
@@ -1062,7 +1074,7 @@
         btn.classList.toggle('is-selected', isSelected);
         btn.setAttribute('aria-pressed', String(isSelected));
         btn.addEventListener('click', function () {
-          if (btn.disabled) return;
+          if (btn.disabled || btn.getAttribute('aria-pressed') === 'true') return;
           buttons.forEach(function (b) {
             const active = b === btn;
             b.classList.toggle('is-selected', active);
@@ -1078,6 +1090,99 @@
       return group;
     }
 
+    const filterBar = document.createElement('div');
+    filterBar.className = 'export-filter-bar';
+
+    const treeHost = document.createElement('div');
+    treeHost.className = 'import-tree-host';
+
+    function renderTree() {
+      treeHost.innerHTML = '';
+      const source = buildScopedExportSource();
+      treeApi = buildTaskTree(source, function (summary) {
+        // Remember explicit exclusions even when a filter temporarily hides them.
+        for (const task of source.tasks) {
+          if (summary.ids.has(task.id)) excluded.delete(task.id);
+          else excluded.add(task.id);
+        }
+        onChange(summary, scopeMode, report ? source.tasks.filter(task => summary.ids.has(task.id)) : null);
+      }, excluded);
+      treeHost.appendChild(treeApi.element);
+    }
+
+    const scopeFilter = makeSegmentedFilter(
+      'Scope',
+      [
+        { value: 'all', label: 'All' },
+        {
+          value: 'current',
+          label: 'Current view',
+          disabled: !hasCurrentView,
+          title: hasCurrentView ? `Tasks visible in ${currentViewInfo.viewLabel}` : 'Current view is unavailable'
+        }
+      ],
+      scopeMode,
+      function (value) {
+        scopeMode = value;
+        renderTree();
+      }
+    );
+
+    const statusFilter = makeSegmentedFilter(
+      'Status',
+      [
+        { value: 'active', label: 'Only active' },
+        { value: 'all', label: 'All' }
+      ],
+      statusMode,
+      function (value) {
+        statusMode = value;
+        renderTree();
+      }
+    );
+
+    filterBar.append(scopeFilter, statusFilter);
+    renderTree();
+    host.append(filterBar, treeHost);
+    return { buildFilteredDocument: () => treeApi.buildFilteredDocument() };
+  };
+
+  async function openJsonExportDialog(triggerEl) {
+    if (triggerEl) triggerEl.disabled = true;
+    let parsed;
+    try {
+      const headers = {};
+      if (state.activeWorkspaceId) headers['X-Workspace-Id'] = state.activeWorkspaceId;
+      const res = await fetch('/api/workspaces/export', {
+        method: 'GET',
+        credentials: 'same-origin',
+        headers
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(function () { return {}; });
+        throw new Error(err.message || 'Could not load workspace export.');
+      }
+      parsed = await res.json();
+    } catch (err) {
+      openWebModal({
+        title: 'Export JSON',
+        triggerEl,
+        buildBody: function ({ showError, close, setFooter }) {
+          showError(err && err.message ? err.message : 'Could not load workspace export.');
+          const closeBtn = document.createElement('button');
+          closeBtn.type = 'button';
+          closeBtn.className = 'web-shell-btn-primary';
+          closeBtn.textContent = 'Close';
+          closeBtn.addEventListener('click', close);
+          setFooter([closeBtn]);
+        }
+      });
+      return;
+    } finally {
+      if (triggerEl) triggerEl.disabled = false;
+    }
+
+    let treeApi;
     openWebModal({
       title: 'Export workspace to JSON',
       triggerEl,
@@ -1088,54 +1193,10 @@
         desc.className = 'web-shell-modal-desc';
         desc.textContent = `Export v${parsed.exportVersion || 1}. Choose which tasks to include below. Binary attachments and images are not included.`;
 
-        const filterBar = document.createElement('div');
-        filterBar.className = 'export-filter-bar';
-
-        const treeHost = document.createElement('div');
-        treeHost.className = 'import-tree-host';
-
-        function renderTree() {
-          treeHost.innerHTML = '';
-          treeApi = buildImportTree(buildScopedExportSource(), function (summary) {
-            submitBtn.disabled = summary.selectedLists === 0 && summary.selectedTasks === 0;
-          });
-          treeHost.appendChild(treeApi.element);
-        }
-
-        const scopeFilter = makeSegmentedFilter(
-          'Scope',
-          [
-            { value: 'all', label: 'All' },
-            {
-              value: 'current',
-              label: 'Current view',
-              disabled: !hasCurrentView,
-              title: hasCurrentView ? `Tasks visible in ${currentViewInfo.viewLabel}` : 'Current view is unavailable'
-            }
-          ],
-          scopeMode,
-          function (value) {
-            scopeMode = value;
-            renderTree();
-          }
-        );
-
-        const statusFilter = makeSegmentedFilter(
-          'Status',
-          [
-            { value: 'active', label: 'Only active' },
-            { value: 'all', label: 'All' }
-          ],
-          statusMode,
-          function (value) {
-            statusMode = value;
-            renderTree();
-          }
-        );
-
-        filterBar.append(scopeFilter, statusFilter);
-        renderTree();
-        body.append(desc, filterBar, treeHost);
+        body.appendChild(desc);
+        treeApi = state.mountTaskPicker(body, parsed, {}, function (summary) {
+          submitBtn.disabled = summary.selectedLists === 0 && summary.selectedTasks === 0;
+        });
       },
       onSubmit: async function ({ showError, close }) {
         const filtered = treeApi.buildFilteredDocument();
@@ -1233,7 +1294,7 @@
     let emailInput;
     let roleSelect;
     openWebModal({
-      title: 'Invite to workspace',
+      title: 'Invite to ' + (state.workspaces.find(ws => ws.id === state.activeWorkspaceId)?.name || 'workspace'),
       triggerEl,
       submitLabel: 'Create invite link',
       buildBody: function ({ body }) {
@@ -1250,16 +1311,30 @@
           roleSelect.appendChild(opt);
         });
 
+        const hint = document.createElement('p');
+        hint.className = 'web-shell-modal-desc';
+        hint.id = 'ws-invite-access';
+        hint.setAttribute('aria-live', 'polite');
+        roleSelect.setAttribute('aria-describedby', hint.id);
+        function describeRole() {
+          hint.textContent = {
+            Viewer: 'Can read tasks in this workspace.',
+            Editor: 'Can read and edit tasks in this workspace.',
+            Owner: 'Can edit tasks, invite people and manage workspace access.'
+          }[roleSelect.value];
+        }
+        roleSelect.addEventListener('change', describeRole);
+        describeRole();
         body.append(
           makeField('ws-invite-email', 'Email address', emailInput),
-          makeField('ws-invite-role', 'Workspace role', roleSelect)
+          makeField('ws-invite-role', 'Workspace role', roleSelect), hint
         );
         return emailInput;
       },
       onSubmit: async function ({ body, errorEl, showError, close, setFooter }) {
         const email = emailInput.value.trim();
-        if (!email) {
-          showError('Please enter an email address.');
+        if (!emailInput.validity.valid) {
+          showError('Please enter a valid email address.');
           emailInput.focus();
           return;
         }
@@ -1374,9 +1449,6 @@
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.textContent = label;
-    btn.style.cssText =
-      'background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:6px;' +
-      'padding:3px 9px;font-size:12px;cursor:pointer;';
     btn.addEventListener('click', onClick);
     return btn;
   }

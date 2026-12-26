@@ -6,6 +6,10 @@ Ligare bundles and depends on open-source software components that retain their 
 
 ## Bundled Frontend Components (`Ligare.Web/wwwroot`)
 
+### Sign in with Google
+
+The Google G in `Ligare.Web/wwwroot/icons/google-sign-in.svg` is a trademark of Google LLC. The unmodified light icon comes from Google's [sign-in assets](https://developers.google.com/static/identity/images/signin-assets.zip). See the [Sign in with Google branding guidelines](https://developers.google.com/identity/branding-guidelines).
+
 ### TinyMCE 6.8.6
 
 - Location: `Ligare.Web/wwwroot/tinymce/`

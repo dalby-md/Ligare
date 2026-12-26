@@ -312,6 +312,15 @@ public sealed partial class WebIntegrationTests(ITestOutputHelper output)
         Assert.True(bobList.GetProperty("ok").GetBoolean());
         Assert.Equal(0, bobList.GetProperty("payload").GetArrayLength());
 
+        foreach (var command in new[] { "task.export.markdown", "task.export.html" })
+        {
+            var report = await SendBridgeAsync(userB, csrfB, wsB, command, new { taskIds = new[] { taskIdA } });
+            Assert.False(report.GetProperty("ok").GetBoolean());
+        }
+        var preview = await SendBridgeAsync(userB, csrfB, wsB, "task.export.checklists.get", new { taskIds = new[] { taskIdA } });
+        Assert.True(preview.GetProperty("ok").GetBoolean());
+        Assert.Empty(preview.GetProperty("payload").EnumerateArray());
+
         // Bob CANNOT download Alice's attachment
         var dlB = await userB.GetAsync($"/api/attachments/{attachmentId}");
         Assert.Equal(HttpStatusCode.NotFound, dlB.StatusCode);

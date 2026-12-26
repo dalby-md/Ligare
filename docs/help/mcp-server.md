@@ -4,7 +4,7 @@ Use a client that supports MCP Streamable HTTP and can send an `Authorization` h
 
 ## Create a token
 
-1. Sign in, choose the workspace and select **MCP Tokens** in the top bar.
+1. Sign in, choose the workspace and open your name in the top bar and select **MCP Tokens**.
 2. Enter a label that identifies the client.
 3. Choose `read` to inspect tasks. Choose `read,write` only if you want the assistant to make changes. A token cannot grant more access than your workspace role allows.
 4. Copy the token and the server URL. Ligare shows the full token only once.

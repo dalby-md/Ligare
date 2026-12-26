@@ -11,8 +11,86 @@ body {
 
 #okf-web-shell-bar {
   flex: 0 0 auto;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 16px;
+  background: var(--surface-subtle);
+  color: var(--text-strong);
+  border-bottom: 1px solid var(--line-subtle);
+  font-size: .82rem;
   /* Stay above the task toolbar (40) and below modal overlays (100). */
   z-index: 50;
+}
+
+#okf-web-shell-bar button,
+#okf-workspace-select {
+  color: inherit;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  font: inherit;
+  font-weight: 600;
+  padding: 6px 10px;
+  min-height: 32px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#okf-workspace-select {
+  background: var(--surface-panel);
+  border-color: var(--line-subtle);
+  width: auto;
+  max-width: 34vw;
+  min-width: 0;
+}
+
+#okf-web-shell-bar button:hover,
+#okf-web-shell-bar button[aria-expanded="true"] {
+  color: var(--accent-teal);
+  background: var(--accent-teal-soft);
+}
+
+.shell-group { position: relative; }
+.shell-group:has(#shell-data) { margin-left: auto; }
+.shell-group > button { max-width: 22vw; }
+.shell-group > button::after {
+  content: "\E70D";
+  font-family: 'Segoe Fluent Icons', 'Segoe MDL2 Assets';
+  font-size: .65rem;
+  margin-left: 8px;
+}
+#okf-web-shell-bar > label {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+#okf-web-shell-bar > button {
+  flex: none;
+  border-color: var(--line-subtle);
+  background: var(--surface-panel);
+  color: var(--accent-teal);
+}
+#okf-web-shell-bar > button:hover { background: var(--accent-teal-soft); }
+.shell-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 5px);
+  padding: 5px;
+  min-width: 170px;
+  background: var(--surface-panel);
+  border: 1px solid var(--line-subtle);
+  border-radius: 10px;
+  box-shadow: 0 8px 26px rgb(15 23 42 / 15%);
+}
+.shell-panel button { width: 100%; text-align: left; }
+@media (max-width: 760px) {
+  #okf-web-shell-bar { flex-wrap: wrap; padding: 4px 8px; gap: 4px; }
+  #okf-web-shell-bar > label { display: none; }
+  #okf-workspace-select { flex: 1 0 100%; max-width: 100%; }
+  #okf-web-shell-bar button { padding-inline: 7px; }
+  .shell-group > button { max-width: 24vw; }
 }
 
 #app {
@@ -24,6 +102,8 @@ body {
 #task-form[hidden],
 #task-empty-details[hidden],
 #task-hidden-context[hidden],
+#task-export-button[hidden],
+#shell-export-tasks[hidden],
 #task-export-composer[hidden],
 #jump-to-comment[hidden] {
   display: none;
@@ -6541,8 +6621,39 @@ html.theme-dark .demo-ack-warning {
 
 .task-export-current-description {
   margin: -8px 24px 0;
-  color: #65767b;
-  font-size: 0.76rem;
+  color: var(--text-muted);
+  font-size: .76rem;
+}
+
+@media (max-width: 540px) {
+  #task-export-overlay .task-export-heading,
+  #task-export-overlay .task-export-actions { flex-wrap: wrap; }
+  #task-export-overlay .task-export-actions { padding: 10px 12px; }
+  #task-export-overlay .task-export-heading { gap: 5px; }
+  #task-export-overlay .task-export-presets,
+  #task-export-overlay .task-export-current-description,
+  #task-export-selection { margin-inline: 14px; }
+}
+
+#task-export-selection {
+  margin: 0 24px;
+  font-size: .86rem;
+}
+#task-export-selection > summary {
+  cursor: pointer;
+  font-weight: 650;
+  color: var(--accent-teal);
+}
+#task-export-picker .export-filter-bar { margin: 12px 0; }
+#task-export-picker .import-tree { max-height: min(24vh, 220px); }
+#task-export-overlay .task-export-dialog { overflow-y: auto; gap: 14px; }
+#task-export-overlay .task-export-actions { position: sticky; bottom: 0; z-index: 2; }
+#task-export-overlay .task-export-presets { margin-block: 0 8px; }
+#task-export-overlay:has(#task-export-composer:not([hidden])) #task-export-included-fields { display: none; }
+#task-export-overlay .task-export-dialog > * { flex-shrink: 0; }
+#task-export-overlay .task-export-row-order button[aria-pressed="false"] {
+  color: var(--text-strong);
+  background: var(--surface-subtle);
 }
 
 .task-export-scope {
