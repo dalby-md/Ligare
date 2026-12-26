@@ -713,35 +713,64 @@ test.describe('Signed-in workspace', () => {
     await expect(page.locator('.task-row')).toHaveText([/Personal task/]);
   });
 
+  async function acceptWithPassword(guest, link, email, displayName) {
+    const token = new URLSearchParams(new URL(link).hash.slice(1)).get('invite');
+    expect(token).toBeTruthy();
+    expect(link).not.toContain(email);
+    await guest.goto(link);
+    await expect(guest.locator('#email')).toBeHidden();
+    await expect(guest.locator('#displayName')).toBeHidden();
+    await expect(guest.locator('#authForm input:visible')).toHaveCount(2);
+    await guest.locator('#password').fill('Password123!');
+    await guest.locator('#confirmPassword').fill('Password123!');
+    const registration = guest.waitForResponse(response =>
+      response.url().endsWith('/api/auth/register') && response.request().method() === 'POST');
+    await guest.locator('#submitBtn').click();
+    const response = await registration;
+    expect(response.status()).toBe(200);
+    expect(response.request().postDataJSON()).toEqual({ inviteToken: token, password: 'Password123!' });
+    await expect(guest.locator('#shell-account')).toContainText(displayName);
+    const me = await (await guest.request.get('/api/auth/me')).json();
+    expect(me.user).toMatchObject({ email, displayName });
+    return me;
+  }
+
+  async function verifyNameAfterSignIn(browser, email, displayName) {
+    const returning = await browser.newPage();
+    try {
+      await returning.goto('/login.html');
+      await returning.locator('#email').fill(email);
+      await returning.locator('#password').fill('Password123!');
+      await returning.locator('#submitBtn').click();
+      await expect(returning.locator('#shell-account')).toContainText(displayName);
+      const me = await (await returning.request.get('/api/auth/me')).json();
+      expect(me.user).toMatchObject({ email, displayName });
+    } finally {
+      await returning.close();
+    }
+  }
+
   test('account invitation creates only a personal workspace', async ({ page, browser }) => {
     const email = `account-${randomUUID()}@example.com`;
     await page.locator('#shell-account').click();
     await page.getByRole('button', { name: 'Invite to Ligare' }).click();
     await expect(page.locator('#ws-invite-role')).toHaveCount(0);
-    await page.locator('#ws-invite-name').fill('Søren Jensen');
+    const displayName = 'Søren Jensen';
+    await page.locator('#ws-invite-name').fill(displayName);
     const submitted = page.waitForRequest(request => request.url().endsWith('/api/invites'));
     await page.locator('#ws-invite-email').fill(email);
     await page.getByRole('button', { name: 'Create invite link' }).click();
-    expect((await submitted).postDataJSON()).toEqual({ email, displayName: 'Søren Jensen' });
+    expect((await submitted).postDataJSON()).toEqual({ email, displayName });
     const guest = await browser.newPage();
     try {
-      await guest.goto(await page.locator('#ws-invite-link').inputValue());
-      await expect(guest.locator('#email')).toBeHidden();
-      await expect(guest.locator('#displayName')).toHaveValue('Søren Jensen');
-      await guest.locator('#displayName').fill('Søren J.');
-      await expect(guest.locator('#authForm input:visible')).toHaveCount(3);
-      await guest.locator('#password').fill('Password123!');
-      await guest.locator('#confirmPassword').fill('Password123!');
-      await guest.locator('#submitBtn').click();
+      const me = await acceptWithPassword(guest, await page.locator('#ws-invite-link').inputValue(), email, displayName);
       await expect(guest.locator('#okf-workspace-select option')).toHaveCount(1);
-      const me = await (await guest.request.get('/api/auth/me')).json();
-      expect(me.user.displayName).toBe('Søren J.');
-      expect(me.user.email).toBe(email);
       expect(me.activeRole).toBe('Owner');
       expect(me.activeWorkspaceId).not.toBe(await page.locator('#okf-workspace-select').inputValue());
     } finally {
       await guest.close();
     }
+    await verifyNameAfterSignIn(browser, email, displayName);
   });
 
   test('both invitation dialogs show the configured demo limit and explain a full allowance', async ({ page }) => {
@@ -838,24 +867,16 @@ test.describe('Signed-in workspace', () => {
     await createTask(page, 'Team review');
     const email = `viewer-${randomUUID()}@example.com`;
     await page.getByRole('button', { name: 'Invite', exact: true }).click();
+    const displayName = 'Anna Nielsen';
+    await page.locator('#ws-invite-name').fill(displayName);
     await page.locator('#ws-invite-email').fill(email);
     await page.locator('#ws-invite-role').selectOption('Viewer');
     await page.getByRole('button', { name: 'Create invite link' }).click();
     const invite = await page.locator('#ws-invite-link').inputValue();
     const viewer = await browser.newPage();
     try {
-      await viewer.goto(invite);
-      expect(invite).toContain('#invite=');
-      expect(invite).not.toContain(email);
-      await expect(viewer.locator('#authForm input:visible')).toHaveCount(3);
-      await viewer.locator('#displayName').fill('Viewer Name');
-      await viewer.locator('#password').fill('Password123!');
-      await viewer.locator('#confirmPassword').fill('Password123!');
-      const registration = viewer.waitForResponse(response =>
-        response.url().endsWith('/api/auth/register') && response.request().method() === 'POST');
-      await viewer.locator('#submitBtn').click();
-      expect((await registration).status(), 'Invited viewer registration').toBe(200);
-      await expect(viewer.locator('#shell-account')).toContainText('Viewer Name');
+      const me = await acceptWithPassword(viewer, invite, email, displayName);
+      expect(me.activeRole).toBe('Viewer');
       const workspace = viewer.locator('#okf-workspace-select');
       await expect(workspace.locator('option')).toHaveCount(2);
       if (await workspace.inputValue() !== await page.locator('#okf-workspace-select').inputValue()) {
@@ -869,6 +890,7 @@ test.describe('Signed-in workspace', () => {
     } finally {
       await viewer.close();
     }
+    await verifyNameAfterSignIn(browser, email, displayName);
   });
 });
 
