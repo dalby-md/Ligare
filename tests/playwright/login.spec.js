@@ -153,12 +153,13 @@ for (const theme of ['LIGHT', 'DARK']) {
     await page.setViewportSize({width:360,height:720});
     await page.addInitScript(value => localStorage.setItem('ligare-color-scheme', value), theme);
     await openAccountPage(page, {
-      enableLocalLogin:false, googleEnabled:true, demoMode:true, demoRetentionDays:1
+      enableLocalLogin:false, googleEnabled:true, demoMode:true, registrationMode:'InviteOnly', demoRetentionDays:1
     });
     const button = page.getByRole('button', {name:'Continue with Google'});
     await expect(button).toBeEnabled();
     await expect(button.locator('img')).toHaveJSProperty('naturalWidth', 40);
     await expect(page.locator('#demoNotice')).toContainText('expire after 1 day.');
+    await expect(page.locator('#infoBox')).toContainText('Any Google account can try the demo. No invitation needed.');
     await expect(page.locator('button:enabled:visible')).toHaveCount(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
     await button.focus();
@@ -173,3 +174,51 @@ test('Google button preserves the invite without contacting Google', async ({pag
   await page.getByRole('button',{name:'Continue with Google'}).click();
   await expect(page).toHaveURL(/external\/google\?inviteToken=team%2Btest$/);
 });
+
+for (const demoMode of [true, false]) {
+  test('signed-out account help preserves the invitation in ' + (demoMode ? 'demo' : 'regular') + ' mode', async ({page}) => {
+    await page.setViewportSize({ width: 360, height: 720 });
+    await openAccountPage(page, {
+      demoMode, demoRetentionDays: 10, enableLocalLogin: !demoMode, googleEnabled: true,
+      registrationMode: 'InviteOnly', showExternalAuthInfo: false
+    }, '?invite=test-link');
+    // The guide opens in its own tab and reads the installation mode independently.
+    await page.context().route('**/api/auth/config', route => route.fulfill({ json: { demoMode } }));
+    const title = demoMode ? 'Sign-in, invitations and demo access' : 'Sign-in and invitations';
+    const link = page.getByRole('link', { name: title, exact: true });
+    await expect(link).toBeVisible();
+    const opened = page.waitForEvent('popup');
+    await link.click();
+    const guide = await opened;
+    await guide.setViewportSize({ width: 360, height: 720 });
+    await expect(guide).toHaveURL(/\/account-help\.html$/);
+    await expect(guide.getByRole('heading', { name: title, exact: true })).toBeVisible();
+    if (demoMode) {
+      await expect(guide.locator('article')).toContainText('UNDERSTOOD');
+      await expect(guide.locator('article')).toContainText('Any Google account');
+      await expect(guide.locator('article')).not.toContainText('System admins only');
+    } else {
+      await expect(guide.locator('article')).toContainText('System admins only');
+      await expect(guide.locator('article')).not.toContainText(/demo|UNDERSTOOD/i);
+    }
+    expect(await guide.evaluate(() => document.referrer)).toBe('');
+    expect(await guide.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+    await guide.close();
+    await expect(page.locator('#inviteToken')).toHaveValue('test-link');
+  });
+}
+
+for (const localRestricted of [true, false]) {
+  test('sign-in explains mixed registration policies with local invitations ' + localRestricted, async ({ page }) => {
+    await openAccountPage(page, {
+      enableLocalLogin: true, googleEnabled: true, entraIdEnabled: true, showExternalAuthInfo: false,
+      localRegistrationMode: localRestricted ? 'InviteOnly' : 'Open',
+      externalRegistrationMode: localRestricted ? 'Open' : 'InviteOnly'
+    });
+    await expect(page.locator('#infoBox')).toContainText(localRestricted ? 'email and password' : 'Google or Microsoft Entra ID');
+    await expect(page.locator('#infoBox')).not.toContainText(localRestricted ? 'Google' : 'email and password');
+    await page.locator('#tabRegister').click();
+    await expect(page.locator('#inviteToken')).toHaveJSProperty('required', localRestricted);
+    await expect(page.locator('#inviteToken')).toBeVisible({ visible: localRestricted });
+  });
+}

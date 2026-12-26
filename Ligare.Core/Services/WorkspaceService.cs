@@ -184,36 +184,19 @@ public sealed partial class WorkspaceService(AppDbContext dbContext)
     public async Task<WorkspaceInvite?> FindValidInviteAsync(
         string? rawToken,
         string? email,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        bool requireAdmin = false)
     {
+        if (string.IsNullOrWhiteSpace(rawToken) || string.IsNullOrWhiteSpace(email))
+            return null;
+
+        var hash = HashToken(rawToken.Trim());
+        var normalizedEmail = email.Trim().ToLowerInvariant();
         var now = DateTime.UtcNow;
-        if (!string.IsNullOrWhiteSpace(rawToken))
-        {
-            var hash = HashToken(rawToken.Trim());
-            var byToken = await dbContext.WorkspaceInvites
-                .SingleOrDefaultAsync(
-                    i => i.TokenHash == hash && i.AcceptedUtc == null && i.ExpiresUtc > now,
-                    cancellationToken);
-            if (byToken is not null)
-            {
-                if (string.IsNullOrWhiteSpace(email)
-                    || string.Equals(byToken.Email, email.Trim(), StringComparison.OrdinalIgnoreCase))
-                {
-                    return byToken;
-                }
-            }
-        }
-
-        if (!string.IsNullOrWhiteSpace(email))
-        {
-            var normalizedEmail = email.Trim().ToLowerInvariant();
-            return await dbContext.WorkspaceInvites
-                .Where(i => i.Email == normalizedEmail && i.AcceptedUtc == null && i.ExpiresUtc > now)
-                .OrderByDescending(i => i.CreatedUtc)
-                .FirstOrDefaultAsync(cancellationToken);
-        }
-
-        return null;
+        return await dbContext.WorkspaceInvites.SingleOrDefaultAsync(
+            i => i.TokenHash == hash && i.Email == normalizedEmail && i.AcceptedUtc == null && i.ExpiresUtc > now
+                && (!requireAdmin || dbContext.Users.Any(u => u.Id == i.InvitedByUserId && u.IsSystemAdmin)),
+            cancellationToken);
     }
 
     public async Task AcceptInviteAsync(

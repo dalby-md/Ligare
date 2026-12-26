@@ -82,6 +82,14 @@ Both **Google OAuth** and **Microsoft Entra ID** are configured with boolean `"E
 - **[Google OAuth setup guide](google-auth.md)** — Google Auth Platform consent screen, root Authorized domain (for subdomains), Publishing status, `/signin-google` redirect URI, `user-secrets` and env vars, reverse proxy headers, and troubleshooting.
 - **[Microsoft Entra ID setup guide](entra-auth.md)** — App registration, single-tenant vs. multi-tenant, Secret **Value** vs. **Secret ID**, `/signin-oidc` redirect URI, `AutoProvisionTenantUsers`, `user-secrets` and env vars, reverse proxy headers, and troubleshooting.
 
+## Registration and invitations
+
+**Demo mode is open to every Google account.** When `Demo__UserRetentionDays` is positive, the local policy is locked to **Invited users only** and the external policy to **Anyone**. Only Google can sign in. Local registration, password sign-in and Microsoft Entra ID remain disabled even with an invitation. Demo mode overrides SingleUser and Personal registration restrictions. Turning it off restores the saved settings.
+
+The first account becomes System Admin. In multi-user deployments, **Settings → System admin** controls local registration, Google and Microsoft Entra ID registration, and who can invite new users. Both registration settings inherit the previous shared policy or `Auth__RegistrationMode` until set individually. All users can issue account invitations by default. Outside demo mode, Personal and SingleUser deployments remain closed after setup.
+
+Choose **Invited users only** on both rows to require an invitation for all new accounts. Existing accounts keep their sign-in access. **System admins only** restricts new-user invitations and prevents outstanding links issued by non-admins from authorizing registration. Workspace owners may still invite existing accounts. See [Invite people](help/account-access.md#invite-people).
+
 ## Email
 
 Ligare does **not** currently send email (there is no SMTP/MailKit integration). Workspace invitations are shared as copyable links generated in the **Invite** dialog.
@@ -96,12 +104,12 @@ Ligare does **not** currently send email (there is no SMTP/MailKit integration).
 | `Database__AutoMigrateOnStartup` | `true` \| `false` | Defaults to `true`. If you set `false`, apply the provider’s migrations before starting Ligare. In both modes Ligare seeds empty lookup tables and creates a default list for each workspace without lists. |
 | `Attachments__Storage` | `Database` \| `FileSystem` | Stores attachments in DB blobs (default) or on disk under `Attachments__FileSystemRoot`. |
 | `Demo__UserRetentionDays` | Non-negative integer, default `0` | Any value `> 0` activates Demo Mode: restricts login to Google (keeping local and Entra ID controls visible but disabled), shows a blocking `UNDERSTOOD` warning modal and upper red warning bar, and automatically deletes non-admin users and the workspaces they own after `N` days. |
-| `Auth__RegistrationMode` | `SingleUser` \| `InviteOnly` \| `Open` | Controls who can register after the initial admin account is created. |
+| `Auth__RegistrationMode` | `SingleUser` \| `InviteOnly` \| `Open` | Initial registration policy. SingleUser always prevents additional accounts. |
 | `Auth__RequestsPerMinute` | Positive integer, default `30` | Shared per-server limit for local registration and sign-in requests. Excess requests return HTTP 429. |
 | `Auth__EnableLocalLogin` | `true` \| `false` | Default value for email/password sign-in (can be overridden at runtime in **Settings → System admin**). |
 | `Auth__Google__Enabled` | `true` \| `false` | Default value for Google OAuth (`ClientId`, `ClientSecret`). Callback: `/signin-google`. See [google-auth.md](google-auth.md). |
 | `Auth__EntraId__Enabled` | `true` \| `false` | Default value for Microsoft Entra ID OIDC (`TenantId`, `ClientId`, `ClientSecret`). Callback: `/signin-oidc`. See [entra-auth.md](entra-auth.md). |
-| `Auth__EntraId__AutoProvisionTenantUsers` | `true` \| `false` | When `true`, valid Entra ID tenant users are provisioned without an invite in `MultiUser` mode. |
+| `Auth__EntraId__AutoProvisionTenantUsers` | `true` \| `false` | Retired. Entra ID shares the external registration policy with Google. |
 
 ## Connecting Remote AI Assistants (MCP)
 

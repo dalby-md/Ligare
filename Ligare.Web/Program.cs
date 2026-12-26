@@ -296,13 +296,14 @@ app.UseAuthorization();
 app.UseDefaultFiles();
 app.UseStaticFiles(new StaticFileOptions { OnPrepareResponse = RevalidateUiFile });
 
-var helpStaticDir = new[]
-{
-    Path.Combine(AppContext.BaseDirectory, "wwwroot", "help"),
-    Path.GetFullPath(Path.Combine(app.Environment.ContentRootPath, "..", "docs", "help"))
-}.FirstOrDefault(Directory.Exists);
+// Source runs serve live UI files, so their guides must also reflect edits since the last build.
+var root = app.Environment.ContentRootPath;
+var sourceHelp = Path.GetFullPath(Path.Combine(root, "..", "docs", "help"));
+var helpStaticDir = File.Exists(Path.Combine(root, "Ligare.Web.csproj")) && Directory.Exists(sourceHelp)
+    ? sourceHelp
+    : Path.Combine(AppContext.BaseDirectory, "wwwroot", "help");
 
-if (helpStaticDir is not null)
+if (Directory.Exists(helpStaticDir))
 {
     app.UseStaticFiles(new StaticFileOptions
     {

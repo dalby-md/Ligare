@@ -39,6 +39,7 @@
     }
 
     state.user = data.user;
+    state.canInviteUsers = !!data.canInviteUsers;
     state.activeWorkspaceId = data.activeWorkspaceId;
     state.workspaceRevision = data.workspaceRevision;
     state.activeRole = data.activeRole;
@@ -236,6 +237,7 @@
     report.hidden = true;
 
     const account = disclosure('account', state.user.displayName || state.user.email);
+    if (state.canInviteUsers) account('Invite to Ligare', trigger => openInviteModal(trigger, true));
     account('MCP Tokens', openMcpTokenModal);
     account('Sign out', async function () {
       if (state.allowContextSwitch && !await state.allowContextSwitch()) return;
@@ -284,7 +286,9 @@
     warnBar.id = 'okf-demo-warning-bar';
     warnBar.classList.add('is-blinking');
     warnBar.setAttribute('role', 'alert');
-    warnBar.textContent = message;
+    const warningText = document.createElement('span');
+    warningText.textContent = message;
+    warnBar.appendChild(warningText);
     window.setTimeout(function () {
       warnBar.classList.remove('is-blinking');
     }, 5000);
@@ -1293,11 +1297,11 @@
     fileInput.click();
   }
 
-  function openInviteModal(triggerEl) {
+  function openInviteModal(triggerEl, accountOnly = false) {
     let emailInput;
     let roleSelect;
     openWebModal({
-      title: 'Invite to ' + (state.workspaces.find(ws => ws.id === state.activeWorkspaceId)?.name || 'workspace'),
+      title: accountOnly ? 'Invite to Ligare' : 'Invite to ' + (state.workspaces.find(ws => ws.id === state.activeWorkspaceId)?.name || 'workspace'),
       triggerEl,
       submitLabel: 'Create invite link',
       buildBody: function ({ body }) {
@@ -1306,6 +1310,18 @@
         emailInput.placeholder = 'colleague@example.com';
         emailInput.required = true;
 
+        if (accountOnly || !state.canInviteUsers) {
+          const note = document.createElement('p');
+          note.className = 'web-shell-modal-desc';
+          note.textContent = accountOnly
+            ? 'This link lets someone create an account without joining any of your workspaces.'
+            : 'Invite an existing Ligare user. Only system administrators can invite new users.';
+          body.append(note);
+        }
+        if (accountOnly) {
+          body.append(makeField('ws-invite-email', 'Email address', emailInput));
+          return emailInput;
+        }
         roleSelect = document.createElement('select');
         ['Editor', 'Viewer', 'Owner'].forEach(function (r) {
           const opt = document.createElement('option');
@@ -1341,11 +1357,12 @@
           emailInput.focus();
           return;
         }
-        const res = await fetch(`/api/workspaces/${encodeURIComponent(state.activeWorkspaceId)}/invites`, {
+        const endpoint = accountOnly ? '/api/invites' : `/api/workspaces/${encodeURIComponent(state.activeWorkspaceId)}/invites`;
+        const res = await fetch(endpoint, {
           method: 'POST',
           credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, role: roleSelect.value })
+          body: JSON.stringify(accountOnly ? { email } : { email, role: roleSelect.value })
         });
         const data = await res.json().catch(function () { return {}; });
         if (!res.ok) {

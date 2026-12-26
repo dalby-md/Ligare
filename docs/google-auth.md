@@ -3,7 +3,7 @@
 Ligare uses `Microsoft.AspNetCore.Authentication.Google` to sign users in with Google accounts. The callback path is `/signin-google`.
 
 - The first account created on an empty database becomes the **System Admin** (`IsSystemAdmin = true`).
-- Subsequent Google sign-ins follow `Auth:RegistrationMode` (`Open`, `InviteOnly`, or `SingleUser`) and `Deployment:Mode` (`Personal` enforces `SingleUser`).
+- Outside demo mode, new Google accounts follow **Settings → System admin → Registration and invitations → Google and Microsoft Entra ID**. Demo mode accepts any Google account without an invitation. Existing accounts keep their sign-in access. Outside demo mode, Personal and SingleUser deployments remain closed after setup.
 - Google OAuth is the only sign-in method permitted when Demo Mode is active (`Demo:UserRetentionDays > 0`).
 
 For Microsoft Entra ID, see [entra-auth.md](entra-auth.md). For hosting, databases, Docker, and IIS, see [DEPLOYMENT.md](DEPLOYMENT.md).
@@ -67,7 +67,7 @@ Auth__Google__ClientSecret=YOUR_GOOGLE_CLIENT_SECRET
 
 Optional related settings:
 
-- `Auth__RegistrationMode=Open` — allows new Google users to sign in without an invitation link (`appsettings.json` defaults to `Open`; set `InviteOnly` to require an invite).
+- `Auth__RegistrationMode=Open` — sets the initial registration policy for both local and external accounts. Saved provider settings take precedence.
 - `Demo__UserRetentionDays=30` — enables Demo Mode (Google-only sign-in, blocking `UNDERSTOOD` acknowledgement modal, upper expiry warning bar, and automatic deletion of non-admin users and the workspaces they own after `N` days).
 
 Alternatively, configure the `Auth:Google` section in `appsettings.Production.json` outside source control.
@@ -107,7 +107,7 @@ Once credentials are configured at startup, a System Admin can use **Settings �
 | `redirect_uri_mismatch` | The callback URL sent by Ligare does not match the Authorized redirect URI in Google Cloud Console. Check scheme (`http` vs `https`), hostname, port, and `/signin-google` spelling. Behind a proxy, verify `X-Forwarded-Proto: https` and `Host` are forwarded. |
 | `Access blocked: app has not completed Google verification` or `403 access_denied` | The consent screen is still in **Testing** mode and the user is not listed under **Test users**. Add the user for testing or click **Publish App** (default scopes are non-sensitive). |
 | Redirect to `/login.html?error=missing_claims` | Google did not return both a user ID and an email claim. Ensure `openid`, `email`, and `profile` scopes are allowed on the consent screen. |
-| Redirect to `/login.html?error=invite_required` | `Auth:RegistrationMode` is `InviteOnly` and the user did not arrive with a valid invite link for their email address. Create an invite or set `Auth__RegistrationMode=Open`. |
+| Redirect to `/login.html?error=invite_required` | The external registration policy requires an invitation or the link is invalid for this address. Create a matching invite or review the registration policy in **Settings → System admin**. |
 | Redirect to `/login.html?error=registration_closed` | `Deployment:Mode` is `Personal` or `Auth:RegistrationMode` is `SingleUser`, and an account already exists on the server. |
 | Redirect to `/login.html?error=provider_disabled` | Google sign-in was turned Off in **Settings → System admin** while the OAuth flow was in progress. Re-enable it in **Settings → System admin** or set `Auth:Google:Enabled=true`. |
 | `googleHasCredentials` is `false` after setting `dotnet user-secrets` | `Ligare.Web` started in `Production` instead of `Development`. Set `ASPNETCORE_ENVIRONMENT=Development` before running `dotnet run`, or pass `Auth__Google__*` as environment variables. |

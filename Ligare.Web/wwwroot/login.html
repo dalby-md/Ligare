@@ -129,6 +129,7 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
         </div>
       </details>
     </aside>
+    <a class="account-help-link" href="/account-help.html" target="_blank" rel="noopener noreferrer">Sign-in and invitations</a>
     <section id="demoPreview" class="demo-preview hidden" aria-labelledby="demoPreviewNote">
       <p id="demoPreviewNote">Only available in full deployments</p>
       <button type="button" disabled>Microsoft Entra ID</button>
@@ -166,7 +167,7 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
       }
 
       const errorMap = {
-        invite_required: 'This server is invite-only. Please use an invitation link or ask an admin to invite your email.',
+        invite_required: 'Use a valid invitation link for your email address.',
         registration_closed: 'New account registration is disabled on this server.',
         external_failed: 'External sign-in was cancelled or failed.',
         demo_google_only: 'Demo mode only allows signing in with Google.',
@@ -209,7 +210,8 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
         if (!isRegister) {
           confirmPasswordInput.value = '';
         }
-        const needsInvite = config.hasAnyUsers && config.registrationMode === 'InviteOnly';
+        const needsInvite = config.hasAnyUsers && localMode === 'InviteOnly';
+        inviteInput.required = isRegister && needsInvite;
         inviteGroup.classList.toggle('hidden', !isRegister || (!needsInvite && !urlInvite));
         submitBtn.textContent = isRegister
           ? (!config.hasAnyUsers ? 'Create admin account' : 'Create account')
@@ -238,12 +240,15 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
         loginBanner.classList.add('hidden');
       }
 
+      const localMode = config.localRegistrationMode ?? config.registrationMode;
+      const externalMode = config.externalRegistrationMode ?? config.registrationMode;
       const isDemoMode = !!config.demoMode;
       const demoNotice = document.getElementById('demoNotice');
       if (isDemoMode) {
         const days = Number(config.demoRetentionDays);
         const dayLabel = days === 1 ? '1 day' : `${days} days`;
         subtitle.textContent = 'Sign in to the demo';
+        document.querySelector('.account-help-link').textContent = 'Sign-in, invitations and demo access';
         document.getElementById('demoRetention').textContent =
           `Demo accounts and their workspaces expire after ${dayLabel}. All demo data may be deleted at any time.`;
         demoNotice.classList.remove('hidden');
@@ -251,7 +256,7 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
       }
 
       const firstRun = !config.hasAnyUsers;
-      const canSwitch = config.enableLocalLogin && !firstRun && (Boolean(urlInvite) || config.registrationMode !== 'SingleUser');
+      const canSwitch = config.enableLocalLogin && !firstRun && (Boolean(urlInvite) || localMode !== 'SingleUser');
       modeTabs.classList.toggle('hidden', !canSwitch);
       subtitle.classList.toggle('hidden', canSwitch);
       authForm.classList.toggle('hidden', !config.enableLocalLogin);
@@ -260,8 +265,22 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
         document.title = 'First-run setup — Ligare';
         subtitle.textContent = 'Set up Ligare';
         infoBox.textContent = 'The first account becomes the system administrator.';
+      } else if (isDemoMode) {
+        infoBox.textContent = urlInvite
+          ? 'Use the invited Google account to join the shared workspace. Any Google account can try the demo.'
+          : 'Any Google account can try the demo. No invitation needed.';
       } else if (urlInvite) {
-        infoBox.textContent = 'You’ve been invited to join a workspace.';
+        infoBox.textContent = 'You’ve been invited to Ligare. Use the invited email address to create an account or sign in.';
+      } else {
+        const restricted = [];
+        if (config.enableLocalLogin && localMode === 'InviteOnly') restricted.push('email and password');
+        if (externalMode === 'InviteOnly') {
+          if (config.googleEnabled) restricted.push('Google');
+          if (config.entraIdEnabled) restricted.push('Microsoft Entra ID');
+        }
+        if (restricted.length) {
+          infoBox.textContent = 'You need an invitation to register with ' + restricted.join(' or ') + '. Existing users can sign in as usual.';
+        }
       }
       setMode(firstRun || (urlInvite && config.enableLocalLogin) ? 'register' : 'login');
       if (urlError && errorMap[urlError]) showError(errorMap[urlError]);
@@ -364,7 +383,8 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
               }
             : {
                 email: document.getElementById('email').value,
-                password: passwordInput.value
+                password: passwordInput.value,
+                inviteToken: urlInvite || null
               };
           const res = await fetch(endpoint, {
             method: 'POST',

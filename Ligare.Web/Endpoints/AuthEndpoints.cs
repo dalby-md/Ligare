@@ -24,18 +24,14 @@ public static class AuthEndpoints
             AppDbContext dbContext,
             IOptions<DeploymentOptions> deployment,
             IOptions<DatabaseOptions> database,
-            IOptions<AuthOptions> auth,
             IOptions<DemoOptions> demo,
             SystemSettingsService systemSettings,
             CancellationToken ct) =>
         {
             var hasAnyUsers = await dbContext.Users.AnyAsync(ct);
-            var effectiveRegMode = deployment.Value.IsPersonalMode
-                ? RegistrationModes.SingleUser
-                : auth.Value.RegistrationMode;
             var settings = await systemSettings.GetAsync(ct);
 
-            return Results.Ok(ToConfigResponse(deployment.Value, database.Value, demo.Value, effectiveRegMode, hasAnyUsers, settings));
+            return Results.Ok(ToConfigResponse(deployment.Value, database.Value, demo.Value, hasAnyUsers, settings));
         }).AllowAnonymous();
 
         group.MapPut("/settings", async (
@@ -59,13 +55,19 @@ public static class AuthEndpoints
                 var updated = await systemSettings.UpdateAsync(userId, request, ct);
                 return Results.Ok(new
                 {
-                    enableLocalLogin = updated.EnableLocalLogin,
+                    updated.RegistrationMode,
+                    updated.LocalRegistrationMode,
+                    updated.ExternalRegistrationMode,
+                    updated.DemoMode,
+                    updated.InviteOnly,
+                    updated.AdminInvitesOnly,
+                    enableLocalLogin = !updated.DemoMode && updated.EnableLocalLogin,
                     showExternalAuthInfo = updated.ShowExternalAuthInfo,
                     loginBanner = updated.LoginBanner,
-                    googleEnabled = updated.GoogleEnabled,
+                    googleEnabled = updated.DemoMode ? updated.GoogleHasCredentials : updated.GoogleEnabled,
                     googleHasCredentials = updated.GoogleHasCredentials,
                     googleMissingCredentials = updated.GoogleMissingCredentials,
-                    entraIdEnabled = updated.EntraIdEnabled,
+                    entraIdEnabled = !updated.DemoMode && updated.EntraIdEnabled,
                     entraIdHasCredentials = updated.EntraIdHasCredentials,
                     entraIdMissingCredentials = updated.EntraIdMissingCredentials,
                     allowSystemAdminLogEntryDeletion = updated.AllowSystemAdminLogEntryDeletion
@@ -82,6 +84,7 @@ public static class AuthEndpoints
             ICurrentUserContext currentUser,
             WorkspaceService workspaceService,
             WorkspaceRevisions revisions,
+            SystemSettingsService systemSettings,
             IAntiforgery antiforgery,
             SignInManager<AppUser> signInManager,
             IOptions<DeploymentOptions> deployment,
@@ -121,10 +124,13 @@ public static class AuthEndpoints
             }
 
             var workspaces = await workspaceService.GetUserWorkspacesAsync(userId, ct);
+            var settings = await systemSettings.GetAsync(ct);
             var demoStatus = await demoRetention.GetUserDemoStatusAsync(userId, currentUser.WorkspaceId, ct);
             return Results.Ok(new
             {
                 authenticated = true,
+                canInviteUsers = settings.RegistrationMode != RegistrationModes.SingleUser
+                    && (currentUser.IsSystemAdmin || !settings.AdminInvitesOnly),
                 csrfToken = tokens.RequestToken,
                 deploymentMode = deployment.Value.Mode,
                 isPersonalMode = deployment.Value.IsPersonalMode,
@@ -169,12 +175,11 @@ public static class AuthEndpoints
 
         group.MapPost("/register", async (
             RegisterRequest request,
+            HttpContext httpContext,
             AppDbContext dbContext,
             UserManager<AppUser> userManager,
             SignInManager<AppUser> signInManager,
             WorkspaceService workspaceService,
-            IOptions<DeploymentOptions> deployment,
-            IOptions<AuthOptions> auth,
             IOptions<DemoOptions> demo,
             DemoRetentionService demoRetention,
             SystemSettingsService systemSettings,
@@ -186,7 +191,8 @@ public static class AuthEndpoints
                 return Results.BadRequest(new { error = "DemoMode", message = "Demo mode only allows signing in with Google." });
             }
 
-            if (!(await systemSettings.GetAsync(ct)).EnableLocalLogin)
+            var settings = await systemSettings.GetAsync(ct);
+            if (!settings.EnableLocalLogin)
             {
                 return Results.BadRequest(new { error = "LocalDisabled", message = "Local registration is disabled on this server." });
             }
@@ -204,33 +210,13 @@ public static class AuthEndpoints
             }
 
             var hasAnyUsers = await dbContext.Users.AnyAsync(ct);
-            var effectiveRegMode = deployment.Value.IsPersonalMode
-                ? RegistrationModes.SingleUser
-                : auth.Value.RegistrationMode;
-
-            WorkspaceInvite? validInvite = null;
-            if (hasAnyUsers)
-            {
-                if (string.Equals(effectiveRegMode, RegistrationModes.SingleUser, StringComparison.OrdinalIgnoreCase))
-                {
-                    return Results.StatusCode(StatusCodes.Status403Forbidden);
-                }
-
-                if (string.Equals(effectiveRegMode, RegistrationModes.InviteOnly, StringComparison.OrdinalIgnoreCase))
-                {
-                    validInvite = await workspaceService.FindValidInviteAsync(request.InviteToken, email, ct);
-                    if (validInvite is null)
-                    {
-                        return Results.Json(
-                            new { error = "InviteRequired", message = "Registration is invite-only. A valid invitation is required." },
-                            statusCode: StatusCodes.Status403Forbidden);
-                    }
-                }
-                else if (!string.IsNullOrWhiteSpace(request.InviteToken))
-                {
-                    validInvite = await workspaceService.FindValidInviteAsync(request.InviteToken, email, ct);
-                }
-            }
+            var (validInvite, rejection) = await CheckRegistrationAsync(hasAnyUsers, request.InviteToken, email,
+                settings.LocalRegistrationMode, settings, workspaceService, ct);
+            if (rejection == "registration_closed")
+                return Results.StatusCode(StatusCodes.Status403Forbidden);
+            if (rejection is not null)
+                return Results.Json(new { error = "InviteRequired", message = "Use a valid invitation link for this email address." },
+                    statusCode: StatusCodes.Status403Forbidden);
 
             var user = new AppUser
             {
@@ -254,7 +240,7 @@ public static class AuthEndpoints
             var personalWorkspace = await workspaceService.EnsurePersonalWorkspaceAsync(user, ct);
             if (validInvite is not null)
             {
-                await workspaceService.AcceptInviteAsync(validInvite, user, ct);
+                await AcceptAndSelectAsync(httpContext, workspaceService, validInvite, user, ct);
             }
 
             await signInManager.SignInAsync(user, isPersistent: true);
@@ -270,6 +256,7 @@ public static class AuthEndpoints
 
         group.MapPost("/login", async (
             LoginRequest request,
+            HttpContext httpContext,
             UserManager<AppUser> userManager,
             SignInManager<AppUser> signInManager,
             WorkspaceService workspaceService,
@@ -305,12 +292,15 @@ public static class AuthEndpoints
             user.LastLoginUtc = DateTime.UtcNow;
             await userManager.UpdateAsync(user);
             var personal = await workspaceService.EnsurePersonalWorkspaceAsync(user, ct);
+            var invite = await workspaceService.FindValidInviteAsync(request.InviteToken, user.Email, ct);
+            if (invite is not null)
+                await AcceptAndSelectAsync(httpContext, workspaceService, invite, user, ct);
             var workspaces = await workspaceService.GetUserWorkspacesAsync(user.Id, ct);
 
             return Results.Ok(new
             {
                 user = new { user.Id, user.Email, user.DisplayName, user.IsSystemAdmin },
-                activeWorkspaceId = personal.Id,
+                activeWorkspaceId = invite?.WorkspaceId ?? personal.Id,
                 workspaces
             });
         }).AllowAnonymous().RequireRateLimiting("auth");
@@ -369,8 +359,6 @@ public static class AuthEndpoints
             UserManager<AppUser> userManager,
             SignInManager<AppUser> signInManager,
             WorkspaceService workspaceService,
-            IOptions<DeploymentOptions> deployment,
-            IOptions<AuthOptions> auth,
             IOptions<DemoOptions> demo,
             DemoRetentionService demoRetention,
             SystemSettingsService systemSettings,
@@ -428,36 +416,12 @@ public static class AuthEndpoints
             if (user is null)
             {
                 var hasAnyUsers = await dbContext.Users.AnyAsync(ct);
-                var effectiveRegMode = deployment.Value.IsPersonalMode
-                    ? RegistrationModes.SingleUser
-                    : auth.Value.RegistrationMode;
-
-                var isEntraAutoProvision = string.Equals(scheme, EntraIdScheme, StringComparison.OrdinalIgnoreCase)
-                    && auth.Value.EntraId.AutoProvisionTenantUsers
-                    && !deployment.Value.IsPersonalMode;
-
-                WorkspaceInvite? validInvite = null;
-                if (hasAnyUsers && !isEntraAutoProvision)
+                var (validInvite, rejection) = await CheckRegistrationAsync(hasAnyUsers, inviteToken, email,
+                    settings.ExternalRegistrationMode, settings, workspaceService, ct);
+                if (rejection is not null)
                 {
-                    if (string.Equals(effectiveRegMode, RegistrationModes.SingleUser, StringComparison.OrdinalIgnoreCase))
-                    {
-                        await httpContext.SignOutAsync(IdentityConstants.ExternalScheme);
-                        return Results.Redirect("/login.html?error=registration_closed");
-                    }
-
-                    if (string.Equals(effectiveRegMode, RegistrationModes.InviteOnly, StringComparison.OrdinalIgnoreCase))
-                    {
-                        validInvite = await workspaceService.FindValidInviteAsync(inviteToken, email, ct);
-                        if (validInvite is null)
-                        {
-                            await httpContext.SignOutAsync(IdentityConstants.ExternalScheme);
-                            return Results.Redirect("/login.html?error=invite_required");
-                        }
-                    }
-                }
-                else if (hasAnyUsers && !string.IsNullOrWhiteSpace(inviteToken))
-                {
-                    validInvite = await workspaceService.FindValidInviteAsync(inviteToken, email, ct);
+                    await httpContext.SignOutAsync(IdentityConstants.ExternalScheme);
+                    return Results.Redirect($"/login.html?error={rejection}");
                 }
 
                 user = new AppUser
@@ -483,11 +447,14 @@ public static class AuthEndpoints
                 await workspaceService.EnsurePersonalWorkspaceAsync(user, ct);
                 if (validInvite is not null)
                 {
-                    await workspaceService.AcceptInviteAsync(validInvite, user, ct);
+                    await AcceptAndSelectAsync(httpContext, workspaceService, validInvite, user, ct);
                 }
             }
             else
             {
+                var invite = await workspaceService.FindValidInviteAsync(inviteToken, user.Email, ct);
+                if (invite is not null)
+                    await AcceptAndSelectAsync(httpContext, workspaceService, invite, user, ct);
                 var logins = await userManager.GetLoginsAsync(user);
                 if (!logins.Any(l => l.LoginProvider == scheme && l.ProviderKey == providerKey))
                 {
@@ -505,18 +472,42 @@ public static class AuthEndpoints
         }).AllowAnonymous();
     }
 
+    private static async Task<(WorkspaceInvite? Invite, string? Rejection)> CheckRegistrationAsync(
+        bool hasUsers, string? token, string email, string mode, SystemSettingsSnapshot settings,
+        WorkspaceService workspaces, CancellationToken ct)
+    {
+        if (!hasUsers) return (null, null);
+        if (mode == RegistrationModes.SingleUser) return (null, "registration_closed");
+        if (mode == RegistrationModes.Open && string.IsNullOrWhiteSpace(token)) return (null, null);
+
+        var invite = await workspaces.FindValidInviteAsync(token, email, ct, settings.AdminInvitesOnly);
+        // An invalid link must never grant membership or block access to the public demo.
+        return (invite, invite is null && !settings.DemoMode ? "invite_required" : null);
+    }
+
+    private static async Task AcceptAndSelectAsync(HttpContext context, WorkspaceService workspaces,
+        WorkspaceInvite invite, AppUser user, CancellationToken ct)
+    {
+        await workspaces.AcceptInviteAsync(invite, user, ct);
+        if (invite.WorkspaceId is Guid id)
+            WorkspaceAndTokenEndpoints.SelectWorkspace(context, id);
+    }
+
     private static object ToConfigResponse(
         DeploymentOptions deployment,
         DatabaseOptions database,
         DemoOptions demo,
-        string effectiveRegMode,
         bool hasAnyUsers,
         SystemSettingsSnapshot settings) => new
     {
         deploymentMode = deployment.Mode,
         isPersonalMode = deployment.IsPersonalMode,
         databaseProvider = database.NormalizedProvider,
-        registrationMode = effectiveRegMode,
+        settings.RegistrationMode,
+        settings.LocalRegistrationMode,
+        settings.ExternalRegistrationMode,
+        settings.InviteOnly,
+        settings.AdminInvitesOnly,
         hasAnyUsers,
         demoMode = demo.IsEnabled,
         demoRetentionDays = demo.UserRetentionDays,
@@ -534,5 +525,5 @@ public static class AuthEndpoints
 }
 
 public sealed record RegisterRequest(string Email, string Password, string? DisplayName, string? InviteToken);
-public sealed record LoginRequest(string Email, string Password);
+public sealed record LoginRequest(string Email, string Password, string? InviteToken = null);
 public sealed record DemoAcknowledgeRequest(string? Confirmation);

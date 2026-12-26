@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign-in and invitations — Ligare</title>
+  <link rel="icon" href="/favicon.ico">
+  <link rel="stylesheet" href="/css/app.css">
+  <link rel="stylesheet" href="/css/dark-theme.css" id="dark-theme-stylesheet" disabled>
+  <link rel="stylesheet" href="/css/login.css">
+  <script src="/js/theme-startup.js"></script>
+  <script defer src="/js/purify.min.js"></script>
+  <script defer src="/js/editor.js"></script>
+</head>
+<body>
+  <main class="account-help-page">
+    <nav aria-label="Account help">
+      <strong>Ligare Help</strong>
+      <a href="/login.html">Sign in</a>
+    </nav>
+    <article class="help-document" aria-live="polite">
+      <p>Loading help…</p>
+      <a href="/help/account-access.md">Read the plain text guide</a>
+    </article>
+  </main>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      const article = document.querySelector('article');
+      try {
+        const config = await fetch('/api/auth/config', { cache: 'no-store' });
+        if (!config.ok) throw new Error('Configuration unavailable');
+        const guide = article.querySelector('a');
+        if ((await config.json()).demoMode) {
+          document.title = 'Sign-in, invitations and demo access — Ligare';
+          guide.href = '/help/demo-access.md';
+        }
+        const response = await fetch(guide.href, { cache: 'no-cache' });
+        if (!response.ok) throw new Error('Help unavailable');
+        article.innerHTML = await window.Editor.renderMarkdown(await response.text());
+      } catch {
+        article.querySelector('p').textContent = 'Could not load help. Refresh the page to try again.';
+      }
+    });
+  </script>
+</body>
+</html>

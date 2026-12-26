@@ -113,8 +113,6 @@ public sealed class EntraIdAuthOptions
 
     public string ClientSecret { get; set; } = string.Empty;
 
-    public bool AutoProvisionTenantUsers { get; set; } = true;
-
     public bool HasCredentials =>
         !string.IsNullOrWhiteSpace(TenantId)
         && !string.IsNullOrWhiteSpace(ClientId)

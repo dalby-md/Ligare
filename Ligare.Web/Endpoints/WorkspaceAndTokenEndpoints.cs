@@ -9,6 +9,20 @@ namespace Ligare.Web.Endpoints;
 
 public static class WorkspaceAndTokenEndpoints
 {
+    internal static void SelectWorkspace(HttpContext httpContext, Guid workspaceId)
+    {
+        httpContext.Response.Cookies.Append(
+            WorkspaceResolutionMiddleware.WorkspaceCookieName,
+            workspaceId.ToString(),
+            new CookieOptions
+            {
+                HttpOnly = true,
+                SameSite = SameSiteMode.Lax,
+                Secure = httpContext.Request.IsHttps,
+                Expires = DateTimeOffset.UtcNow.AddDays(30)
+            });
+    }
+
     public static void MapWorkspaceAndTokenEndpoints(this WebApplication app)
     {
         var wsGroup = app.MapGroup("/api/workspaces").RequireAuthorization();
@@ -124,16 +138,7 @@ public static class WorkspaceAndTokenEndpoints
                 return Results.Forbid();
             }
 
-            httpContext.Response.Cookies.Append(
-                WorkspaceResolutionMiddleware.WorkspaceCookieName,
-                workspaceId.ToString(),
-                new CookieOptions
-                {
-                    HttpOnly = true,
-                    SameSite = SameSiteMode.Lax,
-                    Secure = httpContext.Request.IsHttps,
-                    Expires = DateTimeOffset.UtcNow.AddDays(30)
-                });
+            SelectWorkspace(httpContext, workspaceId);
 
             return Results.Ok(new { activeWorkspaceId = workspaceId, role = membership.Role });
         });
@@ -154,6 +159,8 @@ public static class WorkspaceAndTokenEndpoints
         wsGroup.MapPost("/{workspaceId:guid}/invites", async (
             Guid workspaceId,
             CreateInviteRequest request,
+            AppDbContext db,
+            SystemSettingsService systemSettings,
             HttpCurrentUserContext currentUser,
             WorkspaceService workspaceService,
             CancellationToken ct) =>
@@ -165,11 +172,22 @@ public static class WorkspaceAndTokenEndpoints
                 return Results.Forbid();
             }
 
+            var settings = await systemSettings.GetAsync(ct);
+            if (settings.RegistrationMode == RegistrationModes.SingleUser)
+                return Results.Forbid();
+            if (settings.AdminInvitesOnly && !currentUser.IsSystemAdmin)
+            {
+                var email = request.Email?.Trim().ToUpperInvariant();
+                if (string.IsNullOrEmpty(email) || !await db.Users.AnyAsync(u => u.NormalizedEmail == email, ct))
+                    return Results.Json(new { message = "Only system administrators can invite new users. Ask an administrator to invite this person to Ligare first." },
+                        statusCode: StatusCodes.Status403Forbidden);
+            }
+
             try
             {
                 var invite = await workspaceService.CreateInviteAsync(
                     workspaceId,
-                    request.Email,
+                    request.Email ?? string.Empty,
                     request.Role ?? WorkspaceRoles.Editor,
                     userId,
                     request.ExpiresInDays ?? 7,
@@ -316,6 +334,7 @@ public static class WorkspaceAndTokenEndpoints
             IOptions<DeploymentOptions> deployment,
             IOptions<DatabaseOptions> database,
             IOptions<AuthOptions> auth,
+            SystemSettingsService systemSettings,
             CancellationToken ct) =>
         {
             if (!currentUser.IsSystemAdmin) return Results.Forbid();
@@ -326,12 +345,15 @@ public static class WorkspaceAndTokenEndpoints
                 .Select(u => new { u.Id, u.Email, u.DisplayName, u.IsSystemAdmin, u.CreatedUtc, u.LastLoginUtc })
                 .ToListAsync(ct);
             var workspaceCount = await dbContext.Workspaces.CountAsync(ct);
+            var settings = await systemSettings.GetAsync(ct);
 
             return Results.Ok(new
             {
                 deploymentMode = deployment.Value.Mode,
                 databaseProvider = database.Value.Provider,
-                registrationMode = auth.Value.RegistrationMode,
+                settings.RegistrationMode,
+                settings.LocalRegistrationMode,
+                settings.ExternalRegistrationMode,
                 googleEnabled = auth.Value.Google.IsConfigured,
                 entraIdEnabled = auth.Value.EntraId.IsConfigured,
                 userCount = users.Count,
@@ -340,18 +362,27 @@ public static class WorkspaceAndTokenEndpoints
             });
         });
 
-        adminGroup.MapPost("/invites", async (
+        adminGroup.MapPost("/invites", CreateAccountInviteAsync);
+        app.MapPost("/api/invites", CreateAccountInviteAsync).RequireAuthorization();
+
+        static async Task<IResult> CreateAccountInviteAsync(
+            HttpContext context,
+            SystemSettingsService systemSettings,
             CreateInviteRequest request,
             HttpCurrentUserContext currentUser,
             WorkspaceService workspaceService,
-            CancellationToken ct) =>
+            CancellationToken ct)
         {
-            if (!currentUser.IsSystemAdmin || currentUser.UserId is not Guid userId) return Results.Forbid();
+            if (currentUser.UserId is not Guid userId) return Results.Unauthorized();
+            var settings = await systemSettings.GetAsync(ct);
+            if (settings.RegistrationMode == RegistrationModes.SingleUser
+                || (!currentUser.IsSystemAdmin && (settings.AdminInvitesOnly || context.Request.Path.StartsWithSegments("/api/admin"))))
+                return Results.Forbid();
             try
             {
                 var invite = await workspaceService.CreateInviteAsync(
                     workspaceId: null,
-                    request.Email,
+                    request.Email ?? string.Empty,
                     request.Role ?? WorkspaceRoles.Editor,
                     userId,
                     request.ExpiresInDays ?? 7,
@@ -362,7 +393,7 @@ public static class WorkspaceAndTokenEndpoints
             {
                 return Results.BadRequest(new { error = "ValidationFailed", message = ex.Message });
             }
-        });
+        }
     }
 }
 

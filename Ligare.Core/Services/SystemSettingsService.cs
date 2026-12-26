@@ -9,7 +9,9 @@ namespace Ligare.Core.Services;
 
 public sealed class SystemSettingsService(
     AppDbContext dbContext,
-    IOptions<AuthOptions> authOptions)
+    IOptions<AuthOptions> authOptions,
+    IOptions<DeploymentOptions> deploymentOptions,
+    IOptions<DemoOptions> demoOptions)
 {
     private const string ShowExternalAuthInfoKey = "showExternalAuthInfo";
     private const string LoginBannerKey = "loginBanner";
@@ -17,6 +19,10 @@ public sealed class SystemSettingsService(
     private const string GoogleEnabledKey = "googleEnabled";
     private const string EntraIdEnabledKey = "entraIdEnabled";
     private const string AllowSystemAdminLogEntryDeletionKey = "allowSystemAdminLogEntryDeletion";
+    private const string InviteOnlyKey = "inviteOnly";
+    private const string LocalInviteOnlyKey = "localInviteOnly";
+    private const string ExternalInviteOnlyKey = "externalInviteOnly";
+    private const string AdminInvitesOnlyKey = "adminInvitesOnly";
     private const int MaxLoginBannerLength = 2000;
 
     public async Task<SystemSettingsSnapshot> GetAsync(CancellationToken cancellationToken = default)
@@ -43,6 +49,10 @@ public sealed class SystemSettingsService(
     {
         var auth = authOptions.Value;
         var current = await GetAsync(cancellationToken);
+
+        if (current.DemoMode && (request.LocalInviteOnly.HasValue || request.ExternalInviteOnly.HasValue
+            || request.InviteOnly.HasValue))
+            throw new ValidationException("Registration policies are locked in demo mode.", "registrationMode");
 
         var showExternalAuthInfo = request.ShowExternalAuthInfo ?? current.ShowExternalAuthInfo;
         var loginBanner = (request.LoginBanner ?? current.LoginBanner).Trim();
@@ -109,6 +119,13 @@ public sealed class SystemSettingsService(
             }
         }
 
+        // Older clients set both policies together.
+        if ((request.LocalInviteOnly ?? request.InviteOnly) is bool local)
+            root[LocalInviteOnlyKey] = local;
+        if ((request.ExternalInviteOnly ?? request.InviteOnly) is bool external)
+            root[ExternalInviteOnlyKey] = external;
+        if (request.AdminInvitesOnly.HasValue)
+            root[AdminInvitesOnlyKey] = request.AdminInvitesOnly.Value;
         if (request.ShowExternalAuthInfo.HasValue)
             root[ShowExternalAuthInfoKey] = showExternalAuthInfo;
         if (request.LoginBanner is not null)
@@ -126,20 +143,10 @@ public sealed class SystemSettingsService(
         pref.UpdatedUtc = DateTime.UtcNow;
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        return new SystemSettingsSnapshot(
-            ShowExternalAuthInfo: showExternalAuthInfo,
-            LoginBanner: loginBanner,
-            EnableLocalLogin: enableLocalLogin,
-            GoogleEnabled: effectiveGoogle,
-            GoogleHasCredentials: auth.Google.HasCredentials,
-            GoogleMissingCredentials: rawGoogleEnabled && !auth.Google.HasCredentials,
-            EntraIdEnabled: effectiveEntra,
-            EntraIdHasCredentials: auth.EntraId.HasCredentials,
-            EntraIdMissingCredentials: rawEntraEnabled && !auth.EntraId.HasCredentials,
-            AllowSystemAdminLogEntryDeletion: allowLogDelete);
+        return ParseSnapshot(pref.PreferencesJson, auth);
     }
 
-    private static SystemSettingsSnapshot ParseSnapshot(string? json, AuthOptions auth)
+    private SystemSettingsSnapshot ParseSnapshot(string? json, AuthOptions auth)
     {
         var showExternalAuthInfo = true;
         var loginBanner = string.Empty;
@@ -147,6 +154,10 @@ public sealed class SystemSettingsService(
         var rawGoogleEnabled = auth.Google.Enabled;
         var rawEntraEnabled = auth.EntraId.Enabled;
         var allowLogDelete = false;
+        var inviteOnly = string.Equals(auth.RegistrationMode, RegistrationModes.InviteOnly, StringComparison.OrdinalIgnoreCase);
+        var localInviteOnly = inviteOnly;
+        var externalInviteOnly = inviteOnly;
+        var adminInvitesOnly = false;
 
         if (!string.IsNullOrWhiteSpace(json))
         {
@@ -156,6 +167,13 @@ public sealed class SystemSettingsService(
                 if (doc.RootElement.ValueKind == JsonValueKind.Object)
                 {
                     var root = doc.RootElement;
+                    if (TryGetBool(root, InviteOnlyKey, out var restricted))
+                        localInviteOnly = externalInviteOnly = restricted;
+                    if (TryGetBool(root, LocalInviteOnlyKey, out var local))
+                        localInviteOnly = local;
+                    if (TryGetBool(root, ExternalInviteOnlyKey, out var external))
+                        externalInviteOnly = external;
+                    TryGetBool(root, AdminInvitesOnlyKey, out adminInvitesOnly);
                     if (TryGetBool(root, ShowExternalAuthInfoKey, out var bShow))
                         showExternalAuthInfo = bShow;
                     if (root.TryGetProperty(LoginBannerKey, out var bannerProp) && bannerProp.ValueKind == JsonValueKind.String)
@@ -176,6 +194,13 @@ public sealed class SystemSettingsService(
             }
         }
 
+        // Demo sign-in is Google-only. Keep the saved registration policy for when demo mode ends.
+        var demo = demoOptions.Value.IsEnabled;
+        var singleUser = deploymentOptions.Value.IsPersonalMode
+            || string.Equals(auth.RegistrationMode, RegistrationModes.SingleUser, StringComparison.OrdinalIgnoreCase);
+        string Mode(bool restricted) => singleUser ? RegistrationModes.SingleUser
+            : restricted ? RegistrationModes.InviteOnly : RegistrationModes.Open;
+
         return new SystemSettingsSnapshot(
             ShowExternalAuthInfo: showExternalAuthInfo,
             LoginBanner: loginBanner,
@@ -186,7 +211,11 @@ public sealed class SystemSettingsService(
             EntraIdEnabled: rawEntraEnabled && auth.EntraId.HasCredentials,
             EntraIdHasCredentials: auth.EntraId.HasCredentials,
             EntraIdMissingCredentials: rawEntraEnabled && !auth.EntraId.HasCredentials,
-            AllowSystemAdminLogEntryDeletion: allowLogDelete);
+            AllowSystemAdminLogEntryDeletion: allowLogDelete,
+            DemoMode: demo,
+            LocalRegistrationMode: demo ? RegistrationModes.InviteOnly : Mode(localInviteOnly),
+            ExternalRegistrationMode: demo ? RegistrationModes.Open : Mode(externalInviteOnly),
+            AdminInvitesOnly: adminInvitesOnly);
     }
 
     private static bool TryGetBool(JsonElement root, string key, out bool value)
@@ -213,7 +242,16 @@ public sealed record SystemSettingsSnapshot(
     bool EntraIdEnabled,
     bool EntraIdHasCredentials,
     bool EntraIdMissingCredentials,
-    bool AllowSystemAdminLogEntryDeletion);
+    bool AllowSystemAdminLogEntryDeletion,
+    bool DemoMode,
+    string LocalRegistrationMode,
+    string ExternalRegistrationMode,
+    bool AdminInvitesOnly)
+{
+    // Retain the single mode for clients that only use it to display the local form.
+    public string RegistrationMode => DemoMode ? ExternalRegistrationMode : LocalRegistrationMode;
+    public bool InviteOnly => RegistrationMode == RegistrationModes.InviteOnly;
+}
 
 public sealed record UpdateSystemSettingsRequest(
     bool? ShowExternalAuthInfo = null,
@@ -221,4 +259,8 @@ public sealed record UpdateSystemSettingsRequest(
     bool? EnableLocalLogin = null,
     bool? GoogleEnabled = null,
     bool? EntraIdEnabled = null,
-    bool? AllowSystemAdminLogEntryDeletion = null);
+    bool? AllowSystemAdminLogEntryDeletion = null,
+    bool? InviteOnly = null,
+    bool? LocalInviteOnly = null,
+    bool? ExternalInviteOnly = null,
+    bool? AdminInvitesOnly = null);

@@ -5041,12 +5041,12 @@ html.theme-dark #okf-demo-warning-bar {
   }
 }
 
-#okf-demo-warning-bar.is-blinking {
+#okf-demo-warning-bar.is-blinking > span {
   animation: demo-warning-blink 0.7s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  #okf-demo-warning-bar.is-blinking {
+  #okf-demo-warning-bar.is-blinking > span {
     animation: none;
   }
 }

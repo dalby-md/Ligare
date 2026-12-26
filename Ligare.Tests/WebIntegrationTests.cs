@@ -207,7 +207,7 @@ public sealed partial class WebIntegrationTests(ITestOutputHelper output)
         });
         Assert.Equal(HttpStatusCode.OK, regViewer.StatusCode);
 
-        // Viewer selects shared workspace and attempts to create a task -> Forbidden
+        // The invitation opens the shared workspace, where a viewer cannot create tasks.
         var meViewer = await (await viewerClient.GetAsync("/api/auth/me")).Content.ReadFromJsonAsync<JsonElement>();
         var csrfViewer = meViewer.GetProperty("csrfToken").GetString()!;
 
@@ -221,7 +221,10 @@ public sealed partial class WebIntegrationTests(ITestOutputHelper output)
         Assert.Equal("Forbidden", viewerCreate.GetProperty("error").GetProperty("code").GetString());
 
         // Losing membership must not lock the viewer out of their personal workspace.
-        var personalId = meViewer.GetProperty("activeWorkspaceId").GetGuid();
+        Assert.Equal(sharedWsId, meViewer.GetProperty("activeWorkspaceId").GetGuid());
+        var personalId = meViewer.GetProperty("workspaces").EnumerateArray()
+            .Single(workspace => workspace.GetProperty("isPersonal").GetBoolean()).GetProperty("id").GetGuid();
+        Assert.NotEqual(sharedWsId, personalId);
         var viewerId = meViewer.GetProperty("user").GetProperty("id").GetGuid();
         (await viewerClient.PostAsync($"/api/workspaces/{sharedWsId}/select", null)).EnsureSuccessStatusCode();
         Assert.Equal(sharedWsId, (await viewerClient.GetFromJsonAsync<JsonElement>("/api/auth/me"))
@@ -426,7 +429,7 @@ public sealed partial class WebIntegrationTests(ITestOutputHelper output)
         [
             "/", "/index.html", "/login.html", "/css/app.css", "/css/login.css", "/css/dark-theme.css",
             "/js/theme-startup.js", "/js/transport.js", "/js/editor.js", "/js/app.js",
-            "/help/using-ligare.md", "/manifest.webmanifest"
+            "/help/using-ligare.md", "/account-help.html", "/help/account-access.md", "/help/demo-access.md", "/manifest.webmanifest"
         ];
         foreach (var path in paths)
         {
@@ -443,6 +446,31 @@ public sealed partial class WebIntegrationTests(ITestOutputHelper output)
             using var unchanged = await client.SendAsync(current);
             Assert.Equal(HttpStatusCode.NotModified, unchanged.StatusCode);
             Assert.Empty(await unchanged.Content.ReadAsByteArrayAsync());
+        }
+    }
+
+    [Fact]
+    public async Task SourceHostServesGuidesAddedAfterStartupEvenWhenBuildOutputHasOlderGuides()
+    {
+        var checkout = Directory.CreateTempSubdirectory("ligare-help-");
+        try
+        {
+            var project = checkout.CreateSubdirectory("Ligare.Web");
+            var help = checkout.CreateSubdirectory("docs/help");
+            await File.WriteAllTextAsync(Path.Combine(project.FullName, "Ligare.Web.csproj"), "<Project />");
+            await using var factory = CreateFactory("Personal", "SingleUser");
+            using var host = factory.WithWebHostBuilder(builder => builder.UseContentRoot(project.FullName));
+            using var client = host.CreateClient();
+
+            var guide = Path.Combine(help.FullName, "account-access.md");
+            await File.WriteAllTextAsync(guide, "# New guide");
+            Assert.Equal("# New guide", await client.GetStringAsync("/help/account-access.md"));
+            await File.WriteAllTextAsync(guide, "# Updated guide");
+            Assert.Equal("# Updated guide", await client.GetStringAsync("/help/account-access.md"));
+        }
+        finally
+        {
+            checkout.Delete(recursive: true);
         }
     }
 

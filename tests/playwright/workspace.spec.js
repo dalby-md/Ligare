@@ -388,6 +388,11 @@ test.describe('Signed-in workspace', () => {
     await page.reload();
     await expect(banner).toContainText('Demo warning');
     await expect(banner).toContainText('may be deleted');
+    await expect(banner).toHaveCSS('animation-name', 'none');
+    await expect(banner.locator('span')).toHaveCSS('animation-name', 'demo-warning-blink');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(banner.locator('span')).toHaveCSS('animation-name', 'none');
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
     await expect(page.locator('#demo-ack-overlay')).toHaveCount(0);
     demo.userExpiresUtc = demo.activeWorkspaceExpiresUtc = '2027-01-10T12:00:00Z';
     await page.reload();
@@ -473,6 +478,11 @@ test.describe('Signed-in workspace', () => {
       await expect(page.locator('#first-run-overlay')).toBeHidden();
     }
     await assertUiNotFrozen(page);
+    await page.locator('#help-button').click();
+    await page.locator('[data-help-topic="account-access"]').click();
+    await expect(page.locator('#help-content')).toContainText('Any Google account');
+    await expect(page.locator('#help-content')).toContainText('UNDERSTOOD');
+    await page.locator('#help-close-button').click();
     await page.locator('#new-task-button').click();
     await expect(page.locator('#new-task-overlay')).toBeVisible();
     await page.keyboard.press('Escape');
@@ -480,12 +490,18 @@ test.describe('Signed-in workspace', () => {
   });
 
   test('system admin settings tab is restricted to system admins and saves settings', async ({ page }) => {
+    // When run alone the first registration bootstraps the administrator.
+    if ((await (await page.request.get('/api/auth/me')).json()).user.isSystemAdmin) {
+      await page.request.post('/api/auth/logout');
+      await ensureSignedIn(page);
+    }
     await page.locator('#settings-button').click();
     await expect(page.locator('#system-admin-nav-button')).toBeHidden();
     await page.locator('#settings-close-button').click();
     await expect(page.locator('#settings-overlay')).toBeHidden();
 
     let savedPayload = null;
+    const policy = { localRegistrationMode: 'Open', externalRegistrationMode: 'Open', adminInvitesOnly: false };
     await page.route('**/api/auth/me', async (route) => {
       const response = await route.fetch();
       const json = await response.json();
@@ -496,11 +512,15 @@ test.describe('Signed-in workspace', () => {
       const response = await route.fetch();
       const json = await response.json();
       json.loginBanner = '';
+      Object.assign(json, policy);
       await route.fulfill({ response, json });
     });
     await page.route('**/api/auth/settings', async (route) => {
       if (route.request().method() === 'PUT') {
         savedPayload = route.request().postDataJSON();
+        if ('localInviteOnly' in savedPayload) policy.localRegistrationMode = savedPayload.localInviteOnly ? 'InviteOnly' : 'Open';
+        if ('externalInviteOnly' in savedPayload) policy.externalRegistrationMode = savedPayload.externalInviteOnly ? 'InviteOnly' : 'Open';
+        if ('adminInvitesOnly' in savedPayload) policy.adminInvitesOnly = savedPayload.adminInvitesOnly;
         await route.fulfill({
           status: 200,
           json: {
@@ -509,6 +529,7 @@ test.describe('Signed-in workspace', () => {
             entraIdEnabled: false,
             showExternalAuthInfo: true,
             allowSystemAdminLogEntryDeletion: false,
+            ...policy,
             loginBanner: savedPayload.loginBanner ?? ''
           }
         });
@@ -526,12 +547,64 @@ test.describe('Signed-in workspace', () => {
     await expect(navBtn).toBeVisible();
     await navBtn.click();
     await expect(page.locator('[data-preference-panel="system-admin"]')).toBeVisible();
+    const registration = page.getByRole('group', { name: 'Local accounts', exact: true });
+    const external = page.getByRole('group', { name: 'Google and Microsoft Entra ID', exact: true });
+    const invitations = page.getByRole('group', { name: 'Who can invite new users?' });
+    await expect(registration.getByText('Anyone')).toHaveAttribute('aria-pressed', 'true');
+    await registration.getByText('Invited users only').click();
+    await expect(registration.getByText('Invited users only')).toHaveAttribute('aria-pressed', 'true');
+    expect(savedPayload).toEqual({ localInviteOnly: true });
+    await expect(external.getByText('Anyone')).toHaveAttribute('aria-pressed', 'true');
+    await external.getByText('Invited users only').click();
+    await expect(external.getByText('Invited users only')).toHaveAttribute('aria-pressed', 'true');
+    expect(savedPayload).toEqual({ externalInviteOnly: true });
+    await expect(registration.getByText('Invited users only')).toHaveAttribute('aria-pressed', 'true');
+    await expect(invitations.getByText('All users')).toHaveAttribute('aria-pressed', 'true');
+    await invitations.getByText('System admins only').click();
+    await expect(invitations.getByText('System admins only')).toHaveAttribute('aria-pressed', 'true');
+    expect(savedPayload).toEqual({ adminInvitesOnly: true });
+    await expect(registration.getByText('Invited users only')).toHaveAttribute('aria-pressed', 'true');
     await page.locator('#system-admin-login-banner').fill('Maintenance tonight');
     await page.locator('#system-admin-save-banner').click();
     await expect.poll(() => savedPayload).toEqual({ loginBanner: 'Maintenance tonight' });
     await page.locator('#settings-close-button').click();
     await expect(page.locator('#settings-overlay')).toBeHidden();
     await assertUiNotFrozen(page);
+  });
+
+  test('demo registration policies are locked while invitation permissions remain editable', async ({ page }) => {
+    await page.route('**/api/auth/me', async route => {
+      const response = await route.fetch();
+      const json = await response.json();
+      json.user.isSystemAdmin = true;
+      await route.fulfill({ response, json });
+    });
+    const policy = {
+      demoMode: true, localRegistrationMode: 'InviteOnly', externalRegistrationMode: 'Open',
+      enableLocalLogin: false, googleEnabled: true, googleHasCredentials: true,
+      entraIdEnabled: false, adminInvitesOnly: false
+    };
+    await page.route('**/api/auth/config', route => route.fulfill({ json: policy }));
+    await page.route('**/api/auth/settings', route =>
+      route.fulfill({ json: { ...policy, ...route.request().postDataJSON() } }));
+    await page.reload();
+    await page.locator('#first-run-skip-button').click();
+    await page.locator('#settings-button').click();
+    await page.locator('#system-admin-nav-button').click();
+    const local = page.getByRole('group', { name: 'Local accounts', exact: true });
+    const external = page.getByRole('group', { name: 'Google and Microsoft Entra ID', exact: true });
+    await expect(local.getByText('Invited users only')).toHaveAttribute('aria-pressed', 'true');
+    await expect(external.getByText('Anyone')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#local-registration-help')).toContainText('even with an invitation');
+    for (const group of [local, external]) {
+      await expect(group.getByText('Anyone')).toBeDisabled();
+      await expect(group.getByText('Invited users only')).toBeDisabled();
+    }
+    const admins = page.getByRole('button', { name: 'System admins only', exact: true });
+    await admins.click();
+    await expect(admins).toHaveAttribute('aria-pressed', 'true');
+    await expect(local.getByText('Anyone')).toBeDisabled();
+    await expect(external.getByText('Invited users only')).toBeDisabled();
   });
 
   test('keyboard shortcuts modal lays out columns without horizontal overflow', async ({ page }) => {
@@ -597,6 +670,10 @@ test.describe('Signed-in workspace', () => {
     await createTask(page, 'Read help');
     await page.locator('#help-button').click();
     await expect(page.locator('#help-content')).toContainText('Hotkey map');
+    await page.locator('#help-content').getByRole('link', { name: 'Sign-in and invitations' }).click();
+    await expect(page.locator('[data-help-topic="account-access"]')).toHaveAttribute('aria-current', 'page');
+    await expect(page.locator('#help-content')).toContainText('If an invitation fails');
+    await expect(page.locator('#help-content')).not.toContainText(/demo|UNDERSTOOD/i);
     await page.locator('[data-help-topic="okf-layer"]').click();
     await expect(page.locator('#help-content')).toContainText('okf://todo/index.md');
     await expect(page.getByRole('button', { name: 'Copy prompt' })).toBeVisible();
@@ -624,6 +701,45 @@ test.describe('Signed-in workspace', () => {
     await expect(page.locator('.task-row')).toHaveText([/Shared task/]);
     await selector.selectOption(personal);
     await expect(page.locator('.task-row')).toHaveText([/Personal task/]);
+  });
+
+  test('account invitation creates only a personal workspace', async ({ page, browser }) => {
+    const email = `account-${randomUUID()}@example.com`;
+    await page.locator('#shell-account').click();
+    await page.getByRole('button', { name: 'Invite to Ligare' }).click();
+    await expect(page.locator('#ws-invite-role')).toHaveCount(0);
+    await page.locator('#ws-invite-email').fill(email);
+    await page.getByRole('button', { name: 'Create invite link' }).click();
+    const guest = await browser.newPage();
+    try {
+      await guest.goto(await page.locator('#ws-invite-link').inputValue());
+      await guest.locator('#email').fill(email);
+      await guest.locator('#displayName').fill('Guest');
+      await guest.locator('#password').fill('Password123!');
+      await guest.locator('#confirmPassword').fill('Password123!');
+      await guest.locator('#submitBtn').click();
+      await expect(guest.locator('#okf-workspace-select option')).toHaveCount(1);
+      const me = await (await guest.request.get('/api/auth/me')).json();
+      expect(me.activeRole).toBe('Owner');
+      expect(me.activeWorkspaceId).not.toBe(await page.locator('#okf-workspace-select').inputValue());
+    } finally {
+      await guest.close();
+    }
+  });
+
+  test('restricted owners can invite existing members but cannot issue account links', async ({ page }) => {
+    await page.route('**/api/auth/me', async route => {
+      const response = await route.fetch();
+      await route.fulfill({ response, json: { ...await response.json(), canInviteUsers: false } });
+    });
+    await page.reload();
+    await page.locator('#first-run-skip-button').click();
+    await page.locator('#shell-account').click();
+    await expect(page.locator('#shell-account-panel')).not.toContainText('Invite to Ligare');
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Invite', exact: true }).click();
+    await expect(page.locator('#web-shell-modal-overlay')).toContainText('Invite an existing Ligare user');
+    await expect(page.locator('#ws-invite-role')).toBeVisible();
   });
 
   test('an invited viewer can open the shared queue in a second browser context', async ({ page, browser }) => {

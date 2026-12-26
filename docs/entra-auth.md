@@ -69,19 +69,13 @@ Auth__EntraId__Enabled=true
 Auth__EntraId__TenantId=YOUR_TENANT_ID
 Auth__EntraId__ClientId=YOUR_CLIENT_ID
 Auth__EntraId__ClientSecret=YOUR_CLIENT_SECRET_VALUE
-Auth__EntraId__AutoProvisionTenantUsers=true
 ```
 
 Alternatively, configure the `Auth:EntraId` section in `appsettings.Production.json` outside source control.
 
-### How `AutoProvisionTenantUsers` works
+### Registration policy
 
-| Setting | Behavior for new users |
-| :--- | :--- |
-| `true` *(default)* | In `MultiUser` mode, valid Entra ID tenant users are provisioned automatically even if `Auth:RegistrationMode` is `InviteOnly` or `SingleUser`. If the user arrived with an invite link, the invite is still accepted so they join that shared workspace. |
-| `false` | New Entra ID users follow `Auth:RegistrationMode` (`InviteOnly` requires an invite link, `SingleUser` blocks new users, `Open` allows registration). |
-
-In `Personal` deployment mode (`Deployment:Mode = Personal`), auto-provisioning is always disabled after the first user is created.
+The previous `AutoProvisionTenantUsers` option no longer overrides registration restrictions. Under **Settings → System admin → Google and Microsoft Entra ID**, **Anyone** allows new Entra users to register automatically. **Invited users only** requires a valid invitation link for the email address returned by Entra. Existing users can continue to sign in. Personal and SingleUser deployments allow only the first account.
 
 ### Reverse proxy and HTTPS
 
@@ -116,8 +110,8 @@ Ligare registers the Entra ID OpenID Connect scheme at startup whenever `TenantI
 | `AADSTS50011` (redirect URI mismatch) | The callback URL sent by Ligare does not match a **Web** redirect URI on the Entra app registration. Verify scheme (`http` vs `https`), hostname, port, and `/signin-oidc` spelling. Behind a proxy, confirm `X-Forwarded-Proto: https` and `Host` are forwarded. |
 | `AADSTS7000215` (invalid client secret) | Usually caused by pasting the **Secret ID** instead of the **Secret Value**, or using an expired secret. Create a new secret in **Certificates & secrets** and copy its **Value**. |
 | Redirect to `/login.html?error=missing_claims` | The ID token did not include a user identifier (`nameidentifier` / `oid` / `sub`) or email (`email` / `preferred_username`). Ensure the account has a valid email or UPN and OpenID scopes (`openid`, `profile`, `email`) are enabled. |
-| Redirect to `/login.html?error=invite_required` | `AutoProvisionTenantUsers` is `false` and `Auth:RegistrationMode` is `InviteOnly`, so a valid invite link is required. |
-| Redirect to `/login.html?error=registration_closed` | `Deployment:Mode` is `Personal`, or `AutoProvisionTenantUsers` is `false` with `Auth:RegistrationMode = SingleUser`, and an account already exists. |
+| Redirect to `/login.html?error=invite_required` | Check the registration policy and use a valid invitation link for the signed-in email address. |
+| Redirect to `/login.html?error=registration_closed` | `Deployment:Mode` is `Personal`, or `Auth:RegistrationMode` is `SingleUser`, and an account already exists. |
 | Redirect to `/login.html?error=demo_google_only` | Demo Mode (`Demo:UserRetentionDays > 0`) is enabled, which restricts login to Google accounts only. |
 | Redirect to `/login.html?error=provider_disabled` | Microsoft Entra ID was turned Off in **Settings → System admin** during the sign-in flow. Re-enable it there or set `Auth:EntraId:Enabled=true`. |
 | `entraIdHasCredentials` is `false` after setting `dotnet user-secrets` | `Ligare.Web` started in `Production` instead of `Development`. Set `ASPNETCORE_ENVIRONMENT=Development` before running `dotnet run`, or pass `Auth__EntraId__*` as environment variables. |

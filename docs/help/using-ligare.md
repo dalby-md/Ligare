@@ -21,6 +21,7 @@ If you lose access to the selected workspace, reload the page to return to your 
 Select a link to jump to that part of this guide. Keyboard users can Tab to a link and press Enter; focus follows the section heading.
 
 - [Getting started](#getting-started)
+- [Sign-in and invitations](account-access.md)
 - [Keyboard shortcuts](#hotkey-map)
 - [Create and save a task](#start-with-one-task)
 - [Understand the workspace](#understand-the-workspace)

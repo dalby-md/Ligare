@@ -160,6 +160,7 @@
   const allTaskListsScope = 'ALL'
   const helpTopics = {
     'using-ligare': '/help/using-ligare.md',
+    'account-access': '/help/account-access.md',
     'okf-layer': '/help/okf-layer.md',
     'mcp-server': '/help/mcp-server.md'
   }
@@ -1678,6 +1679,10 @@
                   <strong>Using Ligare</strong>
                   <span>Create, organize, and finish tasks</span>
                 </button>
+                <button class="help-topic-button" type="button" data-help-topic="account-access">
+                  <strong>Sign-in and invitations</strong>
+                  <span>Accounts and workspace access</span>
+                </button>
                 <button class="help-topic-button" type="button" data-help-topic="okf-layer">
                   <strong>OKF layer</strong>
                   <span>Context graph and command adapter</span>
@@ -1777,6 +1782,40 @@
                 </section>
 
                 <section class="preferences-page" data-preference-panel="system-admin" aria-labelledby="preferences-system-admin-title" hidden>
+                  <div id="system-registration">
+                    <h4>Registration and invitations</h4>
+                    <div class="preference-row">
+                      <div class="preference-row-copy">
+                        <strong>Local accounts</strong>
+                        <span id="local-registration-help"></span>
+                      </div>
+                      <div class="preferences-segmented-control" role="group" aria-label="Local accounts">
+                        <button class="preference-choice" type="button" data-system-setting="localInviteOnly" data-value="false" aria-pressed="false">Anyone</button>
+                        <button class="preference-choice" type="button" data-system-setting="localInviteOnly" data-value="true" aria-pressed="false">Invited users only</button>
+                      </div>
+                    </div>
+                    <div class="preference-row">
+                      <div class="preference-row-copy">
+                        <strong>Google and Microsoft Entra ID</strong>
+                        <span id="external-registration-help"></span>
+                      </div>
+                      <div class="preferences-segmented-control" role="group" aria-label="Google and Microsoft Entra ID">
+                        <button class="preference-choice" type="button" data-system-setting="externalInviteOnly" data-value="false" aria-pressed="false">Anyone</button>
+                        <button class="preference-choice" type="button" data-system-setting="externalInviteOnly" data-value="true" aria-pressed="false">Invited users only</button>
+                      </div>
+                    </div>
+                    <div class="preference-row">
+                      <div class="preference-row-copy">
+                        <strong>Who can invite new users?</strong>
+                        <span>Workspace owners can always invite existing users. Use the account menu to invite someone without sharing a workspace.</span>
+                      </div>
+                      <div class="preferences-segmented-control" role="group" aria-label="Who can invite new users?">
+                        <button class="preference-choice" type="button" data-system-setting="adminInvitesOnly" data-value="false" aria-pressed="false">All users</button>
+                        <button class="preference-choice" type="button" data-system-setting="adminInvitesOnly" data-value="true" aria-pressed="false">System admins only</button>
+                      </div>
+                    </div>
+                  </div>
+
                   <h4 id="preferences-system-admin-title">Sign-in methods</h4>
                   <p class="preference-section-note">Enable or disable sign-in methods at runtime. At least one method must remain enabled.</p>
 
@@ -8447,13 +8486,7 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
     const article = createHelpArticle(html)
     article.querySelectorAll('a[href]').forEach(function (link) {
       const href = link.getAttribute('href') || ''
-      const linkedTopic = href.includes('using-ligare.md')
-        ? 'using-ligare'
-        : href.includes('mcp-server.md')
-          ? 'mcp-server'
-          : href.includes('okf-layer.md')
-            ? 'okf-layer'
-            : null
+      const linkedTopic = Object.keys(helpTopics).find(key => href.split('#')[0].split('/').pop() === key + '.md')
 
       if (linkedTopic) {
         const hashIndex = href.indexOf('#')
@@ -8531,7 +8564,9 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
   async function getHelpHtml(topic, forceReload = false) {
     if (!forceReload && helpDocumentCache.has(topic)) return helpDocumentCache.get(topic)
 
-    const response = await window.fetch(helpTopics[topic], { cache: 'no-cache' })
+    const guide = topic === 'account-access' && window.okfWebState?.demo?.enabled
+      ? '/help/demo-access.md' : helpTopics[topic]
+    const response = await window.fetch(guide, { cache: 'no-cache' })
     if (!response.ok) throw new Error(`Help request failed with status ${response.status}.`)
     const markdown = await response.text()
     const html = await window.Editor.renderMarkdown(markdown)
@@ -8761,7 +8796,22 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
         : 'Not available until TenantId, ClientId, and ClientSecret are configured on the server.'
     )
 
+    const localMode = cfg.localRegistrationMode ?? cfg.registrationMode
+    const externalMode = cfg.externalRegistrationMode ?? cfg.registrationMode
+    const demo = !!cfg.demoMode
+    $('#system-registration').prop('hidden', !demo && localMode === 'SingleUser')
+    $('#system-registration [data-system-setting]').prop('disabled', false)
+    $('#system-registration [data-system-setting="localInviteOnly"], #system-registration [data-system-setting="externalInviteOnly"]').prop('disabled', demo)
+    $('#local-registration-help').text(demo
+      ? 'Locked in demo mode. Local registration and password sign-in are disabled, even with an invitation.'
+      : 'Who can create a new account with an email address and password.')
+    $('#external-registration-help').text(demo
+      ? 'Locked in demo mode. Any Google account can sign in. Microsoft Entra ID is disabled.'
+      : 'Who can create an account on first sign-in with either provider. Existing users keep access.')
     const toggleValues = {
+      localInviteOnly: demo || localMode === 'InviteOnly',
+      externalInviteOnly: !demo && externalMode === 'InviteOnly',
+      adminInvitesOnly: !!cfg.adminInvitesOnly,
       enableLocalLogin: cfg.enableLocalLogin !== false,
       googleEnabled: !!cfg.googleEnabled,
       entraIdEnabled: !!cfg.entraIdEnabled,
@@ -8782,6 +8832,9 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
     $('#system-admin-google-control [data-system-setting="googleEnabled"][data-value="false"]').prop('disabled', false)
     $('#system-admin-entra-control [data-system-setting="entraIdEnabled"][data-value="true"]').prop('disabled', !entraHasCredentials)
     $('#system-admin-entra-control [data-system-setting="entraIdEnabled"][data-value="false"]').prop('disabled', false)
+    if (demo) {
+      $('#system-admin-local-control button, #system-admin-google-control button, #system-admin-entra-control button').prop('disabled', true)
+    }
     $('#external-auth-showinfo-control [data-system-setting]').prop('disabled', false)
     $('#system-admin-log-delete-control [data-system-setting]').prop('disabled', false)
 
