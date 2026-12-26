@@ -4053,22 +4053,53 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
   async function importJsonIntoCurrentWorkspace(file) {
     if (!file) return
     $('#first-run-import-error').text('').prop('hidden', true)
+    let parsed
+    try {
+      parsed = JSON.parse(await file.text())
+    } catch {
+      $('#first-run-import-file').val('')
+      throw new Error('Could not read file as valid JSON.')
+    }
+
+    if (!parsed || typeof parsed !== 'object' || parsed.exportVersion !== 1) {
+      const found = parsed && typeof parsed === 'object' && 'exportVersion' in parsed
+        ? parsed.exportVersion
+        : 'missing'
+      $('#first-run-import-file').val('')
+      throw new Error(`Unsupported export version (${found}). Expected exportVersion: 1.`)
+    }
+
+    $('#first-run-import-file').val('')
+    if (window.okfWebState && typeof window.okfWebState.openJsonImportDialog === 'function') {
+      window.okfWebState.openJsonImportDialog({
+        parsed,
+        fileName: file.name,
+        targetMode: 'current',
+        triggerEl: document.getElementById('first-run-import-button'),
+        onImported: async function (body) {
+          hasSkippedFirstRunPrompt = true
+          setFirstRunModalOpen(false)
+          await loadDatabaseStatus()
+          await loadTaskLists()
+          lookups = await sendBridgeMessage('task.lookups.get', {})
+          renderLookups()
+          await loadTasks({ selectFirst: true })
+          const count = Number(body.importedTasks) || 0
+          if (count > 0 && tasks.length === 0 && activeTaskListId != null) {
+            activeTaskListId = null
+            layoutPreference.taskListScope = allTaskListsScope
+            renderTaskListOptions()
+            await saveLayoutPreference()
+            await loadTasks({ selectFirst: true })
+          }
+          setStatus(`Imported ${count} task${count === 1 ? '' : 's'}`, 'saved')
+        }
+      })
+      return
+    }
+
     setFirstRunImportBusy(true)
     try {
-      let parsed
-      try {
-        parsed = JSON.parse(await file.text())
-      } catch {
-        throw new Error('Could not read file as valid JSON.')
-      }
-
-      if (!parsed || typeof parsed !== 'object' || parsed.exportVersion !== 1) {
-        const found = parsed && typeof parsed === 'object' && 'exportVersion' in parsed
-          ? parsed.exportVersion
-          : 'missing'
-        throw new Error(`Unsupported export version (${found}). Expected exportVersion: 1.`)
-      }
-
       const headers = { 'Content-Type': 'application/json' }
       if (window.okfWebState && window.okfWebState.csrfToken) {
         headers['X-CSRF-TOKEN'] = window.okfWebState.csrfToken
@@ -4098,7 +4129,6 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
       const count = Number(body.importedTasks) || 0
       setStatus(`Imported ${count} task${count === 1 ? '' : 's'}`, 'saved')
     } finally {
-      $('#first-run-import-file').val('')
       setFirstRunImportBusy(false)
     }
   }
@@ -8856,7 +8886,14 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
       'new-task-overlay': '#new-task-cancel-button',
       'task-list-delete-overlay': '#task-list-delete-cancel',
       'task-list-move-overlay': '#task-list-move-cancel',
-      'task-lists-overlay': '#task-lists-close-button'
+      'task-lists-overlay': '#task-lists-close-button',
+      'web-shell-modal-overlay': '#web-shell-modal-close'
+    }
+    const observedOverlays = new WeakSet()
+    function observeOverlay(overlay) {
+      if (!overlay || observedOverlays.has(overlay)) return
+      observedOverlays.add(overlay)
+      observer.observe(overlay, { attributes: true, attributeFilter: ['hidden'] })
     }
     function controls(overlay) {
       return $(overlay).find(focusable).filter(function () {
@@ -8873,12 +8910,21 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
     function sync() {
       const previousTop = stack[stack.length - 1]
       for (let i = stack.length - 1; i >= 0; i--) {
-        if (stack[i].overlay.hidden) stack.splice(i, 1)
+        if (!stack[i].overlay.isConnected || stack[i].overlay.hidden) stack.splice(i, 1)
       }
       document.querySelectorAll('.modal-overlay:not([hidden])').forEach(function (overlay) {
+        observeOverlay(overlay)
         if (!stack.some(item => item.overlay === overlay)) {
           stack.push({ overlay, returnFocus: document.activeElement })
         }
+      })
+      const overlayPriority = function (overlay) {
+        if (overlay.id === 'demo-ack-overlay') return 2
+        if (overlay.id === 'web-shell-modal-overlay') return 1
+        return 0
+      }
+      stack.sort(function (a, b) {
+        return overlayPriority(a.overlay) - overlayPriority(b.overlay)
       })
       const top = stack[stack.length - 1]
       $('.app-shell').children().each(function () {
@@ -8886,7 +8932,7 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
       })
       stack.forEach(function (item, index) { item.overlay.style.zIndex = String(200 + index) })
       document.body.classList.toggle('has-blocking-modal', !!top)
-      if (previousTop && previousTop !== top && previousTop.overlay.hidden) {
+      if (previousTop && previousTop !== top && (!previousTop.overlay.isConnected || previousTop.overlay.hidden)) {
         const target = previousTop.returnFocus
         if (target?.isConnected && !target.closest('[hidden], [inert]') && !target.disabled) {
           target.focus({ preventScroll: true })
@@ -8896,14 +8942,34 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
       return top?.overlay
     }
     const observer = new MutationObserver(sync)
-    document.querySelectorAll('.modal-overlay').forEach(function (overlay) {
-      observer.observe(overlay, { attributes: true, attributeFilter: ['hidden'] })
+    document.querySelectorAll('.modal-overlay').forEach(observeOverlay)
+    const bodyObserver = new MutationObserver(function (mutations) {
+      let changed = false
+      mutations.forEach(function (mutation) {
+        mutation.addedNodes.forEach(function (node) {
+          if (node instanceof Element && node.matches('.modal-overlay')) {
+            observeOverlay(node)
+            changed = true
+          }
+        })
+        mutation.removedNodes.forEach(function (node) {
+          if (node instanceof Element && node.matches('.modal-overlay')) {
+            changed = true
+          }
+        })
+      })
+      if (changed) sync()
     })
+    bodyObserver.observe(document.body, { childList: true })
     document.addEventListener('focusin', function (event) {
       const openedOverlay = event.target.closest('.modal-overlay:not([hidden])')
-      if (openedOverlay && !stack.some(item => item.overlay === openedOverlay)) {
-        // Some dialogs focus a control synchronously, before the visibility observer runs.
-        stack.push({ overlay: openedOverlay, returnFocus: event.relatedTarget || lastFocusedElement })
+      if (openedOverlay) {
+        observeOverlay(openedOverlay)
+        if (!stack.some(item => item.overlay === openedOverlay)) {
+          // Some dialogs focus a control synchronously, before the visibility observer runs.
+          stack.push({ overlay: openedOverlay, returnFocus: event.relatedTarget || lastFocusedElement })
+          sync()
+        }
       }
       lastFocusedElement = event.target
       const top = stack[stack.length - 1]?.overlay
@@ -10371,6 +10437,14 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
       await loadDatabaseStatus()
       await loadTasks({ selectFirst: true })
       scheduleEditorPreload()
+      if (window.okfWebState) {
+        window.okfWebState.getCurrentViewExportInfo = function () {
+          return {
+            viewLabel: viewLabels[currentView] || currentView,
+            taskIds: getVisibleTasks().map(function (t) { return t.id })
+          }
+        }
+      }
       window.okfWebState?.watchWorkspace(async function () {
         // Refresh lists only. The open editor may contain work that has not been saved.
         if (appActivitiesInProgress || document.querySelector('.modal-overlay:not([hidden])')) return false

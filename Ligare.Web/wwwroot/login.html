@@ -124,6 +124,7 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
         </div>
       </details>
     </aside>
+    <p id="demoPreviewNote" class="demo-preview-note hidden"></p>
   </main>
 
   <script>
@@ -230,14 +231,19 @@ dotnet user-secrets set "Database:ConnectionString" "Server=localhost;Database=L
 
       const isDemoMode = !!config.demoMode;
       const demoNotice = document.getElementById('demoNotice');
+      const demoPreviewNote = document.getElementById('demoPreviewNote');
       if (isDemoMode) {
         const days = Number(config.demoRetentionDays) || 0;
         const dayLabel = days === 1 ? '1 day' : `${days} days`;
-        demoNotice.textContent = `Demo mode: Sign in with Google only. Accounts and the workspaces they own are permanently deleted ${dayLabel} after creation. Local accounts and Microsoft Entra ID are shown below for preview and are available in full deployments.`;
+        demoNotice.textContent = `DEMO ONLY !!\nSign in with Google only. Accounts, workspaces, and data can be deleted at any time, and ${dayLabel} after creation at the latest.`;
         demoNotice.classList.remove('hidden');
+        demoPreviewNote.textContent = 'Local accounts and Microsoft Entra ID are shown above for preview and are available in full deployments.';
+        demoPreviewNote.classList.remove('hidden');
       } else {
         demoNotice.textContent = '';
         demoNotice.classList.add('hidden');
+        demoPreviewNote.textContent = '';
+        demoPreviewNote.classList.add('hidden');
       }
 
       const firstRun = !config.hasAnyUsers;

@@ -104,3 +104,46 @@ test('external-only sign-in shows enabled providers without local fields or setu
   await expect(page.locator('#setupHeading')).toBeHidden();
   await expect(page.locator('details:visible')).toHaveCount(0);
 });
+
+test('demo mode login shows DEMO ONLY notice, disabled local/Entra buttons, and preview note at bottom', async ({ page }) => {
+  await openAccountPage(page, {
+    hasAnyUsers: true,
+    enableLocalLogin: false,
+    googleEnabled: true,
+    entraIdEnabled: false,
+    showExternalAuthInfo: true,
+    demoMode: true,
+    demoRetentionDays: 10
+  });
+  const demoNotice = page.locator('#demoNotice');
+  await expect(demoNotice).toBeVisible();
+  await expect(demoNotice).toContainText('DEMO ONLY !!');
+  await expect(demoNotice).toContainText('deleted at any time');
+  await expect(demoNotice).toContainText('10 days after creation at the latest');
+
+  const previewNote = page.locator('#demoPreviewNote');
+  await expect(previewNote).toBeVisible();
+  await expect(previewNote).toContainText('Local accounts and Microsoft Entra ID are shown above for preview');
+  const ssoBox = await page.locator('#ssoSection').boundingBox();
+  const noteBox = await previewNote.boundingBox();
+  expect(noteBox.y).toBeGreaterThanOrEqual(ssoBox.y + ssoBox.height - 1);
+
+  await expect(page.getByRole('button', { name: 'Continue with Google' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Continue with Microsoft Entra ID (disabled in demo mode)' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Continue with local accounts (disabled in demo mode)' })).toBeDisabled();
+  await expect(page.locator('#authForm')).toBeHidden();
+  await expect(page.locator('#modeTabs')).toBeHidden();
+  await expect(page.locator('#dbInfo')).toBeHidden();
+  await expect(page.locator('#googleInfo')).toBeHidden();
+  await expect(page.locator('#entraInfo')).toBeHidden();
+});
+
+test('login banner renders when configured and stays hidden when empty', async ({ page }) => {
+  await openAccountPage(page, { loginBanner: 'Scheduled maintenance at 22:00 UTC' });
+  await expect(page.locator('#loginBanner')).toBeVisible();
+  await expect(page.locator('#loginBanner')).toHaveText('Scheduled maintenance at 22:00 UTC');
+
+  await page.unroute('**/api/auth/config');
+  await openAccountPage(page, { loginBanner: '' });
+  await expect(page.locator('#loginBanner')).toBeHidden();
+});

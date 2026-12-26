@@ -216,6 +216,7 @@ h2 {
   font-size: 0.88rem;
   font-weight: 600;
   line-height: 1.45;
+  white-space: pre-line;
 }
 
 html.theme-dark .demo-notice {
@@ -233,6 +234,15 @@ html.theme-dark .demo-notice {
 .demo-disabled button,
 button.demo-disabled {
   cursor: not-allowed;
+}
+
+.demo-preview-note {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 12px var(--gutter);
+  border-top: 1px solid var(--line-subtle);
+  font-size: 0.82rem;
+  color: var(--text-muted);
 }
 
 @media (max-width: 44rem) {

@@ -36,8 +36,8 @@ module.exports = defineConfig({
       Database__Provider: 'Sqlite',
       Database__ConnectionString: `Data Source=${dbPath}`,
       Database__AutoMigrateOnStartup: 'true',
-      // One shared test host can see all 31 sign-ins and registrations in under a minute.
-      Auth__RequestsPerMinute: '60',
+      // One shared test host can see many sign-ins and registrations in under a minute.
+      Auth__RequestsPerMinute: '120',
       Auth__RegistrationMode: 'Open',
       Auth__EnableLocalLogin: 'true'
     }

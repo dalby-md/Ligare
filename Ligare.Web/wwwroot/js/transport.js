@@ -184,9 +184,10 @@
     });
     right.appendChild(importBtn);
 
-    right.appendChild(makeBtn('Export JSON', function () {
-      window.location.href = '/api/workspaces/export';
-    }));
+    const exportBtn = makeBtn('Export JSON', function () {
+      openJsonExportDialog(exportBtn);
+    });
+    right.appendChild(exportBtn);
 
     const userSpan = document.createElement('span');
     userSpan.textContent = `${state.user.displayName || state.user.email} (${state.activeRole || 'Member'})`;
@@ -277,7 +278,7 @@
       const days = Number(demo.retentionDays) || 0;
       const dayLabel = days === 1 ? '1 day' : `${days} days`;
       const p1 = document.createElement('p');
-      p1.textContent = `This is a personal demo instance. Non-admin accounts and every workspace they own are permanently deleted ${dayLabel} after creation. This cannot be undone.`;
+      p1.textContent = `This is a personal demo instance. Non-admin accounts, workspaces, and data can be deleted at any time, and ${dayLabel} after creation at the latest. This cannot be undone.`;
       const p2 = document.createElement('p');
       p2.style.marginTop = '8px';
       const userDate = formatDemoUtc(demo.userExpiresUtc);
@@ -407,8 +408,10 @@
     return overlay;
   }
 
-  function openWebModal({ title, triggerEl, buildBody, submitLabel, onSubmit }) {
+  function openWebModal({ title, triggerEl, buildBody, submitLabel, onSubmit, wide }) {
     const overlay = ensureWebModal();
+    const dialog = overlay.querySelector('.web-shell-modal');
+    if (dialog) dialog.classList.toggle('is-wide', !!wide);
     const titleEl = overlay.querySelector('#web-shell-modal-title');
     const closeBtn = overlay.querySelector('#web-shell-modal-close');
     const form = overlay.querySelector('#web-shell-modal-form');
@@ -431,6 +434,7 @@
 
     function close() {
       overlay.hidden = true;
+      if (dialog) dialog.classList.remove('is-wide');
       document.removeEventListener('keydown', onKeyDown, true);
       overlay.removeEventListener('click', onBackdropClick);
       closeBtn.removeEventListener('click', close);
@@ -596,6 +600,569 @@
     });
   }
 
+  function buildImportTree(parsed, onSelectionChange) {
+    const sourceLists = Array.isArray(parsed.lists)
+      ? parsed.lists.slice().sort(function (a, b) { return (a.sortOrder || 0) - (b.sortOrder || 0); })
+      : [];
+    const sourceTasks = Array.isArray(parsed.tasks) ? parsed.tasks : [];
+
+    const tasksByListId = new Map();
+    sourceLists.forEach(function (list) { tasksByListId.set(list.id, []); });
+    const orphanTasks = [];
+    sourceTasks.forEach(function (task) {
+      if (tasksByListId.has(task.taskListId)) {
+        tasksByListId.get(task.taskListId).push(task);
+      } else {
+        orphanTasks.push(task);
+      }
+    });
+
+    const groups = sourceLists.map(function (list) {
+      return {
+        isOrphan: false,
+        list: list,
+        name: list.name || 'Untitled list',
+        tasks: tasksByListId.get(list.id) || []
+      };
+    });
+    if (orphanTasks.length > 0) {
+      groups.push({
+        isOrphan: true,
+        list: null,
+        name: '(Other tasks)',
+        tasks: orphanTasks
+      });
+    }
+
+    const wrap = document.createElement('div');
+    wrap.className = 'import-tree-wrap';
+
+    const toolbar = document.createElement('div');
+    toolbar.className = 'import-tree-toolbar';
+
+    const btnGroup = document.createElement('div');
+    btnGroup.className = 'import-tree-toolbar-actions';
+
+    const selectAllBtn = document.createElement('button');
+    selectAllBtn.type = 'button';
+    selectAllBtn.className = 'web-shell-btn-secondary';
+    selectAllBtn.textContent = 'Select all';
+
+    const selectNoneBtn = document.createElement('button');
+    selectNoneBtn.type = 'button';
+    selectNoneBtn.className = 'web-shell-btn-secondary';
+    selectNoneBtn.textContent = 'Select none';
+
+    btnGroup.append(selectAllBtn, selectNoneBtn);
+
+    const counterEl = document.createElement('span');
+    counterEl.className = 'import-tree-counter';
+    toolbar.append(btnGroup, counterEl);
+
+    const tree = document.createElement('div');
+    tree.className = 'import-tree';
+
+    const groupEntries = [];
+
+    function getSelectionSummary() {
+      let selectedLists = 0;
+      let totalLists = 0;
+      let selectedTasks = 0;
+      let totalTasks = 0;
+      groupEntries.forEach(function (entry) {
+        if (!entry.isOrphan) {
+          totalLists++;
+          if (entry.listCheckbox.checked || entry.taskEntries.some(function (t) { return t.checkbox.checked; })) {
+            selectedLists++;
+          }
+        }
+        entry.taskEntries.forEach(function (t) {
+          totalTasks++;
+          if (t.checkbox.checked) selectedTasks++;
+        });
+      });
+      return { selectedLists, totalLists, selectedTasks, totalTasks };
+    }
+
+    function syncGroup(entry) {
+      const total = entry.taskEntries.length;
+      const checkedCount = entry.taskEntries.filter(function (t) { return t.checkbox.checked; }).length;
+      if (total > 0) {
+        entry.listCheckbox.checked = checkedCount === total;
+        entry.listCheckbox.indeterminate = checkedCount > 0 && checkedCount < total;
+        entry.countBadge.textContent = `${checkedCount}/${total}`;
+      } else {
+        entry.listCheckbox.indeterminate = false;
+        entry.countBadge.textContent = '0';
+      }
+    }
+
+    function notify() {
+      const summary = getSelectionSummary();
+      counterEl.textContent = `Selected: ${summary.selectedTasks} of ${summary.totalTasks} task${summary.totalTasks === 1 ? '' : 's'} in ${summary.selectedLists} of ${summary.totalLists} list${summary.totalLists === 1 ? '' : 's'}`;
+      if (typeof onSelectionChange === 'function') {
+        onSelectionChange(summary);
+      }
+    }
+
+    if (groups.length === 0) {
+      const empty = document.createElement('p');
+      empty.className = 'web-shell-modal-desc';
+      empty.style.margin = '8px 0';
+      empty.textContent = 'No lists or tasks found in this export.';
+      tree.appendChild(empty);
+    } else {
+      groups.forEach(function (group) {
+        const details = document.createElement('details');
+        details.className = 'import-tree-list';
+        details.open = true;
+
+        const summary = document.createElement('summary');
+        const listCheckbox = document.createElement('input');
+        listCheckbox.type = 'checkbox';
+        listCheckbox.checked = true;
+        listCheckbox.addEventListener('click', function (e) { e.stopPropagation(); });
+
+        const listName = document.createElement('span');
+        listName.className = 'import-tree-list-name';
+        listName.textContent = group.name;
+
+        const countBadge = document.createElement('span');
+        countBadge.className = 'import-tree-count';
+
+        summary.append(listCheckbox, listName, countBadge);
+        details.appendChild(summary);
+
+        const taskListEl = document.createElement('div');
+        taskListEl.className = 'import-tree-tasks';
+        const taskEntries = [];
+
+        group.tasks.forEach(function (task) {
+          const row = document.createElement('label');
+          row.className = 'import-tree-task';
+
+          const cb = document.createElement('input');
+          cb.type = 'checkbox';
+          cb.checked = true;
+
+          const title = document.createElement('span');
+          title.className = 'import-tree-task-title';
+          title.textContent = (task.title || 'Untitled task').trim();
+
+          row.append(cb, title);
+
+          if (task.deletedAt) {
+            const tag = document.createElement('span');
+            tag.className = 'import-tree-tag';
+            tag.textContent = 'Trash';
+            row.appendChild(tag);
+          } else if (task.completedAt) {
+            const tag = document.createElement('span');
+            tag.className = 'import-tree-tag';
+            tag.textContent = 'Completed';
+            row.appendChild(tag);
+          } else if (task.cancelledAt) {
+            const tag = document.createElement('span');
+            tag.className = 'import-tree-tag';
+            tag.textContent = 'Cancelled';
+            row.appendChild(tag);
+          }
+
+          taskListEl.appendChild(row);
+          taskEntries.push({ task, checkbox: cb });
+        });
+
+        details.appendChild(taskListEl);
+        tree.appendChild(details);
+
+        const entry = {
+          isOrphan: group.isOrphan,
+          list: group.list,
+          listCheckbox,
+          countBadge,
+          taskEntries
+        };
+        groupEntries.push(entry);
+
+        listCheckbox.addEventListener('change', function () {
+          const checked = listCheckbox.checked;
+          entry.taskEntries.forEach(function (t) { t.checkbox.checked = checked; });
+          syncGroup(entry);
+          notify();
+        });
+
+        entry.taskEntries.forEach(function (t) {
+          t.checkbox.addEventListener('change', function () {
+            syncGroup(entry);
+            notify();
+          });
+        });
+
+        syncGroup(entry);
+      });
+    }
+
+    selectAllBtn.addEventListener('click', function () {
+      groupEntries.forEach(function (entry) {
+        entry.listCheckbox.checked = true;
+        entry.taskEntries.forEach(function (t) { t.checkbox.checked = true; });
+        syncGroup(entry);
+      });
+      notify();
+    });
+
+    selectNoneBtn.addEventListener('click', function () {
+      groupEntries.forEach(function (entry) {
+        entry.listCheckbox.checked = false;
+        entry.taskEntries.forEach(function (t) { t.checkbox.checked = false; });
+        syncGroup(entry);
+      });
+      notify();
+    });
+
+    notify();
+    wrap.append(toolbar, tree);
+
+    return {
+      element: wrap,
+      getSelectionSummary,
+      buildFilteredDocument: function () {
+        const selectedTaskIds = new Set();
+        const filteredTasks = [];
+        const filteredLists = [];
+
+        groupEntries.forEach(function (entry) {
+          const chosenTasks = entry.taskEntries.filter(function (t) { return t.checkbox.checked; });
+          if (!entry.isOrphan && (entry.listCheckbox.checked || chosenTasks.length > 0)) {
+            filteredLists.push(entry.list);
+          }
+          chosenTasks.forEach(function (t) {
+            selectedTaskIds.add(t.task.id);
+            filteredTasks.push(t.task);
+          });
+        });
+
+        const filteredRelations = Array.isArray(parsed.relations)
+          ? parsed.relations.filter(function (r) {
+              return selectedTaskIds.has(r.sourceTaskId) && selectedTaskIds.has(r.targetTaskId);
+            })
+          : [];
+
+        return Object.assign({}, parsed, {
+          lists: filteredLists,
+          tasks: filteredTasks,
+          relations: filteredRelations
+        });
+      }
+    };
+  }
+
+  function openJsonImportDialog({ parsed, fileName, targetMode, triggerEl, onImported }) {
+    const taskCount = Array.isArray(parsed.tasks) ? parsed.tasks.length : 0;
+    const listCount = Array.isArray(parsed.lists) ? parsed.lists.length : 0;
+    const summaryText = `Select the lists and tasks to import from ${fileName || 'export.json'} (export v1: ${taskCount} task${taskCount === 1 ? '' : 's'} across ${listCount} list${listCount === 1 ? '' : 's'}). Binary attachments and images are not included.`;
+    const isNew = targetMode === 'new';
+
+    let nameInput;
+    let treeApi;
+
+    openWebModal({
+      title: isNew ? 'Import workspace from JSON' : 'Import JSON into workspace',
+      triggerEl,
+      wide: true,
+      submitLabel: isNew ? 'Import workspace' : 'Import into workspace',
+      buildBody: function ({ body, submitBtn }) {
+        const desc = document.createElement('p');
+        desc.className = 'web-shell-modal-desc';
+        desc.textContent = summaryText;
+        body.append(desc);
+
+        if (isNew) {
+          nameInput = document.createElement('input');
+          nameInput.type = 'text';
+          nameInput.placeholder = 'e.g. Imported Team';
+          nameInput.maxLength = 120;
+          nameInput.required = true;
+          if (parsed.workspace && typeof parsed.workspace.name === 'string') {
+            nameInput.value = parsed.workspace.name.trim().slice(0, 120);
+          }
+          body.append(makeField('ws-import-name', 'New workspace name', nameInput));
+        }
+
+        treeApi = buildImportTree(parsed, function (summary) {
+          submitBtn.disabled = summary.selectedLists === 0 && summary.selectedTasks === 0;
+        });
+        body.append(treeApi.element);
+        return isNew ? nameInput : null;
+      },
+      onSubmit: async function ({ showError, close }) {
+        const filtered = treeApi.buildFilteredDocument();
+        if (filtered.lists.length === 0 && filtered.tasks.length === 0) {
+          showError('Select at least one list or task to import.');
+          return;
+        }
+
+        if (isNew) {
+          const name = nameInput.value.trim();
+          if (!name) {
+            showError('Please enter a workspace name.');
+            nameInput.focus();
+            return;
+          }
+          const headers = { 'Content-Type': 'application/json' };
+          if (state.csrfToken) headers['X-CSRF-TOKEN'] = state.csrfToken;
+          const res = await fetch('/api/workspaces/import', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers,
+            body: JSON.stringify({ name, data: filtered })
+          });
+          const data = await res.json().catch(function () { return {}; });
+          if (!res.ok) {
+            showError(data.message || 'Could not import workspace.');
+            return;
+          }
+          await fetch(`/api/workspaces/${encodeURIComponent(data.id)}/select`, {
+            method: 'POST',
+            credentials: 'same-origin'
+          });
+          window.location.reload();
+          return;
+        }
+
+        const headers = { 'Content-Type': 'application/json' };
+        if (state.csrfToken) headers['X-CSRF-TOKEN'] = state.csrfToken;
+        if (state.activeWorkspaceId) headers['X-Workspace-Id'] = state.activeWorkspaceId;
+        const res = await fetch('/api/workspaces/import-current', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers,
+          body: JSON.stringify({ data: filtered })
+        });
+        const data = await res.json().catch(function () { return {}; });
+        if (!res.ok) {
+          showError(data.message || 'Could not import JSON.');
+          return;
+        }
+        close();
+        if (typeof onImported === 'function') {
+          await onImported(data);
+        } else {
+          window.location.reload();
+        }
+      }
+    });
+  }
+
+  state.openJsonImportDialog = openJsonImportDialog;
+
+  async function openJsonExportDialog(triggerEl) {
+    if (triggerEl) triggerEl.disabled = true;
+    let parsed;
+    try {
+      const headers = {};
+      if (state.activeWorkspaceId) headers['X-Workspace-Id'] = state.activeWorkspaceId;
+      const res = await fetch('/api/workspaces/export', {
+        method: 'GET',
+        credentials: 'same-origin',
+        headers
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(function () { return {}; });
+        throw new Error(err.message || 'Could not load workspace export.');
+      }
+      parsed = await res.json();
+    } catch (err) {
+      openWebModal({
+        title: 'Export JSON',
+        triggerEl,
+        buildBody: function ({ showError, close, setFooter }) {
+          showError(err && err.message ? err.message : 'Could not load workspace export.');
+          const closeBtn = document.createElement('button');
+          closeBtn.type = 'button';
+          closeBtn.className = 'web-shell-btn-primary';
+          closeBtn.textContent = 'Close';
+          closeBtn.addEventListener('click', close);
+          setFooter([closeBtn]);
+        }
+      });
+      return;
+    } finally {
+      if (triggerEl) triggerEl.disabled = false;
+    }
+
+    const currentViewInfo = typeof state.getCurrentViewExportInfo === 'function'
+      ? state.getCurrentViewExportInfo()
+      : null;
+    const hasCurrentView = !!(currentViewInfo && Array.isArray(currentViewInfo.taskIds));
+    const currentViewIdSet = hasCurrentView ? new Set(currentViewInfo.taskIds) : null;
+
+    let scopeMode = 'all';
+    let statusMode = 'active';
+    let treeApi;
+
+    function buildScopedExportSource() {
+      const sourceTasks = Array.isArray(parsed.tasks) ? parsed.tasks : [];
+      const sourceLists = Array.isArray(parsed.lists) ? parsed.lists : [];
+
+      const filteredTasks = sourceTasks.filter(function (task) {
+        if (scopeMode === 'current' && currentViewIdSet && !currentViewIdSet.has(task.id)) {
+          return false;
+        }
+        if (statusMode === 'active' && (task.deletedAt || task.completedAt || task.cancelledAt)) {
+          return false;
+        }
+        return true;
+      });
+
+      let filteredLists;
+      if (scopeMode === 'all' && statusMode === 'all') {
+        filteredLists = sourceLists;
+      } else {
+        const listIdsWithTasks = new Set(filteredTasks.map(function (t) { return t.taskListId; }));
+        filteredLists = sourceLists.filter(function (l) { return listIdsWithTasks.has(l.id); });
+      }
+
+      const taskIds = new Set(filteredTasks.map(function (t) { return t.id; }));
+      const filteredRelations = Array.isArray(parsed.relations)
+        ? parsed.relations.filter(function (r) {
+            return taskIds.has(r.sourceTaskId) && taskIds.has(r.targetTaskId);
+          })
+        : [];
+
+      return Object.assign({}, parsed, {
+        lists: filteredLists,
+        tasks: filteredTasks,
+        relations: filteredRelations
+      });
+    }
+
+    function makeSegmentedFilter(labelText, options, initialValue, onChange) {
+      const group = document.createElement('div');
+      group.className = 'export-filter-group';
+
+      const label = document.createElement('span');
+      label.className = 'export-filter-label';
+      label.textContent = labelText;
+
+      const control = document.createElement('div');
+      control.className = 'preferences-segmented-control';
+      control.setAttribute('role', 'group');
+      control.setAttribute('aria-label', labelText);
+
+      const buttons = [];
+      options.forEach(function (opt) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'preference-choice';
+        btn.textContent = opt.label;
+        btn.disabled = !!opt.disabled;
+        if (opt.title) btn.title = opt.title;
+        const isSelected = opt.value === initialValue;
+        btn.classList.toggle('is-selected', isSelected);
+        btn.setAttribute('aria-pressed', String(isSelected));
+        btn.addEventListener('click', function () {
+          if (btn.disabled) return;
+          buttons.forEach(function (b) {
+            const active = b === btn;
+            b.classList.toggle('is-selected', active);
+            b.setAttribute('aria-pressed', String(active));
+          });
+          onChange(opt.value);
+        });
+        buttons.push(btn);
+        control.appendChild(btn);
+      });
+
+      group.append(label, control);
+      return group;
+    }
+
+    openWebModal({
+      title: 'Export workspace to JSON',
+      triggerEl,
+      wide: true,
+      submitLabel: 'Download JSON',
+      buildBody: function ({ body, submitBtn }) {
+        const desc = document.createElement('p');
+        desc.className = 'web-shell-modal-desc';
+        desc.textContent = `Export v${parsed.exportVersion || 1}. Choose which tasks to include below. Binary attachments and images are not included.`;
+
+        const filterBar = document.createElement('div');
+        filterBar.className = 'export-filter-bar';
+
+        const treeHost = document.createElement('div');
+        treeHost.className = 'import-tree-host';
+
+        function renderTree() {
+          treeHost.innerHTML = '';
+          treeApi = buildImportTree(buildScopedExportSource(), function (summary) {
+            submitBtn.disabled = summary.selectedLists === 0 && summary.selectedTasks === 0;
+          });
+          treeHost.appendChild(treeApi.element);
+        }
+
+        const scopeFilter = makeSegmentedFilter(
+          'Scope',
+          [
+            { value: 'all', label: 'All' },
+            {
+              value: 'current',
+              label: 'Current view',
+              disabled: !hasCurrentView,
+              title: hasCurrentView ? `Tasks visible in ${currentViewInfo.viewLabel}` : 'Current view is unavailable'
+            }
+          ],
+          scopeMode,
+          function (value) {
+            scopeMode = value;
+            renderTree();
+          }
+        );
+
+        const statusFilter = makeSegmentedFilter(
+          'Status',
+          [
+            { value: 'active', label: 'Only active' },
+            { value: 'all', label: 'All' }
+          ],
+          statusMode,
+          function (value) {
+            statusMode = value;
+            renderTree();
+          }
+        );
+
+        filterBar.append(scopeFilter, statusFilter);
+        renderTree();
+        body.append(desc, filterBar, treeHost);
+      },
+      onSubmit: async function ({ showError, close }) {
+        const filtered = treeApi.buildFilteredDocument();
+        if (filtered.lists.length === 0 && filtered.tasks.length === 0) {
+          showError('Select at least one list or task to export.');
+          return;
+        }
+        const slug = (parsed.workspace && parsed.workspace.slug) ? parsed.workspace.slug : 'workspace';
+        const now = new Date();
+        const pad = function (n) { return String(n).padStart(2, '0'); };
+        const stamp = `${now.getUTCFullYear()}${pad(now.getUTCMonth() + 1)}${pad(now.getUTCDate())}`;
+        const fileName = `ligare-${slug}-${stamp}.json`;
+
+        const blob = new Blob([JSON.stringify(filtered, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = fileName;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+        close();
+      }
+    });
+  }
+
   function startWorkspaceJsonImport(triggerEl) {
     let fileInput = document.getElementById('okf-workspace-import-file');
     if (!fileInput) {
@@ -629,7 +1196,7 @@
         openWebModal({
           title: 'Import JSON',
           triggerEl,
-          buildBody: function ({ body, showError, close, setFooter }) {
+          buildBody: function ({ showError, close, setFooter }) {
             showError(parseError);
             const retryBtn = document.createElement('button');
             retryBtn.type = 'button';
@@ -650,88 +1217,11 @@
         return;
       }
 
-      const taskCount = Array.isArray(parsed.tasks) ? parsed.tasks.length : 0;
-      const listCount = Array.isArray(parsed.lists) ? parsed.lists.length : 0;
-      const summaryText = `Ready to import ${taskCount} task${taskCount === 1 ? '' : 's'} across ${listCount} list${listCount === 1 ? '' : 's'} from ${file.name} (export v1). Binary attachments and images are not included.`;
-
-      if (state.isPersonalMode) {
-        openWebModal({
-          title: 'Import JSON into workspace',
-          triggerEl,
-          submitLabel: 'Import tasks',
-          buildBody: function ({ body }) {
-            const desc = document.createElement('p');
-            desc.className = 'web-shell-modal-desc';
-            desc.textContent = summaryText;
-            body.append(desc);
-          },
-          onSubmit: async function ({ showError }) {
-            const headers = { 'Content-Type': 'application/json' };
-            if (state.csrfToken) headers['X-CSRF-TOKEN'] = state.csrfToken;
-            if (state.activeWorkspaceId) headers['X-Workspace-Id'] = state.activeWorkspaceId;
-            const res = await fetch('/api/workspaces/import-current', {
-              method: 'POST',
-              credentials: 'same-origin',
-              headers,
-              body: JSON.stringify({ data: parsed })
-            });
-            const data = await res.json().catch(function () { return {}; });
-            if (!res.ok) {
-              showError(data.message || 'Could not import JSON.');
-              return;
-            }
-            window.location.reload();
-          }
-        });
-        return;
-      }
-
-      let nameInput;
-      openWebModal({
-        title: 'Import workspace from JSON',
-        triggerEl,
-        submitLabel: 'Import workspace',
-        buildBody: function ({ body }) {
-          const desc = document.createElement('p');
-          desc.className = 'web-shell-modal-desc';
-          desc.textContent = summaryText;
-          nameInput = document.createElement('input');
-          nameInput.type = 'text';
-          nameInput.placeholder = 'e.g. Imported Team';
-          nameInput.maxLength = 120;
-          nameInput.required = true;
-          if (parsed.workspace && typeof parsed.workspace.name === 'string') {
-            nameInput.value = parsed.workspace.name.trim().slice(0, 120);
-          }
-          body.append(desc, makeField('ws-import-name', 'New workspace name', nameInput));
-          return nameInput;
-        },
-        onSubmit: async function ({ showError }) {
-          const name = nameInput.value.trim();
-          if (!name) {
-            showError('Please enter a workspace name.');
-            nameInput.focus();
-            return;
-          }
-          const headers = { 'Content-Type': 'application/json' };
-          if (state.csrfToken) headers['X-CSRF-TOKEN'] = state.csrfToken;
-          const res = await fetch('/api/workspaces/import', {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers,
-            body: JSON.stringify({ name, data: parsed })
-          });
-          const data = await res.json().catch(function () { return {}; });
-          if (!res.ok) {
-            showError(data.message || 'Could not import workspace.');
-            return;
-          }
-          await fetch(`/api/workspaces/${encodeURIComponent(data.id)}/select`, {
-            method: 'POST',
-            credentials: 'same-origin'
-          });
-          window.location.reload();
-        }
+      openJsonImportDialog({
+        parsed,
+        fileName: file.name,
+        targetMode: state.isPersonalMode ? 'current' : 'new',
+        triggerEl
       });
     };
 

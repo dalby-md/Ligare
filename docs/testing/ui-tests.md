@@ -17,7 +17,7 @@ After installing the browser test dependencies, run [the PowerShell script](../.
 
 Playwright publishes the Release build under `Ligare.Web/obj/playwright/<port>`, then starts the published app on loopback with a fresh SQLite file. Rebuild after changing C# or web assets. Workspace scenarios register a new local user. The account layout tests override the browser's auth configuration response to exercise mobile setup, dark mode, invitations and external-only sign-in. Preferences and SQLite files stay in the ignored build directory. The test server refuses to reuse a running app. Set `$env:LIGARE_TEST_PORT = '5110'` if port 5109 is busy.
 
-The disposable Playwright host sets `Auth__RequestsPerMinute=60` because the suite can make more than 30 registration and sign-in requests in one minute. HTTP tests verify the default limit of 30 and the test host limit of 60.
+The disposable Playwright host sets `Auth__RequestsPerMinute=120` because the suite can make more than 30 registration and sign-in requests in one minute. HTTP tests verify the default limit of 30 and a configured limit of 60.
 
 ## Reproduce the Ubuntu PostgreSQL tests
 
@@ -69,10 +69,10 @@ The MCP tests deliberately try a read-only write, a missing task, an invalid loo
 
 | Area | .NET tests | Edge scenarios |
 | --- | --- | --- |
-| Registration, sign-in and workspace access | Personal and invite-only policies, CSRF, tenant isolation, roles and last-owner protection | Sign in and out, invalid password, switch workspaces and accept a viewer invitation in a second browser context |
-| Task lists and triage | List ordering, moving, undo, deletion, filters, Unicode search and deadlines across time zones | Create and assign lists, search, priority filtering and keyboard shortcuts |
+| Registration, sign-in and workspace access | Personal and invite-only policies, CSRF, tenant isolation, roles, last-owner protection, Demo Mode and System Admin settings | Sign in and out, invalid password, login banner, Demo Mode login and `UNDERSTOOD` modal with warning bar, System Admin settings restriction and saving, switch workspaces and accept a viewer invitation in a second browser context |
+| Task lists and triage | List ordering, moving, undo, deletion, filters, Unicode search and deadlines across time zones | Create and assign lists, search, priority filtering, keyboard shortcuts and modal column overflow |
 | Task lifecycle | Waiting targets, completion, cancellation, reopening, star, trash, restore and permanent deletion | Confirm waiting, complete, reopen, restore, bulk operations and undo |
-| Task detail | Lookup validation, tags, comments, relationships, attachments, images and HTML sanitization | Checklists, comments, attachment downloads, unsaved edits, Markdown and JSON exports, and backup guidance |
+| Task detail | Lookup validation, tags, comments, relationships, attachments, images, HTML sanitization and versioned JSON export/import | Checklists, comments, attachment downloads, unsaved edits, Markdown and filtered/scrollable JSON exports, JSON import into current/new workspace, first-run import validation, modal non-freeze regression and backup guidance |
 | Editors and help | Markdown preservation, image URLs and published help content | HTML, Markdown and WYSIWYG round trips, tables, Danish text, uploaded images and the help dialog |
 | Minimal hosting | JSON-only MCP replies, empty notification acknowledgements and isolated workspace revisions | A remote write refreshes the task list while the editor keeps an unsaved title |
 | MCP and OKF | Authenticated HTTP calls to every advertised tool, invalid requests, read-only token, OKF index and revocation via the bridge | Create a scoped token and check the displayed endpoint |

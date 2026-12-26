@@ -3,6 +3,14 @@ const { randomUUID } = require('node:crypto');
 const { readFile } = require('node:fs/promises');
 const { ensureSignedIn, createTask } = require('./helpers');
 
+async function assertUiNotFrozen(page) {
+  await expect(page.locator('body')).not.toHaveClass(/has-blocking-modal/);
+  const allInteractive = await page.evaluate(() =>
+    Array.from(document.querySelectorAll('.app-shell > *')).every((el) => !el.inert)
+  );
+  expect(allInteractive, 'No .app-shell child should remain inert after closing a modal').toBe(true);
+}
+
 test('local registration, sign out, incorrect password and sign in', async ({ page }) => {
   const email = `user-${randomUUID()}@example.com`;
   await page.goto('/login.html');
@@ -237,13 +245,245 @@ test.describe('Signed-in workspace', () => {
     await page.locator('#checklist-new-text').fill('Verify export');
     await page.locator('#checklist-add-button').click();
     await expect(page.locator('.checklist-text')).toHaveValue('Verify export');
-    const pending = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Export JSON' }).click();
+    const modal = page.locator('#web-shell-modal-overlay');
+    await expect(modal).toBeVisible();
+    await expect(modal.getByRole('group', { name: 'Scope' }).getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(modal.getByRole('group', { name: 'Status' }).getByRole('button', { name: 'Only active' })).toHaveAttribute('aria-pressed', 'true');
+    const pending = page.waitForEvent('download');
+    await modal.getByRole('button', { name: 'Download JSON' }).click();
     const snapshot = JSON.parse(await readFile(await (await pending).path(), 'utf8'));
+    expect(snapshot.exportVersion).toBe(1);
     expect(snapshot.workspace.id).toBe(await page.locator('#okf-workspace-select').inputValue());
     expect(snapshot.tasks).toMatchObject([
       { title: 'Export this task', checklist: [{ text: 'Verify export', isCompleted: false }] }
     ]);
+    await expect(modal).toBeHidden();
+    await assertUiNotFrozen(page);
+    await page.locator('#new-task-button').click();
+    await expect(page.locator('#new-task-overlay')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#new-task-overlay')).toBeHidden();
+  });
+
+  test('export JSON filters by scope and status and never freezes on cancel or Escape', async ({ page }) => {
+    await createTask(page, 'Alpha task');
+    await createTask(page, 'Beta task');
+    await createTask(page, 'Done task');
+    await page.locator('#complete-button').click();
+    await expect(page.locator('#task-undo-button')).toBeVisible();
+
+    await page.locator('#task-search').fill('Alpha');
+    await expect(page.locator('.task-row')).toHaveCount(1);
+
+    await page.getByRole('button', { name: 'Export JSON' }).click();
+    const modal = page.locator('#web-shell-modal-overlay');
+    await expect(modal).toBeVisible();
+    const tree = modal.locator('.import-tree');
+    await expect(tree).toContainText('Alpha task');
+    await expect(tree).toContainText('Beta task');
+    await expect(tree).not.toContainText('Done task');
+
+    await modal.getByRole('group', { name: 'Status' }).getByRole('button', { name: 'All' }).click();
+    await expect(tree).toContainText('Done task');
+
+    await modal.getByRole('group', { name: 'Scope' }).getByRole('button', { name: 'Current view' }).click();
+    await expect(tree).toContainText('Alpha task');
+    await expect(tree).not.toContainText('Beta task');
+    await expect(tree).not.toContainText('Done task');
+
+    await modal.getByRole('group', { name: 'Scope' }).getByRole('button', { name: 'All' }).click();
+    await expect(tree).toContainText('Beta task');
+    await expect(tree).toContainText('Done task');
+    await tree.locator('.import-tree-task', { hasText: 'Beta task' }).locator('input[type="checkbox"]').uncheck();
+
+    const pending = page.waitForEvent('download');
+    await modal.getByRole('button', { name: 'Download JSON' }).click();
+    const snapshot = JSON.parse(await readFile(await (await pending).path(), 'utf8'));
+    const exportedTitles = snapshot.tasks.map((t) => t.title);
+    expect(exportedTitles).toContain('Alpha task');
+    expect(exportedTitles).toContain('Done task');
+    expect(exportedTitles).not.toContain('Beta task');
+    await expect(modal).toBeHidden();
+    await assertUiNotFrozen(page);
+
+    // Cancel must not leave the app shell inert.
+    await page.getByRole('button', { name: 'Export JSON' }).click();
+    await expect(modal).toBeVisible();
+    await modal.getByRole('button', { name: 'Cancel' }).click();
+    await expect(modal).toBeHidden();
+    await assertUiNotFrozen(page);
+
+    // Escape must close the web-shell modal and leave the app shell interactive.
+    await page.getByRole('button', { name: 'Export JSON' }).click();
+    await expect(modal).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(modal).toBeHidden();
+    await assertUiNotFrozen(page);
+  });
+
+  test('export JSON tree scrolls with sample data and never freezes on close', async ({ page }) => {
+    await page.locator('#settings-button').click();
+    await page.locator('[data-preference-section="sample-data"]').click();
+    await page.locator('#add-sample-data-button').click();
+    await expect(page.locator('#sample-data-status')).toContainText('Sample data added', { timeout: 25000 });
+    await page.locator('#settings-close-button').click();
+    await expect(page.locator('#settings-overlay')).toBeHidden();
+
+    const modal = page.locator('#web-shell-modal-overlay');
+    await page.getByRole('button', { name: 'Export JSON' }).click();
+    await expect(modal).toBeVisible();
+    const isScrollable = await modal.locator('.import-tree').evaluate((el) => el.scrollHeight > el.clientHeight);
+    expect(isScrollable, 'Export tree with sample data should be scrollable').toBe(true);
+    await modal.getByRole('button', { name: 'Cancel' }).click();
+    await expect(modal).toBeHidden();
+    await assertUiNotFrozen(page);
+  });
+
+  test('import JSON into a new workspace with tree selection and keep UI responsive', async ({ page }) => {
+    await createTask(page, 'Import keep');
+    await createTask(page, 'Import skip');
+
+    await page.getByRole('button', { name: 'Export JSON' }).click();
+    const modal = page.locator('#web-shell-modal-overlay');
+    const pending = page.waitForEvent('download');
+    await modal.getByRole('button', { name: 'Download JSON' }).click();
+    const exportPath = await (await pending).path();
+    await expect(modal).toBeHidden();
+    await assertUiNotFrozen(page);
+
+    const fileChooserPromise = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Import JSON' }).click();
+    const fileChooser = await fileChooserPromise;
+    await fileChooser.setFiles(exportPath);
+
+    await expect(modal).toBeVisible();
+    await expect(modal.locator('.import-tree')).toContainText('Import keep');
+    await expect(modal.locator('.import-tree')).toContainText('Import skip');
+    await modal.locator('.import-tree-task', { hasText: 'Import skip' }).locator('input[type="checkbox"]').uncheck();
+    await modal.locator('#ws-import-name').fill('Imported Workspace');
+    await modal.getByRole('button', { name: 'Import workspace' }).click();
+
+    await expect(page.locator('#okf-workspace-select option:checked')).toContainText('Imported Workspace');
+    await expect(page.locator('.task-row')).toHaveText([/Import keep/]);
+    await assertUiNotFrozen(page);
+  });
+
+  test('demo mode requires UNDERSTOOD acknowledgement, displays warning bar, and does not freeze UI', async ({ page }) => {
+    await page.route('**/api/auth/me', async (route) => {
+      const response = await route.fetch();
+      const json = await response.json();
+      json.demo = {
+        enabled: true,
+        retentionDays: 10,
+        isExempt: false,
+        requiresAcknowledgement: true,
+        userExpiresUtc: '2027-01-10T12:00:00Z',
+        activeWorkspaceExpiresUtc: '2027-01-15T12:00:00Z'
+      };
+      await route.fulfill({ response, json });
+    });
+    await page.route('**/api/auth/demo-acknowledge', (route) =>
+      route.fulfill({ status: 200, json: { ok: true } })
+    );
+
+    await page.reload();
+    await page.locator('#first-run-skip-button').waitFor({ state: 'attached' });
+
+    const ackOverlay = page.locator('#demo-ack-overlay');
+    await expect(ackOverlay).toBeVisible();
+    const continueBtn = ackOverlay.getByRole('button', { name: 'Continue' });
+    await expect(continueBtn).toBeDisabled();
+    await page.keyboard.press('Escape');
+    await expect(ackOverlay).toBeVisible();
+
+    const warnBar = page.locator('#okf-demo-warning-bar');
+    await expect(warnBar).toBeVisible();
+    await expect(warnBar).toContainText('2027-01-10');
+    await expect(warnBar).toContainText('2027-01-15');
+    await expect(warnBar).toContainText('follows owner');
+
+    await ackOverlay.locator('#demo-ack-input').fill('UNDERSTOOD');
+    await expect(continueBtn).toBeEnabled();
+    await continueBtn.click();
+    await expect(ackOverlay).toHaveCount(0);
+
+    // Dismiss the first-run modal if it appeared behind the demo overlay, then verify UI is interactive.
+    const skipBtn = page.locator('#first-run-skip-button');
+    if (await skipBtn.isVisible()) {
+      await skipBtn.click();
+      await expect(page.locator('#first-run-overlay')).toBeHidden();
+    }
+    await assertUiNotFrozen(page);
+    await page.locator('#new-task-button').click();
+    await expect(page.locator('#new-task-overlay')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#new-task-overlay')).toBeHidden();
+  });
+
+  test('system admin settings tab is restricted to system admins and saves settings', async ({ page }) => {
+    await page.locator('#settings-button').click();
+    await expect(page.locator('#system-admin-nav-button')).toBeHidden();
+    await page.locator('#settings-close-button').click();
+    await expect(page.locator('#settings-overlay')).toBeHidden();
+
+    let savedPayload = null;
+    await page.route('**/api/auth/me', async (route) => {
+      const response = await route.fetch();
+      const json = await response.json();
+      if (json.user) json.user.isSystemAdmin = true;
+      await route.fulfill({ response, json });
+    });
+    await page.route('**/api/auth/config', async (route) => {
+      const response = await route.fetch();
+      const json = await response.json();
+      json.loginBanner = '';
+      await route.fulfill({ response, json });
+    });
+    await page.route('**/api/auth/settings', async (route) => {
+      if (route.request().method() === 'PUT') {
+        savedPayload = route.request().postDataJSON();
+        await route.fulfill({
+          status: 200,
+          json: {
+            enableLocalLogin: true,
+            googleEnabled: false,
+            entraIdEnabled: false,
+            showExternalAuthInfo: true,
+            allowSystemAdminLogEntryDeletion: false,
+            loginBanner: savedPayload.loginBanner ?? ''
+          }
+        });
+        return;
+      }
+      await route.continue();
+    });
+
+    await page.reload();
+    await page.locator('#first-run-skip-button').click();
+    await expect(page.locator('#first-run-overlay')).toBeHidden();
+
+    await page.locator('#settings-button').click();
+    const navBtn = page.locator('#system-admin-nav-button');
+    await expect(navBtn).toBeVisible();
+    await navBtn.click();
+    await expect(page.locator('[data-preference-panel="system-admin"]')).toBeVisible();
+    await page.locator('#system-admin-login-banner').fill('Maintenance tonight');
+    await page.locator('#system-admin-save-banner').click();
+    await expect.poll(() => savedPayload).toEqual({ loginBanner: 'Maintenance tonight' });
+    await page.locator('#settings-close-button').click();
+    await expect(page.locator('#settings-overlay')).toBeHidden();
+    await assertUiNotFrozen(page);
+  });
+
+  test('keyboard shortcuts modal lays out columns without horizontal overflow', async ({ page }) => {
+    await page.locator('#new-task-button').press('?');
+    await expect(page.locator('#shortcuts-overlay')).toBeVisible();
+    const hasOverflow = await page.locator('#shortcuts-groups').evaluate((el) => el.scrollWidth > el.clientWidth);
+    expect(hasOverflow, '#shortcuts-groups should not overflow horizontally').toBe(false);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#shortcuts-overlay')).toBeHidden();
+    await assertUiNotFrozen(page);
   });
 
   test('generate a read-only token and verify its scope in the token list', async ({ page }) => {
@@ -359,4 +599,49 @@ test.describe('Signed-in workspace', () => {
       await viewer.close();
     }
   });
+});
+
+test('first-run modal imports v1 JSON and rejects unversioned JSON', async ({ page }) => {
+  const response = await page.request.post('/api/auth/register', {
+    data: { email: `first-run-${randomUUID()}@example.com`, password: 'Password123!', displayName: 'FirstRun' }
+  });
+  await expect(response).toBeOK();
+  await page.goto('/');
+  await expect(page.locator('#first-run-overlay')).toBeVisible();
+
+  const badChooserPromise = page.waitForEvent('filechooser');
+  await page.locator('#first-run-import-button').click();
+  await (await badChooserPromise).setFiles({
+    name: 'invalid.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ tasks: [] }))
+  });
+  await expect(page.locator('#first-run-import-error')).toBeVisible();
+  await expect(page.locator('#first-run-import-error')).toContainText('Unsupported export version');
+
+  const validExport = {
+    exportVersion: 1,
+    appVersion: '2.0.0',
+    exportedAtUtc: new Date().toISOString(),
+    workspace: { id: randomUUID(), name: 'Backup', slug: 'backup' },
+    lists: [{ id: 1, name: 'Imported list', sortOrder: 0 }],
+    tasks: [{ id: 1, taskListId: 1, title: 'Restored from JSON', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }],
+    relations: []
+  };
+  const goodChooserPromise = page.waitForEvent('filechooser');
+  await page.locator('#first-run-import-button').click();
+  await (await goodChooserPromise).setFiles({
+    name: 'valid-v1.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(validExport))
+  });
+
+  const modal = page.locator('#web-shell-modal-overlay');
+  await expect(modal).toBeVisible();
+  await expect(modal.locator('.import-tree')).toContainText('Restored from JSON');
+  await modal.getByRole('button', { name: 'Import into workspace' }).click();
+  await expect(modal).toBeHidden();
+  await expect(page.locator('#first-run-overlay')).toBeHidden();
+  await expect(page.locator('.task-row')).toContainText('Restored from JSON');
+  await assertUiNotFrozen(page);
 });
